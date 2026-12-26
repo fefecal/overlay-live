@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="brisa" data-modo="claro">
+<head>
+<meta charset="utf-8">
+<title>Overlay Live</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='6.500' r='6' fill='%230b7168'/%3E%3Cpath d='M4 11 3 16l5-2 5 2-1-5z' fill='%23ffc93c'/%3E%3Ccircle cx='8' cy='6.500' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="temas.css">
+<link rel="stylesheet" href="overlay.css">
+<link rel="stylesheet" href="antigo.css">
+</head>
+<body data-tela="preparar">
+<header class="topo">
+  <a class="bt" href="/">Voltar ao painel novo</a>
+  <strong class="marca"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 19 6 31l10-5 10 5-3-12z" fill="var(--apoio)"/><circle cx="16" cy="13" r="12" fill="var(--dest)"/><circle cx="16" cy="13" r="6" fill="var(--dest-t)"/></svg>Overlay Live</strong>
+  <nav class="etapas" aria-label="Momentos da live">
+    <button data-ir="preparar">Preparar</button><button data-ir="aovivo">Ao vivo</button><button data-ir="depois">Depois</button>
+  </nav>
+  <div class="estado">
+    <span class="conta"><i class="ponto"></i><span id="conta"></span></span>
+    <span class="mem" title="Memória do app em segundo plano, sem contar esta janela"><b id="mem"></b></span>
+    <button class="bt" data-ir="temas"><span class="amostra" aria-hidden="true"></span><span id="temaNome"></span></button>
+    <button class="bt so-icone" id="modo"></button>
+    <button class="bt so-icone" data-ir="ajustes" aria-label="Ajustes" title="Ajustes" data-icone="ajustes"></button>
+  </div>
+</header>
+
+<main id="preparar" class="tela">
+  <aside id="pecas" aria-label="Peças do overlay"></aside>
+  <section class="centro" aria-label="Palco">
+    <div class="vista">
+      <div class="seg" role="radiogroup" aria-label="Formato da tela" id="formato"></div>
+      <label class="marcar" id="lbCobertas"><input type="checkbox" id="cobertas"><span>Mostrar área coberta</span></label>
+    </div>
+    <div class="moldura" id="casaPalco"><div id="palco" class="palco" title="Arraste as peças, ou use as setas do teclado">
+      <div class="coberta c-topo"><span>Topo do TikTok</span></div><div class="coberta c-lado"><span>Botões</span></div><div class="coberta c-base"><span>Comentários e campo de texto</span></div>
+    </div></div>
+    <div class="testes" id="testes" role="group" aria-label="Testar presentes"></div>
+  </section>
+  <aside id="ajuste" aria-label="Ajustes da peça"></aside>
+  <footer class="pronto"><div id="itens"></div><button class="bt principal" id="entrar">Entrar ao vivo</button></footer>
+</main>
+
+<main id="aovivo" class="tela" hidden>
+  <div class="placar">
+    <p class="n-tempo"><b data-v="tempo"></b><span>no ar</span></p>
+    <p><b data-v="assistindo"></b><span>assistindo</span></p>
+    <p><b data-v="moedas"></b><span>moedas</span></p>
+    <div class="acoes"><button class="bt" id="irCompacto" data-icone="compacto">Modo compacto</button><button class="bt" id="encerrar">Ver resumo</button></div>
+  </div>
+  <section class="fluxo" aria-label="Acontecimentos">
+    <p class="nota" id="situacao" hidden></p>
+    <div class="cab"><h2>Acontecendo agora</h2><div class="seg" role="radiogroup" aria-label="Filtrar" id="filtro"></div></div>
+    <ul class="lista" id="fluxo" data-filtro="tudo" tabindex="0"></ul>
+  </section>
+  <aside class="lado">
+    <section class="noar"><div class="cab"><h2>Na tela agora</h2></div><div id="palcoVivo"></div></section>
+    <div class="lado2">
+      <section id="metaVivo" class="metaVivo"></section>
+      <section class="filaVivo"><h2>Fila de alertas</h2><div data-lista-fila></div><div class="linha"><button class="bt" data-fila="pular" data-icone="pular">Pular</button><button class="bt" data-fila="repetir" data-icone="repetir">Repetir</button></div></section>
+      <section id="jogos"></section>
+    </div>
+  </aside>
+  <div class="emergencia" data-emergencia></div>
+</main>
+
+<main id="compacto" class="tela" hidden>
+  <div class="mini-janela">
+    <div class="mini-cab"><i class="ponto"></i><b data-v="tempo"></b><span><b data-v="assistindo"></b> assistindo</span><button class="bt so-icone" id="sairCompacto" aria-label="Voltar ao painel completo" title="Voltar ao painel completo" data-icone="expandir"></button></div>
+    <div class="mini-fila"><div data-lista-fila></div><button class="bt so-icone" data-fila="pular" aria-label="Pular alerta" title="Pular alerta" data-icone="pular"></button><button class="bt so-icone" data-fila="repetir" aria-label="Repetir alerta" title="Repetir alerta" data-icone="repetir"></button></div>
+    <ul class="lista" id="fluxoMini"></ul>
+    <div class="emergencia" data-emergencia></div>
+  </div>
+</main>
+
+<main id="depois" class="tela" hidden></main>
+<main id="temas" class="tela" hidden></main>
+<main id="ajustes" class="tela" hidden></main>
+<div class="sem-app" id="semApp" role="alert" hidden>O app fechou. Abra o Overlay Live de novo para continuar.</div>
+<div class="recado" id="recado" role="status"></div>
+
+<script src="arte.js"></script>
+<script src="overlay.js"></script>
+<script src="dados.js"></script>
+</body>
+</html>

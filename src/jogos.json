@@ -1,0 +1,206 @@
+{
+ "palavras": [
+  {
+   "palavra": "Cachoeira",
+   "dica": "Água que cai"
+  },
+  {
+   "palavra": "Jabuticaba",
+   "dica": "Dá no tronco da árvore"
+  },
+  {
+   "palavra": "Vulcão",
+   "dica": "Montanha que acorda brava"
+  },
+  {
+   "palavra": "Controle",
+   "dica": "Todo jogador já apertou com força"
+  },
+  {
+   "palavra": "Guarda-chuva",
+   "dica": "Some quando chove"
+  },
+  {
+   "palavra": "Dragão",
+   "dica": "Voa e cospe fogo"
+  },
+  {
+   "palavra": "Pão de queijo",
+   "dica": "Sai do forno em Minas"
+  },
+  {
+   "palavra": "Labirinto",
+   "dica": "Fácil entrar, difícil sair"
+  },
+  {
+   "palavra": "Relâmpago",
+   "dica": "Chega antes do barulho"
+  },
+  {
+   "palavra": "Tesouro",
+   "dica": "Tem um X no mapa"
+  },
+  {
+   "palavra": "Espelho",
+   "dica": "Copia tudo o que você faz"
+  },
+  {
+   "palavra": "Astronauta",
+   "dica": "Trabalha sem gravidade"
+  },
+  {
+   "palavra": "Caranguejo",
+   "dica": "Anda de lado"
+  },
+  {
+   "palavra": "Pipoca",
+   "dica": "Só fica pronta depois de estourar"
+  },
+  {
+   "palavra": "Fantasma",
+   "dica": "Atravessa parede"
+  },
+  {
+   "palavra": "Bicicleta",
+   "dica": "Cai se parar"
+  },
+  {
+   "palavra": "Submarino",
+   "dica": "Barco que gosta do fundo"
+  },
+  {
+   "palavra": "Feiticeira",
+   "dica": "Mexe um caldeirão"
+  },
+  {
+   "palavra": "Tartaruga",
+   "dica": "Leva a casa nas costas"
+  },
+  {
+   "palavra": "Paralelepípedo",
+   "dica": "Rua antiga, nome comprido"
+  }
+ ],
+ "perguntas": [
+  {
+   "pergunta": "Qual planeta é o maior do Sistema Solar?",
+   "opcoes": [
+    "Saturno",
+    "Júpiter",
+    "Netuno",
+    "Terra"
+   ],
+   "certa": 1
+  },
+  {
+   "pergunta": "Quantos lados tem um hexágono?",
+   "opcoes": [
+    "Cinco",
+    "Seis",
+    "Sete",
+    "Oito"
+   ],
+   "certa": 1
+  },
+  {
+   "pergunta": "Qual animal é o mais rápido em terra?",
+   "opcoes": [
+    "Leão",
+    "Cavalo",
+    "Guepardo",
+    "Avestruz"
+   ],
+   "certa": 2
+  },
+  {
+   "pergunta": "Qual é a capital da Austrália?",
+   "opcoes": [
+    "Sydney",
+    "Melbourne",
+    "Perth",
+    "Camberra"
+   ],
+   "certa": 3
+  },
+  {
+   "pergunta": "Quantas teclas tem um piano comum?",
+   "opcoes": [
+    "76",
+    "82",
+    "88",
+    "96"
+   ],
+   "certa": 2
+  },
+  {
+   "pergunta": "Qual metal é líquido na temperatura ambiente?",
+   "opcoes": [
+    "Mercúrio",
+    "Chumbo",
+    "Estanho",
+    "Zinco"
+   ],
+   "certa": 0
+  },
+  {
+   "pergunta": "Quantos corações tem um polvo?",
+   "opcoes": [
+    "Um",
+    "Dois",
+    "Três",
+    "Quatro"
+   ],
+   "certa": 2
+  },
+  {
+   "pergunta": "Qual é o maior oceano?",
+   "opcoes": [
+    "Atlântico",
+    "Índico",
+    "Ártico",
+    "Pacífico"
+   ],
+   "certa": 3
+  },
+  {
+   "pergunta": "Quantos jogadores um time de vôlei tem em quadra?",
+   "opcoes": [
+    "Cinco",
+    "Seis",
+    "Sete",
+    "Nove"
+   ],
+   "certa": 1
+  },
+  {
+   "pergunta": "Em que estado fica o Pelourinho?",
+   "opcoes": [
+    "Bahia",
+    "Pernambuco",
+    "Ceará",
+    "Sergipe"
+   ],
+   "certa": 0
+  },
+  {
+   "pergunta": "Qual gás as plantas tiram do ar para fazer fotossíntese?",
+   "opcoes": [
+    "Oxigênio",
+    "Nitrogênio",
+    "Gás carbônico",
+    "Hélio"
+   ],
+   "certa": 2
+  },
+  {
+   "pergunta": "Quantas casas tem um tabuleiro de xadrez?",
+   "opcoes": [
+    "48",
+    "64",
+    "72",
+    "100"
+   ],
+   "certa": 1
+  }
+ ]
+}

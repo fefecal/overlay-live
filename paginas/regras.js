@@ -1,0 +1,18 @@
+/* Qual animação cada acontecimento ganha. Guardado em config.alertas; a ordem é: presente com regra própria, faixa de valor, acontecimento. */
+export const PADRAO = {
+  faixas: [ // "de" em moedas; a última que couber vale
+    { de: 1, cena: 'toque', som: 'cena', volume: 60, dura: 2.6, texto: 'mandou {presente}' }, { de: 10, cena: 'toque', som: 'cena', volume: 65, dura: 3.4, texto: 'mandou {presente}' },
+    { de: 100, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou {presente}' }, { de: 1000, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou {presente}' }, { de: 10000, cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' },
+  ],
+  presentes: { Galaxy: { cena: 'portal', som: 'cena', volume: 80, dura: 7, texto: 'abriu uma {presente}' }, Lion: { cena: 'estilhaco', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' } },
+  eventos: {
+    seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
+    assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
+  },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000], sobe: true }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
+};
+export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, combo: { ...PADRAO.combo, ...c?.combo }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });
+export function regra(cfg, e) {
+  if (e.tipo !== 'presente') { const r = cfg.eventos[e.tipo]; return r?.ligado ? r : null; }
+  const p = cfg.presentes[e.presente]; if (p) return p.desligado ? null : p; const l = [...cfg.faixas].sort((a, b) => a.de - b.de).filter(f => (e.moedas || 1) >= f.de); const f = l.at(-1); return !f || f.cena === 'nada' ? null : f;
+}

@@ -1,0 +1,38 @@
+import { h, num, relogio } from './peca.js';
+import { Conexao } from './fonte.js';
+/* A conexão com a live, sempre à vista: cartão no menu, bloco no Início e etiqueta no topo do celular. Os três mostram o mesmo estado.
+   Quem fala com o TikTok é fonte.js (Conexao). */
+const NOMES = { desligado: 'Desconectado', conectando: 'Conectando', fora_do_ar: 'Esperando a live', ao_vivo: 'Ao vivo', reconectando: 'Reconectando', erro: 'Não conectou', fechado: 'O app fechou' };
+/* aceita @nome, nome ou o endereço do perfil ou da live */
+export function lerUsuario(t) { t = String(t).trim(); const m = t.match(/tiktok\.com\/@([^/?#\s]+)/i), u = (m ? m[1] : t).replace(/^@+/, '').trim(); if (!u) throw Error('Escreva o seu usuário do TikTok.'); if (/^https?:|tiktok\.com|\//i.test(u)) throw Error('Esse link não mostra o seu usuário. Escreva só o nome, como @seucanal.'); if (!/^[\w.]{2,30}$/.test(u)) throw Error('Um usuário do TikTok só tem letras, números, ponto e _.'); return u; }
+
+export function criarConexao({ ic, botao }) {
+  const donos = new Set(), qual = c => c.ligado ? NOMES[c.estado] ? c.estado : 'desligado' : 'fechado'; let trocando = false, falha = '', digitado, abriu;
+  const tenta = p => { falha = ''; return Promise.resolve(p).catch(e => { falha = e.message; pintar(); }); };
+  const conectar = t => { digitado = t; let u; try { u = lerUsuario(t); } catch (e) { falha = e.message; pintar(); return; } trocando = false; tenta(Conexao.conectar(u)); }, trocar = () => { trocando = true; falha = ''; digitado = ''; pintar(true); };
+  const frase = (c, e) => ({ desligado: c.usuario ? 'Seus overlays estão sem receber nada da live.' : 'Escreva o seu usuário para os presentes, seguidores e comentários chegarem aos overlays.', conectando: 'Procurando a sua live. Leva alguns segundos.', fora_do_ar: 'Tudo pronto. O app entra sozinho quando você começar a live no TikTok.', ao_vivo: 'Presentes, seguidores e comentários estão chegando.', reconectando: 'A conexão caiu e o app está voltando sozinho. A contagem continua de onde parou.', erro: c.mensagem || 'O TikTok não respondeu. Tente de novo em alguns segundos.', fechado: 'Abra o Overlay Live de novo. Esta tela volta sozinha.' })[e];
+  function campo(id, c) {
+    const e = h('input', { id, type: 'text', placeholder: 'seucanal', maxLength: 120, autocomplete: 'off', autocapitalize: 'off', spellcheck: false, value: digitado ?? c.usuario ?? '', oninput: () => { digitado = e.value; } }); if (falha) { e.setAttribute('aria-invalid', 'true'); e.setAttribute('aria-describedby', id + '-erro'); }
+    return h('form.cx-form', { onsubmit: ev => { ev.preventDefault(); conectar(e.value); } }, h('label', { htmlFor: id }, 'Seu usuário do TikTok'), h('div.cx-linha', null, h('span.cx-campo', null, h('i', null, '@'), e), h('button.bt.forte', { type: 'submit' }, 'Conectar'), trocando && c.usuario ? botao('Cancelar', null, () => { trocando = false; falha = ''; digitado = undefined; pintar(); }) : ''), falha ? h('p.cx-erro', { id: id + '-erro', role: 'alert' }, falha) : h('p.cx-dica', null, 'Só o nome ou o link do perfil. O app nunca pede a sua senha.'));
+  }
+  const acoes = (c, e) => ({ desligado: [botao('Conectar', null, () => conectar(c.usuario), '.forte'), botao('Usar outra conta', null, trocar)], conectando: [botao('Cancelar', null, () => tenta(Conexao.desconectar()))], fora_do_ar: [botao('Parar de esperar', null, () => tenta(Conexao.desconectar())), botao('Usar outra conta', null, trocar)], ao_vivo: [botao('Desconectar', null, () => tenta(Conexao.desconectar())), botao('Usar outra conta', null, trocar)], reconectando: [botao('Desconectar', null, () => tenta(Conexao.desconectar()))], erro: [botao('Tentar de novo', null, () => conectar(c.usuario), '.forte'), botao('Parar de tentar', null, () => tenta(Conexao.desconectar())), botao('Usar outra conta', null, trocar)], fechado: [] })[e];
+  const tempo = c => c.inicio ? relogio((Date.now() - c.inicio) / 1000) : '';
+  function corpo(id) { // o mesmo conteúdo na janela e no Início
+    const c = Conexao.agora, e = qual(c), pede = e !== 'fechado' && (trocando || !c.usuario || (falha && e === 'desligado'));
+    return h('div.cx', { 'data-estado': pede && !c.usuario ? 'desligado' : e }, h('div.cx-sinal', null, h('i')), h('div.cx-txt', null, h('h2', null, pede && !c.usuario ? 'Conecte a sua live do TikTok' : NOMES[e], c.usuario && !pede ? h('span', null, '@' + c.usuario) : ''), h('p', { role: 'status' }, frase(c, e)), e === 'ao_vivo' ? h('div.cx-num', null, h('span', null, h('b', { 'data-tempo': 1 }, tempo(c)), ' no ar'), h('span', null, h('b', { 'data-gente': 1 }, num(c.assistindo)), ' assistindo')) : ''), pede ? campo(id, c) : h('div.cx-acoes', null, acoes(c, e)));
+  }
+  let janela; function abrir() {
+    if (janela) return; const d = janela = h('dialog.janela.cx-janela', { 'aria-label': 'Conexão com o TikTok' }), caixa = h('div'); caixa._faz = () => caixa.replaceChildren(corpo('cx-j')); donos.add(caixa);
+    d.append(h('button.so.cx-fecha', { type: 'button', 'aria-label': 'Fechar', onclick: () => d.close() }, ic('fechar')), caixa); d.addEventListener('close', () => { donos.delete(caixa); janela = null; trocando = false; falha = ''; digitado = undefined; d.remove(); pintar(); }); d.addEventListener('click', e => { if (e.target === d) d.close(); }); caixa._faz(); document.body.append(d); d.showModal(); d.querySelector('input,.cx-acoes button')?.focus();
+  }
+  const etiqueta = cls => { const b = h('button' + cls, { type: 'button', 'aria-haspopup': 'dialog', onclick: abrir }); b._faz = () => { const c = Conexao.agora, e = qual(c), novo = !c.usuario && e !== 'fechado'; b.dataset.estado = novo ? 'novo' : e; b.replaceChildren(h('i'), h('span', null, h('b', null, novo ? 'Conectar ao TikTok' : '@' + (c.usuario || 'live')), h('small', null, novo ? 'Comece por aqui' : NOMES[e], e === 'ao_vivo' ? h('em', { 'data-tempo': 1 }, tempo(c)) : ''))); }; b._faz(); donos.add(b); return b; };
+  function pintar(foca) { for (const d of donos) { if (d._solta && !d.isConnected) { donos.delete(d); continue; } const a = document.activeElement, tinha = d.contains(a) && a.id; d._faz(); if (foca === true || tinha) { const n = tinha ? d.querySelector('#' + tinha) : d.querySelector('input'); if (n && (tinha || d.contains(a) || d === janela?.lastChild)) { n.focus(); n.setSelectionRange?.(n.value.length, n.value.length); } } } document.body.dataset.live = qual(Conexao.agora); }
+  let antes; Conexao.ouvir(() => { const c = Conexao.agora, k = qual(c) + c.usuario + (c.mensagem || '') + (c.inicio || ''); if (k !== antes) { if (qual(c) !== 'desligado') digitado = undefined; antes = k; pintar(); } else document.querySelectorAll('[data-gente]').forEach(e => { e.textContent = num(c.assistindo); }); });
+  setInterval(() => { if (!document.hidden) { const l = document.querySelectorAll('[data-tempo]'); if (l.length) { const t = tempo(Conexao.agora); l.forEach(e => { e.textContent = t; }); } } }, 1000); document.body.dataset.live = qual(Conexao.agora);
+  return {
+    cartao: () => etiqueta('.cx-cartao'), etiqueta: () => etiqueta('.cx-topo'), abrir,
+    bloco() { const b = h('section.cartao.cx-bloco', { 'aria-label': 'Conexão com o TikTok' }); b._faz = () => { b.replaceChildren(corpo('cx-i')); }; b._faz(); setTimeout(() => { b._solta = 1; }, 0); donos.add(b); return b; },
+    /* só na demonstração: ver cada estado sem depender de uma live */
+    estados: () => Conexao.mostrar ? h('label.cx-ver', null, 'Demonstração: ver o estado', h('select.sel', { onchange: e => { trocando = false; falha = ''; digitado = undefined; Conexao.mostrar(e.target.value); } }, Object.entries(NOMES).map(([k, n]) => h('option', { value: k, selected: k === qual(Conexao.agora) }, n)))) : '',
+  };
+}

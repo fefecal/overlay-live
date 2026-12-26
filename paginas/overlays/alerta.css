@@ -1,0 +1,69 @@
+.lugar{position:relative;width:900px;height:460px}
+.fogo{position:absolute;left:-170px;top:-170px;z-index:1;pointer-events:none}
+.alerta{position:absolute;inset:0;--mola:cubic-bezier(.2,1.3,.35,1);--firme:cubic-bezier(.16,1,.3,1)}
+.placa{position:absolute;display:flex;align-items:center;gap:26px}
+.dados{display:grid;min-width:0;flex:1}.nome{font-size:62px;line-height:1.12}.acao{font-size:34px}.moedas{font-size:28px;color:var(--cor)}
+.cara{width:150px;height:150px;font-size:70px}.mimo{position:relative;flex:none;display:grid;place-items:center;width:150px;height:150px}.img{width:100%;height:100%;scale:var(--niv,1);transform-origin:50% 70%;filter:drop-shadow(0 6px 10px #0007)}
+.vezes{position:absolute;right:-6px;bottom:-8px;font-size:52px;line-height:1;color:var(--cor);text-shadow:0 3px 0 var(--fundo),0 0 12px var(--fundo)}
+.sem-moedas .moedas,.sem-foto .cara,.sem-mimo .mimo{display:none}.enfeite{position:absolute;pointer-events:none}
+.sai{animation:sai .5s cubic-bezier(.6,-.2,.9,.5) forwards}@keyframes sai{to{opacity:0;transform:translateY(30px) scale(.92)}}
+.e-estadio .sai{animation:fecha .5s cubic-bezier(.7,0,.8,.3) forwards}@keyframes fecha{from{clip-path:inset(-200px 0 -40px 0)}to{clip-path:inset(-200px 0 -40px 100%);transform:translateX(60px)}}
+.e-neon .sai{animation:apaga .45s steps(1) forwards}@keyframes apaga{0%{opacity:1}25%{opacity:.2}40%{opacity:.9}60%{opacity:.1}75%{opacity:.6}100%{opacity:0}}.e-gala .sai{animation:cortina2 .5s cubic-bezier(.7,0,.8,.3) forwards}@keyframes cortina2{from{clip-path:inset(-20px)}to{clip-path:inset(-20px 50%)}}.e-impacto .sai{animation:voa .5s cubic-bezier(.6,-.4,.9,.5) forwards}@keyframes voa{to{opacity:0;transform:rotate(-14deg) scale(1.5)}}
+
+/* Estádio: tarja que abre da esquerda, foto encaixada no bloco de cor */
+.e-estadio .placa{left:0;right:0;bottom:30px;height:176px;padding:0 34px 6px 0;gap:30px;clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,0 100%);animation:abre var(--ritmo) var(--firme) both}
+.e-estadio .cara{width:206px;height:176px;margin-bottom:-6px;clip-path:polygon(0 0,100% 0,84% 100%,0 100%)}
+.e-estadio .nome{font-size:78px;line-height:1}.e-estadio .acao{font-size:38px;color:var(--cor)}.e-estadio .dados{grid-template-columns:auto 1fr;column-gap:22px;align-items:baseline}.e-estadio .nome{grid-column:1/-1}.e-estadio .moedas{color:var(--texto);opacity:.8;font-size:32px}
+.e-estadio .dados>*{animation:sobe calc(var(--ritmo)*.8) calc(var(--ritmo)*.45) var(--firme) both}.e-estadio .acao{animation-delay:calc(var(--ritmo)*.6)!important}
+.e-estadio .mimo{animation:cai calc(var(--ritmo)*.7) calc(var(--ritmo)*.6) var(--mola) both}
+.e-estadio .enfeite{left:0;bottom:30px;width:100%;height:176px;background:var(--cor2);clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,0 100%);animation:varre calc(var(--ritmo)*1.3) var(--firme) both}
+@keyframes abre{from{clip-path:polygon(0 0,0 0,-34px 100%,0 100%)}}@keyframes varre{from{transform:translateX(-100%)}to{transform:translateX(0);opacity:0}}
+@keyframes sobe{from{opacity:0;transform:translateY(60%)}}@keyframes cai{from{opacity:0;transform:translateY(-90px) rotate(-20deg)}}
+
+/* Vidro: cartão com luz que atravessa uma vez */
+.e-vidro .placa{left:40px;right:40px;top:110px;height:230px;padding:0 40px;overflow:hidden;animation:chega var(--ritmo) var(--firme) both}
+.e-vidro .placa:after{content:"";position:absolute;inset:-40% auto -40% -30%;width:30%;background:linear-gradient(90deg,transparent,#fff5,transparent);transform:rotate(14deg);animation:luz 1.1s calc(var(--ritmo)*.7) ease-out both}
+.e-vidro .nome{font-size:52px;font-weight:650}.e-vidro .acao{font-size:31px;font-weight:500;opacity:.92}.e-vidro .cara,.e-vidro .mimo{width:136px;height:136px}.e-vidro .cara{box-shadow:0 0 0 4px #ffffff59}.e-vidro .mimo{animation:cresce calc(var(--ritmo)*.8) calc(var(--ritmo)*.4) var(--mola) both}
+@keyframes chega{from{opacity:0;transform:translateY(46px) scale(.96)}}@keyframes luz{to{left:130%}}@keyframes cresce{from{opacity:0;transform:scale(.3)}}
+
+/* Neon: a moldura acende e pisca antes do nome */
+.e-neon .placa{left:40px;right:40px;top:110px;height:236px;padding:0 38px;animation:acende var(--ritmo) steps(1) both}
+.e-neon .enfeite{left:20px;right:20px;top:90px;height:276px;background:linear-gradient(var(--cor2),var(--cor2)) 0 0/46px 4px,linear-gradient(var(--cor2),var(--cor2)) 0 0/4px 46px,linear-gradient(var(--cor2),var(--cor2)) 100% 100%/46px 4px,linear-gradient(var(--cor2),var(--cor2)) 100% 100%/4px 46px;background-repeat:no-repeat;filter:drop-shadow(0 0 8px var(--cor2));animation:cantos var(--ritmo) var(--firme) both}
+.e-neon .nome{font-size:58px;text-shadow:0 0 20px var(--cor),0 0 4px var(--cor)}.e-neon .acao{color:var(--cor2);text-shadow:0 0 14px color-mix(in srgb,var(--cor2) 70%,transparent)}.e-neon .mimo{animation:cresce .5s calc(var(--ritmo)*.8) var(--mola) both}
+@keyframes acende{0%{opacity:0}18%{opacity:1}30%{opacity:.15}44%{opacity:1}58%{opacity:.4}70%{opacity:1}}@keyframes cantos{from{opacity:0;transform:scale(1.18)}}
+
+/* Gala: retrato no centro, fios que crescem para os lados */
+.e-gala .placa{left:90px;right:90px;top:92px;bottom:0;flex-direction:column;justify-content:flex-end;gap:4px;padding:0 60px 34px;text-align:center;animation:cortina var(--ritmo) var(--firme) both}
+.e-gala .cara{position:absolute;left:50%;top:-84px;width:176px;height:176px;margin-left:-88px;font-size:84px;animation:cresce var(--ritmo) var(--firme) both}
+.e-gala .dados{flex:none;width:100%}.e-gala .nome{font-size:68px}.e-gala .acao{font-size:32px;font-style:normal;color:var(--cor)}.e-gala .moedas{display:none}
+.e-gala .mimo{position:absolute;right:44px;top:34px;width:120px;height:120px;animation:sobe var(--ritmo) calc(var(--ritmo)*.5) var(--firme) both}
+.e-gala .enfeite{left:0;right:0;top:118px;height:2px;background:linear-gradient(90deg,transparent,var(--cor) 12% 88%,transparent);animation:fio calc(var(--ritmo)*1.4) var(--firme) both}
+.e-gala .nome span{display:inline-block;animation:sobe var(--ritmo) calc(var(--ritmo)*.35) var(--firme) both}
+@keyframes cortina{from{clip-path:inset(0 50%)}to{clip-path:inset(-120px -20px -20px)}}@keyframes fio{from{transform:scaleX(0)}}
+
+/* Impacto: bate na tela, gira e para */
+.e-impacto .placa{left:120px;right:16px;bottom:44px;height:190px;padding:0 24px 0 120px;transform:rotate(-2deg);animation:bate var(--ritmo) var(--mola) both}
+.e-impacto .cara{position:absolute;left:-120px;top:-62px;width:220px;height:220px;font-size:110px;box-shadow:0 0 0 8px var(--fundo),0 0 0 18px var(--cor2),0 0 0 24px var(--fundo);animation:cresce var(--ritmo) calc(var(--ritmo)*.25) var(--mola) both}
+.e-impacto .nome{font-size:42px}.e-impacto .acao{font-size:26px;line-height:1.3}.e-impacto .moedas{color:var(--cor2);font-size:24px}.e-impacto .mimo{margin-top:-70px;width:180px;height:180px;animation:cai var(--ritmo) calc(var(--ritmo)*.4) var(--mola) both}.e-impacto .vezes{color:var(--cor2);font-size:60px;-webkit-text-stroke:10px var(--fundo);paint-order:stroke fill;text-shadow:none}
+.e-impacto .enfeite{left:-20px;top:40px;width:360px;height:360px;background:repeating-conic-gradient(var(--cor2) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(transparent 38%,#000 39%,transparent 70%);mask:radial-gradient(transparent 38%,#000 39%,transparent 70%);animation:cresce var(--ritmo) var(--mola) both,gira 14s linear infinite}
+@keyframes bate{from{opacity:0;transform:rotate(9deg) scale(1.7)}}@keyframes gira{to{rotate:1turn}}
+
+/* Pixel: caixa de diálogo, nome escrito quadro a quadro */
+.e-pixel .placa{left:20px;right:20px;bottom:20px;height:220px;padding:0 36px;animation:sobeq var(--ritmo) steps(6) both}
+.e-pixel .nome{font-size:78px;color:var(--cor);line-height:1}.e-pixel .nome span{display:inline-block;clip-path:inset(0 100% 0 0);animation:escreve calc(var(--ritmo)*1.2) calc(var(--ritmo)*.7) steps(12) forwards}.e-pixel .acao{font-size:46px}.e-pixel .moedas{font-size:36px;color:var(--cor2)}
+.e-pixel .mimo{animation:pula .8s steps(2) infinite}.e-pixel .vezes{font-size:64px}
+.e-pixel .placa:after{content:"";position:absolute;right:26px;bottom:22px;border:10px solid transparent;border-top-color:var(--texto);animation:pisca .8s steps(1) infinite}.e-pixel .alerta:not(.sem-mimo) .placa:after{display:none}
+@keyframes sobeq{from{transform:translateY(280px)}}@keyframes escreve{to{clip-path:inset(0)}}@keyframes pula{50%{transform:translateY(-14px)}}@keyframes pisca{50%{opacity:0}}
+
+/* Limpo: só letra grande, linha por linha */
+.e-limpo .placa{left:0;right:0;bottom:60px;padding:0 20px;gap:30px;background:none}
+.e-limpo .cara{width:136px;height:136px;animation:cresce var(--ritmo) var(--firme) both}.e-limpo .nome{font-size:80px;letter-spacing:-.02em}.e-limpo .acao{font-size:38px;color:var(--cor)}.e-limpo .moedas{display:none}
+.e-limpo .nome span{display:inline-block;animation:sobe calc(var(--ritmo)*.9) calc(var(--ritmo)*.2) var(--firme) both}.e-limpo .acao{animation:sobe calc(var(--ritmo)*.9) calc(var(--ritmo)*.4) var(--firme) both}.e-limpo .mimo{animation:cresce var(--ritmo) calc(var(--ritmo)*.4) var(--mola) both}
+@media(prefers-reduced-motion:reduce){*,*:after{animation-duration:.01s!important;animation-delay:0s!important}}
+
+/* Cordel é carimbado, Magma sobe da pedra, Holográfico vira como carta, Tático abre como visor */
+.e-cordel .placa,.e-magma .placa,.e-holo .placa,.e-tatico .placa{left:30px;right:40px;top:120px;height:216px;padding:0 40px}.e-cordel .nome{font-size:60px}.e-magma .nome{font-size:68px}.e-holo .nome{font-size:56px}.e-tatico .nome{font-size:58px}.e-cordel .acao,.e-holo .acao,.e-tatico .acao,.e-magma .acao{color:var(--cor)}
+.e-cordel .placa{animation:carimba var(--ritmo) cubic-bezier(.3,0,.2,1) both;rotate:-1.2deg}.e-cordel .mimo{animation:cresce calc(var(--ritmo)*.8) calc(var(--ritmo)*.6) steps(5) both}@keyframes carimba{0%{opacity:0;transform:scale(1.7) rotate(5deg)}55%{opacity:1;transform:scale(.95)}75%{transform:scale(1.02)}}
+.e-magma .placa{animation:irrompe var(--ritmo) var(--firme) both}.e-magma .mimo{animation:cai calc(var(--ritmo)*.8) calc(var(--ritmo)*.4) var(--mola) both}@keyframes irrompe{0%{opacity:0;transform:translateY(120px);filter:brightness(4)}40%{opacity:1;transform:translate(-8px,-12px)}55%{transform:translate(7px,5px)}70%{transform:translate(-4px,-2px);filter:brightness(1.4)}}
+.e-holo .placa{animation:vira var(--ritmo) var(--mola) both}.e-holo .mimo{animation:cresce var(--ritmo) calc(var(--ritmo)*.5) var(--mola) both}@keyframes vira{from{opacity:0;transform:perspective(1200px) rotateY(-100deg) scale(.8)}}
+.e-tatico .placa{animation:visor var(--ritmo) var(--firme) both}.e-tatico .dados>*{animation:sobe calc(var(--ritmo)*.6) calc(var(--ritmo)*.6) steps(4) both}@keyframes visor{0%{clip-path:inset(49% 0 49% 50%)}40%{clip-path:inset(49% 0 49% 0)}100%{clip-path:inset(-60px)}}

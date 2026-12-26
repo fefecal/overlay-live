@@ -1,0 +1,2049 @@
+use super::*;
+use crate::config::{ModoBatalha, Tamanho};
+
+/// Regras pensadas para os testes, com uma reserva e uma de presente grande.
+fn motor() -> Motor {
+    let regras = json!([
+        {"id": "outros", "ligada": true, "reserva": true, "gatilho": {"tipo": "presente"},
+         "acoes": [{"tipo": "alerta"}, {"tipo": "som", "som": "sino"}]},
+        {"id": "grande", "ligada": true, "gatilho": {"tipo": "presente", "min_moedas": 1000},
+         "acoes": [{"tipo": "alerta", "tamanho": "grande"}, {"tipo": "som", "som": "premio"},
+                   {"tipo": "voz", "texto": "Obrigado {nome} por {quantidade} {presente}"}]},
+        {"id": "seguir", "ligada": true, "espera_pessoa": 600, "gatilho": {"tipo": "seguir"},
+         "acoes": [{"tipo": "alerta"}]},
+        {"id": "curtidas", "ligada": true, "gatilho": {"tipo": "curtidas", "cada": 1000},
+         "acoes": [{"tipo": "alerta", "texto": "{curtidas} curtidas!"}]},
+    ]);
+    let mut m = Motor::novo(Config::default());
+    m.config.trocar("regras", regras).unwrap();
+    m
+}
+
+fn presente(id: &str, nome: &str, quantidade: u32, cada: u64, r#final: bool) -> Evento {
+    Evento {
+        id: id.into(),
+        nome: "Ana".into(),
+        usuario: "ana".into(),
+        presente: nome.into(),
+        quantidade,
+        moedas: cada * u64::from(quantidade),
+        r#final,
+        ..Default::default()
+    }
+}
+
+fn de(tipo: Tipo, usuario: &str, texto: &str) -> Evento {
+    Evento {
+        id: format!("{usuario}-{texto}"),
+        tipo,
+        nome: usuario.into(),
+        usuario: usuario.into(),
+        texto: texto.into(),
+        quantidade: 1,
+        ..Default::default()
+    }
+}
+
+fn falas(m: &mut Motor) -> Vec<String> {
+    let mut falas = Vec::new();
+    for s in m.saidas() {
+        if let Saida::Falar(t) = s {
+            falas.push(t.texto);
+        }
+    }
+    falas
+}
+
+fn sons(m: &mut Motor) -> usize {
+    let saidas = m.saidas();
+    saidas
+        .iter()
+        .filter(|s| matches!(s, Saida::Audio(_) | Saida::SomDoAlerta(_)))
+        .count()
+}
+
+#[test]
+fn combo_conta_uma_vez_mesmo_com_total_repetido() {
+    let mut m = motor();
+    for (n, fim) in [(2, false), (4, false), (7, false), (7, true)] {
+        m.evento(presente("c", "Rose", n, 1, fim), 1_000);
+    }
+    assert_eq!(m.sessao.numeros.moedas, 7);
+    assert_eq!(m.sessao.numeros.presentes, 7);
+    assert_eq!(m.sessao.agradecer.len(), 1);
+    assert_eq!(m.historico.len(), 1);
+    assert_eq!(m.fila.atual.as_ref().unwrap().quantidade, 7);
+    assert!(m.fila.espera.is_empty());
+}
+
+#[test]
+fn combo_que_passa_do_minimo_vira_alerta_grande_no_lugar() {
+    let mut m = motor();
+    m.evento(presente("c", "Hat", 1, 99, false), 0);
+    assert_eq!(m.fila.atual.as_ref().unwrap().tamanho, Tamanho::Normal);
+    assert_eq!(sons(&mut m), 1);
+    m.evento(presente("c", "Hat", 12, 99, false), 500);
+    let atual = m.fila.atual.as_ref().unwrap();
+    assert_eq!((atual.tamanho, atual.quantidade), (Tamanho::Grande, 12));
+    assert!(m.fila.espera.is_empty());
+    assert_eq!(sons(&mut m), 1);
+    // A voz espera o fim do combo e fala o total.
+    m.evento(presente("c", "Hat", 15, 99, true), 900);
+    assert_eq!(falas(&mut m), ["Obrigado Ana por 15 Hat"]);
+}
+
+#[test]
+fn combo_abandonado_termina_sozinho() {
+    let mut m = motor();
+    m.evento(presente("c", "Lion", 1, 29_999, false), 0);
+    m.saidas();
+    assert!(m.proximo().unwrap() <= COMBO_MS);
+    m.tique(COMBO_MS);
+    assert_eq!(falas(&mut m).len(), 1);
+    assert_eq!(m.sessao.agradecer.len(), 1);
+}
+
+#[test]
+fn presente_de_teste_nao_mexe_nos_numeros() {
+    let mut m = motor();
+    let mut e = presente("t", "Lion", 1, 29_999, true);
+    e.teste = true;
+    m.evento(e, 0);
+    assert!(m.fila.atual.is_some());
+    assert_eq!(m.sessao.numeros.moedas, 0);
+    assert!(m.sessao.agradecer.is_empty());
+}
+
+#[test]
+fn curtidas_disparam_no_marco_e_nao_ao_entrar_no_meio() {
+    let mut m = motor();
+    let curtir = |total: u64| Evento {
+        id: format!("l{total}"),
+        tipo: Tipo::Curtidas,
+        usuario: "bia".into(),
+        nome: "Bia".into(),
+        quantidade: 10,
+        origem: crate::evento::Origem {
+            curtidas_da_sala: total,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    m.evento(curtir(50_500), 0);
+    assert!(m.fila.atual.is_none());
+    // Outro servidor do TikTok manda um total atrasado.
+    m.evento(curtir(50_400), 10);
+    assert_eq!(m.sessao.numeros.curtidas, 50_500);
+    m.evento(curtir(51_010), 20);
+    assert_eq!(m.fila.atual.as_ref().unwrap().texto, "51000 curtidas!");
+    assert_eq!(m.historico.len(), 1);
+    assert_eq!(m.historico[0].quantidade, 30);
+}
+
+#[test]
+fn espera_por_pessoa_vale_so_para_ela() {
+    let mut m = motor();
+    m.evento(de(Tipo::Seguir, "ana", "1"), 0);
+    m.evento(de(Tipo::Seguir, "ana", "2"), 1_000);
+    m.evento(de(Tipo::Seguir, "bia", "3"), 1_000);
+    assert_eq!(m.fila.espera.len(), 1);
+    assert_eq!(m.fila.espera[0].nome, "bia");
+}
+
+#[test]
+fn mesma_sala_continua_e_outra_sala_guarda_a_live() {
+    let mut m = motor();
+    m.sala("1", 10);
+    m.evento(presente("a", "Rose", 5, 1, true), 20);
+    m.sala("1", 900);
+    assert_eq!((m.sessao.numeros.moedas, m.sessao.inicio), (5, 10));
+    m.live_acabou(1_000);
+    m.sala("2", 2_000);
+    assert_eq!(m.sessao.numeros.moedas, 0);
+    assert_eq!(m.lives.len(), 1);
+    assert_eq!((m.lives[0].numeros.moedas, m.lives[0].fim), (5, 1_000));
+}
+
+#[test]
+fn maratona_soma_respeita_teto_e_sobrevive_a_pausa() {
+    let mut m = motor();
+    m.config.cena["pecas"]["maratona"]["ligada"] = json!(true);
+    m.config.maratona.inicial = 60;
+    m.config.maratona.maximo = 100;
+    m.evento(presente("x", "Rose", 5, 1, true), 0);
+    assert_eq!(m.resta_da_maratona(0), 60_000);
+    m.acao("maratona_iniciar", &Value::Null, 0).unwrap();
+    m.evento(presente("a", "Rose", 5, 1, true), 10_000);
+    assert_eq!(m.resta_da_maratona(10_000), 55_000);
+    m.evento(presente("b", "Lion", 1, 29_999, true), 10_000);
+    assert_eq!(m.resta_da_maratona(10_000), 100_000);
+    m.acao("maratona_pausar", &Value::Null, 20_000).unwrap();
+    assert_eq!(m.resta_da_maratona(999_000), 90_000);
+    m.acao("maratona_iniciar", &Value::Null, 0).unwrap();
+    m.tique(90_000);
+    assert_eq!(m.sessao.maratona_resta, Some(0));
+    assert!(m.sessao.maratona_fim.is_none());
+}
+
+#[test]
+fn batalha_soma_so_o_que_entrou_e_trata_empate() {
+    let mut m = motor();
+    m.config.batalha.modo = ModoBatalha::Times;
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    m.evento(presente("a", "Rose", 3, 1, false), 1);
+    m.evento(presente("a", "rose", 5, 1, true), 2);
+    m.evento(presente("b", "Finger Heart", 1, 5, true), 3);
+    m.tique(180_000);
+    let pontos: Vec<_> = m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect();
+    assert_eq!(pontos, [5, 5]);
+    assert_eq!(m.dinamicas.batalha.vencedor, Some(-1));
+}
+
+#[test]
+fn enquete_aceita_numero_ou_texto_e_um_voto_por_pessoa() {
+    let mut m = motor();
+    let dados = json!({"pergunta": "?", "opcoes": ["Sim", "Não"], "segundos": 30});
+    m.acao("enquete", &dados, 0).unwrap();
+    for (quem, texto) in [
+        ("a", "1"),
+        ("a", "2"),
+        ("b", "não"),
+        ("c", "oi"),
+        ("d", "9"),
+    ] {
+        m.evento(de(Tipo::Comentario, quem, texto), 1);
+    }
+    let votos = |m: &Motor| m.parte_enquete()["opcoes"][0]["votos"].clone();
+    assert_eq!(
+        (votos(&m), m.parte_enquete()["total"].clone()),
+        (json!(1), json!(2))
+    );
+    m.tique(30_000);
+    assert_eq!(m.parte_enquete()["vencedora"], -1);
+}
+
+#[test]
+fn roletas_tem_pesos_fila_propria_e_tiram_fatias() {
+    let mut m = motor();
+    let roletas = json!([
+        {"id": "a", "tira": true, "presente": "Rose",
+         "fatias": [{"texto": "x", "peso": 0}, {"texto": "y", "peso": 3}, {"texto": "z", "peso": 1}]},
+        {"id": "b", "min_moedas": 100, "fatias": [{"texto": "só", "peso": 1}]},
+        {"id": "c", "fatias": []},
+    ]);
+    m.trocar_config("roletas", roletas, 0).unwrap();
+    m.config.cena["pecas"]["roleta"]["ligada"] = json!(true);
+    m.acao("roleta", &json!({"quem": "Bia"}), 1).unwrap();
+    m.evento(presente("1", "Rose", 1, 100, true), 2);
+    let v = m.parte_roletas();
+    assert_eq!(
+        (v["a"]["espera"].clone(), v["b"]["quem"].clone()),
+        (json!(1), json!("Ana"))
+    );
+    let mut agora = 2;
+    let mut saiu = Vec::new();
+    for _ in 0..12 {
+        agora = m.proximo_das_dinamicas().unwrap_or(agora);
+        m.tique(agora);
+        saiu.extend(avisos(&mut m, "roleta"));
+        if saiu.len() == 3 {
+            break;
+        }
+    }
+    let da_a: HashSet<_> = saiu
+        .iter()
+        .filter(|e| e["resultado"]["id"] == "a")
+        .map(|e| e["texto"].as_str().unwrap())
+        .collect();
+    assert_eq!(da_a, HashSet::from(["y", "z"]));
+    assert_eq!(m.parte_roletas()["a"]["saiu"].as_array().unwrap().len(), 2);
+    assert!(m.acao("roleta", &json!({"roleta": "c"}), agora).is_err());
+}
+
+#[test]
+fn batalha_com_rodadas_dobro_e_desempate() {
+    let mut m = com_regras(json!([
+        {"id": "g", "gatilho": {"tipo": "batalha", "lado": 1},
+         "acoes": [{"tipo": "tecla", "tecla": "b"}]},
+    ]));
+    let config = json!({"modo": "times", "segundos": 60, "rodadas": 3, "desempate": 10,
+        "dobro": 20, "times": [{"nome": "A", "presentes": ["Rose", "TikTok"]},
+                               {"nome": "B", "presente": "Lion"}]});
+    m.trocar_config("batalha", config, 0).unwrap();
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    m.evento(presente("1", "TikTok", 1, 10, true), 1_000);
+    m.evento(presente("2", "Lion", 1, 5, true), 45_000);
+    m.tique(60_000);
+    // 10 a 10 com o dobro: mais dez segundos.
+    let v = m.parte_batalha(60_000);
+    assert_eq!(
+        (v["desempatando"].clone(), v["fim"].clone()),
+        (json!(true), json!(70_000))
+    );
+    m.evento(presente("3", "Lion", 1, 5, true), 61_000);
+    m.tique(70_000);
+    let v = m.parte_batalha(70_000);
+    assert_eq!(
+        (v["vencedor"].clone(), v["campeao"].clone()),
+        (json!(1), Value::Null)
+    );
+    assert_eq!(v["proxima"], 76_000);
+    m.tique(76_000);
+    m.evento(presente("4", "Lion", 1, 5, true), 77_000);
+    assert_eq!(teclas(&mut m).len(), 0);
+    m.tique(136_000);
+    // Duas de três já decidem.
+    let v = m.parte_batalha(136_000);
+    assert_eq!(
+        (
+            v["campeao"].clone(),
+            v["times"][1]["vitorias_agora"].clone()
+        ),
+        (json!(1), json!(2))
+    );
+    assert_eq!(v["destaque"]["nome"], "Ana");
+    assert_eq!(teclas(&mut m).len(), 1);
+    assert!(m.dinamicas.batalha.proxima.is_none());
+}
+
+#[test]
+fn maratona_em_dobro_soma_fracao_e_lembra_de_quem() {
+    let mut m = motor();
+    m.config.cena["pecas"]["maratona"]["ligada"] = json!(true);
+    m.config.maratona.inicial = 60;
+    m.config.maratona.por_moeda = 0.1;
+    m.acao("maratona_iniciar", &Value::Null, 0).unwrap();
+    for id in 0..15 {
+        m.evento(presente(&id.to_string(), "Rose", 1, 1, true), 0);
+    }
+    assert_eq!(m.resta_da_maratona(0), 61_000);
+    m.acao("maratona_dobro", &json!({"segundos": 5}), 0)
+        .unwrap();
+    m.evento(presente("x", "Hat", 1, 100, true), 1);
+    let v = m.parte_maratona(1);
+    assert_eq!(
+        (v["somado"].clone(), v["quem"][0]["segundos"].clone()),
+        (json!(21), json!(21))
+    );
+    m.tique(5_000);
+    assert_eq!(m.parte_maratona(5_000)["dobro_ate"], 0);
+    m.tique(81_000);
+    assert_eq!(avisos(&mut m, "maratona").len(), 1);
+}
+
+#[test]
+fn enquete_por_presente_e_troca_de_voto() {
+    let mut m = motor();
+    let enquetes = json!([{"id": "e", "pergunta": "?", "voto": "ambos", "troca": true,
+        "opcoes": [{"texto": "Sim", "presente": "Rose"}, {"texto": "Não"}]}]);
+    m.trocar_config("enquetes", enquetes, 0).unwrap();
+    m.acao("enquete", &json!({"id": "e"}), 0).unwrap();
+    m.evento(de(Tipo::Comentario, "a", "1"), 1);
+    m.evento(de(Tipo::Comentario, "a", "2"), 1);
+    m.evento(presente("1", "Rose", 3, 1, false), 1);
+    m.evento(presente("1", "Rose", 5, 1, true), 1);
+    m.acao("enquete_fim", &Value::Null, 2).unwrap();
+    let v = m.parte_enquete();
+    assert_eq!(
+        (v["opcoes"][0]["votos"].clone(), v["total"].clone()),
+        (json!(5), json!(6))
+    );
+    let fim = avisos(&mut m, "enquete");
+    assert_eq!(
+        (fim[0]["texto"].clone(), v["vencedora"].clone()),
+        (json!("Sim"), json!(0))
+    );
+    assert!(m.acao("enquete", &json!({"id": "x"}), 3).is_err());
+}
+
+#[test]
+fn leilao_estica_no_fim_e_so_vende_pelo_minimo() {
+    let mut m = motor();
+    let quem = |usuario: &str, id: &str, moedas| Evento {
+        usuario: usuario.into(),
+        nome: usuario.into(),
+        ..presente(id, "Hat", 1, moedas, true)
+    };
+    let config = json!({"segundos": 30, "minimo": 50, "estica": 10, "conta": "maior"});
+    m.trocar_config("leilao", config, 0).unwrap();
+    m.acao("leilao", &json!({"item": "Boné"}), 0).unwrap();
+    m.evento(quem("a", "1", 40), 1);
+    m.evento(quem("a", "2", 30), 2);
+    m.evento(quem("b", "3", 60), 25_000);
+    m.tique(30_000);
+    let v = m.parte_leilao();
+    assert_eq!(
+        (v["fim"].clone(), v["lances"][1]["valor"].clone()),
+        (json!(35_000), json!(40))
+    );
+    m.tique(35_000);
+    let fim = avisos(&mut m, "leilao");
+    assert_eq!(
+        (fim[0]["nome"].clone(), fim[0]["texto"].clone()),
+        (json!("b"), json!("Boné"))
+    );
+    m.acao("leilao", &Value::Null, 40_000).unwrap();
+    m.evento(quem("a", "4", 40), 41_000);
+    m.acao("leilao_fim", &Value::Null, 42_000).unwrap();
+    assert!(m.parte_leilao()["vencedor"].is_null());
+}
+
+#[test]
+fn roleta_da_versao_anterior_vira_a_primeira() {
+    let antiga = json!({"roleta": {"presente": "Lion", "fatias": [{"texto": "Oi", "peso": 2}]},
+        "batalha": {"modo": "presentes", "times": [{"nome": "A", "presente": "Rose"}]}});
+    let c: Config = serde_json::from_value(antiga).unwrap();
+    let c = c.atualizar();
+    assert_eq!(
+        (c.roletas.len(), c.roletas[0].presente.as_str()),
+        (1, "Lion")
+    );
+    assert_eq!(c.roletas[0].fatias[0].texto, "Oi");
+    assert_eq!(c.batalha.modo, ModoBatalha::Times);
+    assert_eq!(c.batalha.times[0].presentes, ["Rose"]);
+    assert!(json!(c).get("roleta").is_none());
+}
+
+#[test]
+fn comando_precisa_ser_a_palavra_inteira() {
+    let gatilho = Gatilho::Comentario {
+        como: Default::default(),
+        texto: "!oi".into(),
+    };
+    assert!(combina(&gatilho, &de(Tipo::Comentario, "a", "!OI gente")));
+    assert!(!combina(&gatilho, &de(Tipo::Comentario, "a", "!oito")));
+}
+
+#[test]
+fn nome_com_chaves_nao_vira_modelo() {
+    let m = motor();
+    let mut e = presente("a", "Rose", 1, 1, true);
+    e.nome = "{presente}".into();
+    assert_eq!(m.preencher("{nome} {x} {", &e), "{presente} {x} {");
+}
+
+#[test]
+fn girar_custa_pontos() {
+    let mut m = motor();
+    m.config.pontos.ligado = true;
+    m.evento(presente("a", "Rose", 120, 1, true), 0);
+    m.evento(de(Tipo::Comentario, "ana", "!girar"), 1);
+    assert_eq!(m.espectadores["ana"].pontos, 20);
+    m.evento(de(Tipo::Comentario, "ana", "!GIRAR"), 2);
+    assert_eq!(m.espectadores["ana"].pontos, 20);
+    let v = m.parte_roletas();
+    assert_eq!(
+        (v["r1"]["quem"].clone(), v["r1"]["espera"].clone()),
+        (json!("ana"), json!(0))
+    );
+}
+
+#[test]
+fn voz_do_chat_filtra_links_repetidos_e_comandos() {
+    let mut m = motor();
+    m.config.voz.chat = Quem::Todos;
+    for texto in ["oi", "oi", "!pular", "veja http://x", "😀"] {
+        m.evento(de(Tipo::Comentario, "ana", texto), 0);
+    }
+    assert_eq!(falas(&mut m), ["ana disse: oi"]);
+    let falas = serde_json::to_value(&m.falas).unwrap();
+    assert_eq!(falas["recusadas"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn voz_so_le_quem_pode_e_uma_fala_por_vez() {
+    let mut m = motor();
+    let voz = json!({"chat": "apoiadores", "prefixo": "!falar", "modelo": "{texto}",
+        "espera_pessoa": 10, "pessoas": [{"usuario": "leo", "calada": true},
+                                         {"usuario": "bia", "voz": "Maria", "tom": 1.5}]});
+    m.config.trocar("voz", voz).unwrap();
+    let diz = |m: &mut Motor, quem: &str, texto: &str, hora| {
+        m.evento(de(Tipo::Comentario, quem, texto), hora);
+        falas(m)
+    };
+    assert!(diz(&mut m, "ana", "!falar oi", 0).is_empty());
+    m.evento(presente("r", "Rose", 1, 1, true), 0);
+    assert!(diz(&mut m, "ana", "sem pedir", 0).is_empty());
+    assert!(diz(&mut m, "ana", "!falarei", 0).is_empty());
+    assert_eq!(diz(&mut m, "ana", "!FALAR oi", 0), ["oi"]);
+    assert!(diz(&mut m, "ana", "!falar mais", 5_000).is_empty());
+    let mut leo = de(Tipo::Comentario, "leo", "!falar eu");
+    leo.origem.moderador = true;
+    m.evento(leo.clone(), 0);
+    leo.usuario = "bia".into();
+    m.evento(leo, 0);
+    // A da Bia espera a da Ana terminar, e usa a voz dela.
+    assert!(falas(&mut m).is_empty());
+    assert_eq!(m.fala_pronta(1, 2_000, 1_000), Some(String::new()));
+    assert_eq!(m.proximo(), Some(3_250));
+    m.tique(3_250);
+    let bia = m.saidas().into_iter().find_map(|s| match s {
+        Saida::Falar(f) => Some(f.jeito),
+        _ => None,
+    });
+    let bia = bia.unwrap();
+    assert_eq!(
+        (bia.voz.as_str(), bia.tom, bia.velocidade),
+        ("Maria", 1.5, 1.0)
+    );
+}
+
+#[test]
+fn pagina_voz_agradece_no_lugar_das_regras() {
+    let mut m = motor();
+    let voz = json!({"ativo": true, "agradecer": {
+        "presentes": {"ligado": true, "min_moedas": 100, "frases": ["Valeu {nome}, {quantidade} {presente}"],
+                      "proprias": {"Rose": "Rosa de {nome}"}},
+        "seguir": {"ligado": true, "frases": ["{nome} chegou"]}}});
+    m.config.trocar("voz", voz).unwrap();
+    let solta = |m: &mut Motor| {
+        m.acao("fala_limpar", &Value::Null, 0).unwrap();
+        falas(m)
+    };
+    m.evento(presente("a", "Hat", 20, 99, true), 0);
+    assert_eq!(solta(&mut m), ["Valeu Ana, 20 Hat"]);
+    m.evento(presente("b", "Hat", 1, 99, true), 0);
+    assert!(solta(&mut m).is_empty());
+    m.evento(presente("c", "Rose", 1, 1, true), 0);
+    assert_eq!(solta(&mut m), ["Rosa de Ana"]);
+    m.evento(de(Tipo::Seguir, "🔥leo", ""), 0);
+    assert_eq!(solta(&mut m), ["leo chegou"]);
+}
+
+#[test]
+fn mesa_de_sons_toca_e_avisa_o_painel() {
+    let mut m = motor();
+    let mesa = json!({"volumes": {"x.mp3": 50},
+        "mesa": [{"id": "m1", "som": "x.mp3", "volume": 80, "tecla": "ctrl+1"}]});
+    m.config.trocar("biblioteca", mesa).unwrap();
+    m.config.local.volume = 50;
+    m.acao("mesa", &json!({"id": "m1"}), 0).unwrap();
+    let saidas = m.saidas();
+    assert_eq!(saidas[0], Saida::Painel(r#"{"t":"mesa","v":"m1"}"#.into()));
+    let Saida::Audio(som) = &saidas[1] else {
+        panic!("{saidas:?}")
+    };
+    let som: Value = serde_json::from_str(som).unwrap();
+    assert_eq!(som["v"]["volume"], 20);
+    assert_eq!(som["v"]["modo"], "junto");
+    assert!(m.acao("mesa", &json!({"id": "outro"}), 0).is_err());
+}
+
+#[test]
+fn meta_batida_soma_passos_ate_passar_do_valor() {
+    let mut m = motor();
+    m.evento(presente("a", "X", 1, 3_500, true), 0);
+    assert_eq!(m.alvo_da_meta(), 4_000);
+    assert!(m.sessao.batida);
+}
+
+#[test]
+fn batalha_de_apoiadores_mostra_os_dois_maiores_da_rodada() {
+    let mut m = motor();
+    let de_quem = |usuario: &str, id: &str, moedas| Evento {
+        usuario: usuario.into(),
+        nome: usuario.into(),
+        ..presente(id, "Hat", 1, moedas, true)
+    };
+    m.evento(de_quem("antes", "0", 9_000), 0);
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    for (quem, moedas) in [("a", 5), ("b", 50), ("c", 20)] {
+        m.evento(de_quem(quem, quem, moedas), 1);
+    }
+    let lados: Vec<_> = m
+        .dinamicas
+        .batalha
+        .lados
+        .iter()
+        .map(|p| p.usuario.clone())
+        .collect();
+    assert_eq!(lados, ["c", "b"]);
+    // Passar na frente não troca os lados na tela.
+    m.evento(de_quem("b", "b2", 90), 2);
+    let valores: Vec<_> = m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect();
+    assert_eq!(valores, [20, 140]);
+    m.acao("batalha_fim", &Value::Null, 3).unwrap();
+    m.acao("batalha_fim", &Value::Null, 4).unwrap();
+    assert_eq!(m.sessao.vitorias.get("b"), Some(&1));
+    assert_eq!(m.historico.back().unwrap().texto, "b venceu");
+}
+
+#[test]
+fn perfis_trocam_tudo_e_guardam_o_que_ficou() {
+    let mut m = motor();
+    m.config.meta.alvo = 77;
+    m.perfil("duplicar", Some(0), "", 0).unwrap();
+    m.config.meta.alvo = 99;
+    m.perfil("usar", Some(0), "", 0).unwrap();
+    assert_eq!(m.config.meta.alvo, 77);
+    m.perfil("usar", Some(1), "", 0).unwrap();
+    assert_eq!(m.config.meta.alvo, 99);
+    assert!(m.perfil("usar", Some(9), "", 0).is_err());
+    m.perfil("apagar", None, "", 0).unwrap();
+    assert_eq!((m.config.perfis.len(), m.config.meta.alvo), (1, 77));
+    assert!(m.perfil("apagar", Some(0), "", 0).is_err());
+}
+
+#[test]
+fn aviso_desligado_nao_toca_nem_fala_mas_conta() {
+    let mut m = motor();
+    m.config.cena["pecas"]["presente"]["ligada"] = json!(false);
+    m.evento(presente("a", "Lion", 1, 29_999, true), 0);
+    assert!(m.fila.atual.is_none());
+    let barulho =
+        |s: &Saida| matches!(s, Saida::SomDoAlerta(_) | Saida::Audio(_) | Saida::Falar(_));
+    assert!(!m.saidas().iter().any(barulho));
+    assert_eq!(m.sessao.numeros.moedas, 29_999);
+}
+
+#[test]
+fn presente_da_roleta_gira_e_o_resultado_entra_no_fluxo() {
+    let mut m = motor();
+    // Sem roleta na tela, o presente não gira nada.
+    m.config.cena["pecas"]["roleta"]["ligada"] = json!(false);
+    m.evento(presente("0", "Galaxy", 1, 1_000, true), 0);
+    assert_eq!(m.parte_roletas()["r1"]["giro"], 0);
+    m.config.cena["pecas"]["roleta"]["ligada"] = json!(true);
+    m.evento(presente("a", "Galaxy", 1, 1_000, true), 0);
+    m.tique(5_000);
+    let saiu = m.historico.back().unwrap();
+    assert_eq!((saiu.tipo, saiu.nome.as_str()), (Tipo::Roleta, "Ana"));
+}
+
+#[test]
+fn cada_pagina_recebe_so_o_que_pediu() {
+    let mut m = motor();
+    m.evento(de(Tipo::Comentario, "ana", "oi"), 0);
+    m.evento(presente("a", "Rose", 1, 1, true), 0);
+    let mensagens = m.retrato(assuntos("meta,chat,nada"), 0);
+    assert_eq!(mensagens.len(), 2);
+    assert!(mensagens[0].contains(r#""n":"meta""#));
+    assert!(mensagens[1].contains("oi") && !mensagens[1].contains("Rose"));
+    // Página comum recebe tudo.
+    assert_eq!(m.retrato(u64::MAX, 0).len(), PARTES.len() + 3);
+}
+
+#[test]
+fn galeria_recusa_link_repetido_ou_estranho() {
+    let mut m = motor();
+    let um = |id: &str| json!({"id": id, "tipo": "meta"});
+    assert!(
+        m.trocar_config("overlays", json!([um("a"), um("b-2")]), 0)
+            .is_ok()
+    );
+    for ruim in [
+        json!([um("a"), um("a")]),
+        json!([um("../x")]),
+        json!([um("tela")]),
+    ] {
+        assert!(m.trocar_config("overlays", ruim, 0).is_err());
+    }
+    assert_eq!(m.config.overlays.len(), 2);
+}
+
+#[test]
+fn conta_cada_presente_sem_repetir_o_combo() {
+    let mut m = motor();
+    for (n, fim) in [(2, false), (5, false), (5, true)] {
+        m.evento(presente("a", "Rose", n, 1, fim), 0);
+    }
+    m.evento(presente("b", "Rose", 1, 1, true), 1);
+    m.evento(presente("c", "Lion", 1, 29_999, true), 2);
+    let contagem = |nome: &str| m.sessao.por_presente[nome].quantidade;
+    assert_eq!((contagem("Rose"), contagem("Lion")), (6, 1));
+}
+
+#[test]
+fn placar_soma_tira_e_nao_fica_negativo() {
+    let mut m = motor();
+    assert!(m.acao("placar", &json!({}), 0).is_err());
+    let lista = json!([{"id": "a", "tipo": "placar"}, {"id": "b", "tipo": "placar", "opcoes": {"valor": 3}}]);
+    m.trocar_config("overlays", lista, 0).unwrap();
+    m.acao("placar", &json!({}), 0).unwrap();
+    m.acao("placar", &json!({"id": "b", "quanto": -5}), 0)
+        .unwrap();
+    m.acao("placar", &json!({"id": "b", "rival": true, "quanto": 2}), 0)
+        .unwrap();
+    assert!(m.salvar_config);
+    assert_eq!(m.config.overlays[0].opcoes, json!({"valor": 1}));
+    assert_eq!(
+        m.config.overlays[1].opcoes,
+        json!({"valor": 0, "pontosRival": 2})
+    );
+}
+
+/// Uma regra só com alerta, som e a faixa pedida.
+fn faixa(id: &str, gatilho: Value) -> Value {
+    let mut g = json!({"tipo": "presente"});
+    g.as_object_mut()
+        .unwrap()
+        .extend(gatilho.as_object().unwrap().clone());
+    json!({"id": id, "ligada": true, "gatilho": g,
+        "acoes": [{"tipo": "alerta", "segundos": 5}, {"tipo": "som", "som": id}]})
+}
+
+fn regra_atual(m: &Motor) -> &str {
+    m.fila.atual.as_ref().map_or("", |a| &a.regra)
+}
+
+#[test]
+fn so_a_regra_mais_exigente_aparece_e_o_combo_sobe_de_faixa() {
+    let regras = json!([
+        faixa("leao", json!({"presente": "Lion"})),
+        faixa("ate99", json!({"max_moedas": 99})),
+        faixa("de100", json!({"min_moedas": 100})),
+        faixa("combo", json!({"min_quantidade": 10, "max_moedas": 99})),
+    ]);
+    let mut m = motor();
+    m.config.trocar("regras", regras.clone()).unwrap();
+    m.evento(presente("a", "Lion", 1, 29_999, true), 0);
+    assert_eq!(regra_atual(&m), "leao");
+    assert_eq!(sons(&mut m), 1);
+    assert_eq!(m.fila.atual.as_ref().unwrap().nivel, 5);
+
+    let mut m = motor();
+    m.config.trocar("regras", regras).unwrap();
+    for (n, regra) in [(1, "ate99"), (9, "ate99"), (10, "combo"), (150, "de100")] {
+        m.evento(presente("b", "Rose", n, 1, false), u64::from(n));
+        assert_eq!(regra_atual(&m), regra, "com {n}");
+    }
+    assert_eq!(m.fila.atual.as_ref().unwrap().nivel, 3);
+    assert_eq!(sons(&mut m), 3);
+}
+
+/// O que a página Alertas grava, em miniatura.
+fn com_telas() -> Motor {
+    let mut m = motor();
+    m.saidas();
+    let tela = |cena: &str, extra: Value| {
+        let mut t = json!({"cena": cena, "som": "cena", "volume": 60, "dura": 2.6, "texto": "mandou {quantidade} {presente}"});
+        t.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        t
+    };
+    let telas = json!({
+        "ativo": true,
+        "faixas": [
+            tela("toque", json!({"de": 1})), tela("bau", json!({"de": 100, "som": "palmas"})),
+            tela("nada", json!({"de": 5000})),
+        ],
+        "presentes": {"Lion": tela("coroa", json!({})), "Corgi": tela("bau", json!({"desligado": true}))},
+        "eventos": {
+            "seguir": tela("toque", json!({"texto": "agora segue você"})),
+            "compartilhar": tela("toque", json!({"ligado": false})),
+            "curtidas": tela("palco", json!({"cada": 100, "texto": "{curtidas} curtidas"})),
+        },
+        "combo": {"ligado": true, "marcos": [10], "sobe": true},
+        "fila": {"ordem": "maior", "max": 8, "fura": 1000, "junta": true, "pausa": 0.3},
+    });
+    m.trocar_config("alertas", telas, 0).unwrap();
+    m.saidas();
+    m
+}
+
+#[test]
+fn combo_sobe_de_faixa_e_comeca_a_animacao_maior() {
+    let mut m = com_telas();
+    m.evento(presente("c", "Rose", 5, 1, false), 0);
+    let a = m.fila.atual.clone().unwrap();
+    assert_eq!((&*a.id, &*a.estilo, a.duracao), ("c", "toque", 2_600));
+    assert_eq!((&*a.som, a.volume, &*a.texto), ("", 60, "mandou 5 Rosa"));
+    assert_eq!(sons(&mut m), 0);
+    m.evento(presente("c", "Rose", 50, 1, false), 300);
+    assert_eq!(m.fila.atual.as_ref().unwrap().id, "c");
+    m.evento(presente("c", "Rose", 120, 1, false), 600);
+    let a = m.fila.atual.clone().unwrap();
+    assert_eq!((&*a.id, &*a.estilo, a.quantidade), ("c-100", "bau", 120));
+    assert_eq!(sons(&mut m), 1);
+    m.evento(presente("c", "Rose", 130, 1, true), 900);
+    let a = m.fila.atual.as_ref().unwrap();
+    assert_eq!((&*a.id, a.quantidade), ("c-100", 130));
+    assert!(m.fila.espera.is_empty());
+    assert_eq!(m.sessao.sequencia.as_ref().unwrap().quantidade, 130);
+}
+
+#[test]
+fn presente_com_tela_propria_vence_e_desligado_nao_aparece() {
+    let mut m = com_telas();
+    m.evento(presente("a", "Corgi", 1, 299, true), 0);
+    m.evento(presente("b", "Swan", 1, 6_000, true), 0);
+    assert!(m.fila.atual.is_none());
+    m.evento(presente("c", "Lion", 1, 29_999, true), 0);
+    assert_eq!(m.fila.atual.as_ref().unwrap().estilo, "coroa");
+    // As falas das regras continuam.
+    assert!(!falas(&mut m).is_empty());
+}
+
+#[test]
+fn sem_juntar_cada_parte_do_combo_e_um_alerta() {
+    let mut m = com_telas();
+    m.config.alertas.fila.junta = false;
+    m.evento(presente("c", "Rose", 2, 1, false), 0);
+    m.evento(presente("c", "Rose", 5, 1, true), 100);
+    assert_eq!(m.fila.atual.as_ref().unwrap().quantidade, 2);
+    assert_eq!(m.fila.espera[0].quantidade, 3);
+}
+
+#[test]
+fn acontecimentos_usam_a_pagina_alertas() {
+    let mut m = com_telas();
+    let e = |tipo, quantidade| Evento {
+        id: format!("{tipo:?}{quantidade}"),
+        tipo,
+        usuario: "bia".into(),
+        nome: "Bia".into(),
+        quantidade,
+        ..Default::default()
+    };
+    m.evento(e(Tipo::Compartilhar, 1), 0);
+    m.evento(e(Tipo::Curtidas, 60), 0);
+    assert!(m.fila.atual.is_none());
+    m.evento(e(Tipo::Curtidas, 61), 0);
+    assert_eq!(m.fila.atual.as_ref().unwrap().texto, "100 curtidas");
+    m.evento(e(Tipo::Seguir, 1), 0);
+    m.evento(e(Tipo::Seguir, 2), 1_000);
+    assert_eq!(m.fila.espera.len(), 1);
+}
+
+// ---- página Ações ----
+
+fn com_regras(regras: Value) -> Motor {
+    let mut m = Motor::novo(Config::default());
+    let mut regras = regras;
+    for r in regras.as_array_mut().unwrap() {
+        r["nova"] = json!(true);
+        r["ligada"] = json!(true);
+    }
+    m.config.trocar("regras", regras).unwrap();
+    m.config.trocar("teclas", json!({"ligadas": true})).unwrap();
+    let overlays = json!([{"id": "chat-1", "tipo": "chat"}, {"id": "p1", "tipo": "placar"}]);
+    m.config.trocar("overlays", overlays).unwrap();
+    m
+}
+
+fn teclas(m: &mut Motor) -> Vec<(String, u32)> {
+    let saidas = m.saidas().into_iter();
+    saidas
+        .filter_map(|s| match s {
+            Saida::Tecla { tecla, vezes, .. } => Some((tecla, vezes)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn acoes_no_fim_do_combo_ou_a_cada_presente() {
+    let mut m = com_regras(json!([
+        {"id": "fim", "gatilho": {"tipo": "presente", "presente": "Rose", "min_quantidade": 3},
+         "acoes": [{"tipo": "tecla", "tecla": "f"}]},
+        {"id": "cada", "combo": "cada", "gatilho": {"tipo": "presente", "presente": "Rose"},
+         "acoes": [{"tipo": "tecla", "tecla": "c", "vezes": 2}]},
+    ]));
+    m.evento(presente("a", "Rose", 2, 1, false), 0);
+    assert_eq!(teclas(&mut m), [("c".into(), 2), ("c".into(), 2)]);
+    m.evento(presente("a", "Rose", 4, 1, true), 1);
+    let mut depois = teclas(&mut m);
+    assert_eq!(depois.pop(), Some(("f".into(), 1)));
+    assert_eq!(depois.len(), 2);
+    m.evento(presente("b", "Rose", 2, 1, true), 2);
+    assert!(teclas(&mut m).iter().all(|(t, _)| t == "c"));
+}
+
+#[test]
+fn acoes_esperam_em_ordem_e_sorteiam_uma() {
+    let acoes = json!([{"tipo": "tecla", "tecla": "a", "depois": 1},
+                       {"tipo": "tecla", "tecla": "b", "depois": 1.5}]);
+    let mut m = com_regras(json!([
+        {"id": "r", "gatilho": {"tipo": "seguir"}, "acoes": acoes},
+        {"id": "s", "modo": "sorteia", "gatilho": {"tipo": "assinar"}, "acoes": acoes},
+        {"id": "nunca", "chance": 0, "gatilho": {"tipo": "assinar"}, "acoes": acoes},
+    ]));
+    m.evento(de(Tipo::Seguir, "ana", ""), 0);
+    assert!(teclas(&mut m).is_empty());
+    assert_eq!(m.proximo(), Some(1_000));
+    m.tique(1_000);
+    assert_eq!(teclas(&mut m), [("a".into(), 1)]);
+    assert_eq!(m.proximo(), Some(2_500));
+    m.tique(2_500);
+    assert_eq!(teclas(&mut m), [("b".into(), 1)]);
+    m.evento(de(Tipo::Assinar, "ana", ""), 3_000);
+    assert_eq!(teclas(&mut m).len(), 1);
+}
+
+#[test]
+fn comentario_compara_palavras_inteiras() {
+    use crate::config::Como::{Comeca, Contem, Igual};
+    let diz = super::acoes::diz;
+    assert!(diz("Solta a BUZINÁ aí!", Contem, "buzina"));
+    assert!(!diz("buzinando", Contem, "buzina"));
+    assert!(diz("!pula agora", Comeca, "!pula"));
+    assert!(!diz("!pular", Comeca, "!pula"));
+    assert!(diz(" Olá ", Igual, "ola"));
+    assert!(!diz("oi", Contem, " "));
+}
+
+#[test]
+fn primeira_vez_inicio_e_tecla() {
+    let faz = |t: &str| json!([{"tipo": "tecla", "tecla": t}]);
+    let mut m = com_regras(json!([
+        {"id": "c", "gatilho": {"tipo": "primeira", "de": "comentario"}, "acoes": faz("c")},
+        {"id": "p", "gatilho": {"tipo": "primeira", "de": "presente"}, "acoes": faz("p")},
+        {"id": "i", "gatilho": {"tipo": "inicio"}, "acoes": faz("i")},
+        {"id": "t", "gatilho": {"tipo": "tecla", "tecla": "f6"}, "acoes": faz("t")},
+        {"id": "laco", "gatilho": {"tipo": "tecla", "tecla": "f7"}, "acoes": faz("F6")},
+    ]));
+    m.sala("1", 0);
+    m.conexao(Estado::AoVivo, "", 0);
+    m.conexao(Estado::Reconectando, "", 1);
+    m.conexao(Estado::AoVivo, "", 2);
+    assert_eq!(teclas(&mut m), [("i".into(), 1)]);
+    m.evento(de(Tipo::Comentario, "ana", "oi"), 3);
+    m.evento(de(Tipo::Comentario, "ana", "oi de novo"), 4);
+    assert_eq!(teclas(&mut m), [("c".into(), 1)]);
+    m.evento(presente("x", "Rose", 1, 1, true), 5);
+    m.evento(presente("y", "Rose", 1, 1, true), 6);
+    assert_eq!(teclas(&mut m), [("p".into(), 1)]);
+    m.acao("regra", &json!({"id": "t"}), 7).unwrap();
+    assert_eq!(teclas(&mut m), [("t".into(), 1)]);
+    // A tecla de uma regra não chama outra, para não girar sem fim.
+    m.acao("regra", &json!({"id": "laco"}), 8).unwrap();
+    assert!(teclas(&mut m).is_empty());
+}
+
+#[test]
+fn overlay_volta_ao_que_era_mesmo_repetindo() {
+    let esconde = json!([{"tipo": "overlay", "overlay": "chat-1", "fazer": "esconde", "volta": 5}]);
+    let mut m = com_regras(json!([
+        {"id": "e", "gatilho": {"tipo": "seguir"}, "acoes": esconde},
+    ]));
+    m.evento(de(Tipo::Seguir, "ana", ""), 0);
+    assert!(m.escondido("chat-1"));
+    m.evento(de(Tipo::Seguir, "bia", ""), 3_000);
+    m.tique(5_000);
+    assert!(m.escondido("chat-1"));
+    m.tique(8_000);
+    assert!(!m.escondido("chat-1"));
+    assert!(m.no_link_unico(&m.config.overlays[0]));
+    // Mexer na chave do painel vale mais que a ação.
+    m.evento(de(Tipo::Seguir, "caio", ""), 9_000);
+    let l = json!([{"id": "chat-1", "tipo": "chat", "na_tela": false}]);
+    m.trocar_config("overlays", l, 9_500).unwrap();
+    assert!(!m.escondido("chat-1"));
+}
+
+#[test]
+fn obs_troca_de_cena_volta_e_respeita_a_pessoa() {
+    use crate::obs::{Cena, Fonte, Pedido, Situacao};
+    let mut m = com_regras(json!([
+        {"id": "o", "gatilho": {"tipo": "seguir"},
+         "acoes": [{"tipo": "obs", "cena": "Câmera", "volta": 10},
+                   {"tipo": "obs", "fazer": "alterna", "fonte": "Moldura", "volta": 2}]},
+    ]));
+    let regra = json!({"regra": m.config.regras[0]});
+    let testar = |m: &mut Motor| {
+        let mut dados = regra.clone();
+        dados["evento"] = json!(Evento::default());
+        m.acao("testar_regra", &dados, 0)
+    };
+    assert!(testar(&mut m).unwrap_err().contains("OBS"));
+    m.saidas();
+    let cena = |nome: &str, id| Cena {
+        nome: nome.into(),
+        fontes: vec![Fonte {
+            id,
+            nome: "Moldura".into(),
+            visivel: true,
+        }],
+    };
+    m.obs_mudou(Situacao {
+        estado: obs::Estado::Ligado,
+        cena: "Jogo".into(),
+        cenas: vec![cena("Jogo", 1), cena("Câmera", 2)],
+        ..Default::default()
+    });
+    let pedidos = |m: &mut Motor| -> Vec<Pedido> {
+        let saidas = m.saidas().into_iter();
+        saidas
+            .filter_map(|s| match s {
+                Saida::Obs(p) => Some(p),
+                _ => None,
+            })
+            .collect()
+    };
+    let fonte = |cena: &str, id, visivel| Pedido::Fonte {
+        cena: cena.into(),
+        id,
+        visivel,
+    };
+    m.evento(de(Tipo::Seguir, "ana", ""), 0);
+    let foi = [
+        Pedido::Cena("Câmera".into()),
+        fonte("Jogo", 1, false),
+        fonte("Câmera", 2, false),
+    ];
+    assert_eq!(pedidos(&mut m), foi);
+    m.tique(2_000);
+    assert_eq!(pedidos(&mut m).len(), 2);
+    m.tique(10_000);
+    assert_eq!(pedidos(&mut m), [Pedido::Cena("Jogo".into())]);
+    // A pessoa trocou de cena no meio: a volta não mexe.
+    m.evento(de(Tipo::Seguir, "bia", ""), 20_000);
+    m.obs.cena = "Já volto".into();
+    m.tique(40_000);
+    let trocou = |p: &Pedido| *p == Pedido::Cena("Jogo".into());
+    assert!(!pedidos(&mut m).iter().any(trocou));
+}
+
+#[test]
+fn pausa_volta_sozinha_e_o_botao_manda_mais() {
+    let mut m = com_regras(json!([
+        {"id": "p", "gatilho": {"tipo": "seguir"}, "acoes": [{"tipo": "pausar", "segundos": 5}]},
+    ]));
+    m.evento(de(Tipo::Seguir, "ana", ""), 0);
+    assert!(m.fila.pausada);
+    m.tique(5_000);
+    assert!(!m.fila.pausada);
+    m.evento(de(Tipo::Seguir, "bia", ""), 6_000);
+    m.acao("pausar", &Value::Null, 7_000).unwrap();
+    m.acao("pausar", &Value::Null, 7_500).unwrap();
+    m.tique(20_000);
+    assert!(m.fila.pausada);
+}
+
+#[test]
+fn senha_do_obs_nao_sai_do_motor() {
+    let mut m = Motor::novo(Config::default());
+    m.trocar_config("obs", json!({"ligado": true, "senha": "segredo"}), 0)
+        .unwrap();
+    m.trocar_config("obs", json!({"ligado": true}), 0).unwrap();
+    assert_eq!(m.config.obs.senha, "segredo");
+    let tudo = m.retrato(u64::MAX, 0).join("");
+    assert!(!tudo.contains("segredo") && tudo.contains("tem_senha"));
+    assert!(!m.config.retrato().to_string().contains("segredo"));
+}
+
+#[test]
+fn perfil_novo_mantem_a_voz_e_nao_leva_acoes() {
+    let mut m = com_regras(json!([{"id": "a", "gatilho": {"tipo": "seguir"}, "acoes": []}]));
+    m.config.voz.volume = 33;
+    m.perfil("novo", None, "Corrida", 0).unwrap();
+    assert_eq!(m.config.voz.volume, 33);
+    assert!(m.config.regras.is_empty());
+    m.perfil("renomear", Some(0), "Jogo", 0).unwrap();
+    assert_eq!(m.config.perfis[0].nome, "Jogo");
+    m.perfil("apagar", Some(0), "", 0).unwrap();
+    assert_eq!((m.config.perfil, m.config.perfis.len()), (0, 1));
+    assert_eq!(m.config.perfis[0].nome, "Corrida");
+}
+
+// ---- metas, contadores e clube ----
+
+fn avisos(m: &mut Motor, tipo: &str) -> Vec<Value> {
+    let saidas = m.saidas().into_iter();
+    saidas
+        .filter_map(|s| match s {
+            Saida::Todos(_, t) => serde_json::from_str::<Value>(&t).ok(),
+            _ => None,
+        })
+        .filter(|v| v["t"] == "evento" && v["v"]["tipo"] == tipo)
+        .map(|mut v| v["v"].take())
+        .collect()
+}
+
+#[test]
+fn metas_avisam_premio_e_batida_uma_vez() {
+    let mut m = com_regras(json!([
+        {"id": "festa", "gatilho": {"tipo": "meta", "meta": "a"},
+         "acoes": [{"tipo": "tecla", "tecla": "f"}]},
+    ]));
+    let metas = json!([
+        {"id": "a", "nome": "Moedas", "alvo": 100, "passo": 100,
+         "premios": [{"em": 50, "texto": "canto"}]},
+        {"id": "b", "nome": "Rosas", "conta": "presente", "presente": "Rose", "alvo": 3,
+         "modo": "parar", "periodo": "dia"},
+    ]);
+    m.trocar_config("metas", metas, 0).unwrap();
+    m.evento(presente("1", "Rose", 40, 1, true), 1);
+    let nomes = |v: &[Value]| -> Vec<String> {
+        let texto = |v: &Value| format!("{}:{}", v["meta"]["id"], v["texto"]).replace('"', "");
+        v.iter().map(texto).collect()
+    };
+    let vieram = avisos(&mut m, "meta");
+    assert_eq!(nomes(&vieram), ["b:Meta batida!"]);
+    assert_eq!(vieram[0]["nome"], "Ana");
+    // Pula o prêmio dos 50 e bate duas vezes de uma vez só.
+    m.evento(presente("2", "Lion", 1, 170, true), 2);
+    let vieram = m.saidas();
+    let teclas = vieram
+        .iter()
+        .filter(|s| matches!(s, Saida::Tecla { .. }))
+        .count();
+    assert_eq!(teclas, 1);
+    let v = m.metas();
+    assert_eq!(
+        (v[0]["vezes"].as_u64(), v[0]["alvo_agora"].as_u64()),
+        (Some(2), Some(300))
+    );
+    m.acao("zerar_meta", &json!({"id": "a"}), 2).unwrap();
+    let v = m.metas();
+    assert_eq!(
+        (v[0]["valor"].as_u64(), v[1]["valor"].as_u64()),
+        (Some(0), Some(40))
+    );
+    // Presente de teste não conta; mudar o alvo não faz festa.
+    let mut teste = presente("3", "Lion", 1, 9_000, true);
+    teste.teste = true;
+    m.evento(teste, 3);
+    let menor = json!([{"id": "a", "nome": "Moedas", "alvo": 10, "passo": 10}]);
+    m.trocar_config("metas", menor, 4).unwrap();
+    assert!(avisos(&mut m, "meta").is_empty());
+    m.evento(presente("4", "Rose", 10, 1, true), 5);
+    assert_eq!(avisos(&mut m, "meta").len(), 1);
+}
+
+#[test]
+fn premios_saem_quando_o_presente_pula_por_cima() {
+    let mut m = Motor::novo(Config::default());
+    let metas = json!([{"id": "a", "alvo": 100, "modo": "recomecar",
+                        "premios": [{"em": 50, "texto": "p"}]}]);
+    m.trocar_config("metas", metas, 0).unwrap();
+    m.evento(presente("1", "Rose", 160, 1, true), 1);
+    let quais: Vec<_> = avisos(&mut m, "meta")
+        .iter()
+        .map(|v| v["meta"]["quando"].as_str().unwrap().to_owned())
+        .collect();
+    // O do primeiro trecho, a batida e o do trecho novo, que já passou dos 50.
+    assert_eq!(quais, ["premio", "premio", "bater"]);
+    assert_eq!(m.metas()[0]["valor"], 60);
+}
+
+#[test]
+fn rankings_do_dia_zeram_na_virada() {
+    const HORA: u64 = 3_600_000;
+    let mut m = Motor::novo(Config::default());
+    m.fuso = -3 * HORA as i64;
+    m.abriu(100 * HORA);
+    m.evento(presente("1", "Rose", 7, 1, true), 100 * HORA);
+    m.evento(de(Tipo::Comentario, "bia", "oi"), 100 * HORA);
+    assert_eq!(m.tops()["dia"]["moedas"][0]["valor"], 7);
+    assert_eq!(m.tops()["mes"]["comentarios"][0]["nome"], "bia");
+    let virada = m.proxima_virada(100 * HORA);
+    // 5 h da manhã em UTC-3.
+    assert_eq!(virada % (24 * HORA), 8 * HORA);
+    m.tique(virada);
+    assert!(m.tops()["dia"]["moedas"].as_array().unwrap().is_empty());
+    assert_eq!(m.tops()["mes"]["moedas"][0]["valor"], 7);
+}
+
+#[test]
+fn contador_soma_zera_e_nao_volta_ao_valor_velho() {
+    let mut m = Motor::novo(Config::default());
+    let lista = json!([{"id": "m", "nome": "Mortes", "zera": true}, {"id": "v", "valor": 4}]);
+    m.trocar_config("contadores", lista.clone(), 0).unwrap();
+    for quanto in [1, 1, -1, 5] {
+        let dados = json!({"id": "m", "quanto": quanto});
+        m.acao("contador", &dados, 0).unwrap();
+    }
+    m.trocar_config("contadores", lista, 0).unwrap();
+    assert_eq!(m.config.contadores[0].valor, 6);
+    m.sala("1", 0);
+    m.conexao(Estado::AoVivo, "", 0);
+    let valores: Vec<_> = m.config.contadores.iter().map(|c| c.valor).collect();
+    assert_eq!(valores, [0, 4]);
+    assert!(m.acao("contador", &json!({"id": "x"}), 0).is_err());
+}
+
+#[test]
+fn clube_avisa_quem_entra_e_quem_sobe() {
+    let mut m = com_regras(json!([
+        {"id": "c", "gatilho": {"tipo": "clube", "nivel": 5},
+         "acoes": [{"tipo": "tecla", "tecla": "c"}]},
+    ]));
+    let comenta = |m: &mut Motor, quem: &str, nivel| {
+        let mut e = de(Tipo::Comentario, quem, "oi");
+        e.clube = nivel;
+        m.evento(e, 1);
+    };
+    // Quem já era membro quando o app conheceu não acabou de entrar.
+    comenta(&mut m, "velho", 4);
+    assert!(avisos(&mut m, "clube").is_empty());
+    comenta(&mut m, "novo", 0);
+    comenta(&mut m, "novo", 1);
+    let veio = avisos(&mut m, "clube");
+    assert_eq!((veio.len(), &veio[0]["entrou"]), (1, &json!(true)));
+    comenta(&mut m, "velho", 4);
+    comenta(&mut m, "velho", 7);
+    assert_eq!(teclas(&mut m).len(), 1);
+    let p = m.parte_clube();
+    assert_eq!(
+        (p["total"].as_u64(), p["membros"][0]["nivel"].as_u64()),
+        (Some(2), Some(7))
+    );
+    assert!(!p.to_string().contains("usuario"));
+}
+
+/// Pontos e música ligados; um ponto por moeda e nada mais.
+fn comunidade() -> Motor {
+    let mut m = motor();
+    let pontos = json!({
+        "ligado": true, "por_moeda": 1, "por_10_curtidas": 1, "presenca": 0, "por_minuto": 0,
+        "nivel_1": 100, "cresce": 2, "titulos": [{"nivel": 2, "nome": "Cavaleiro", "cor": "#fff"}],
+    });
+    m.config.trocar("pontos", pontos).unwrap();
+    let musica = json!({"ligado": true, "max_pessoa": 1});
+    m.config.trocar("musica", musica).unwrap();
+    m
+}
+
+fn respostas(m: &mut Motor) -> Vec<String> {
+    let mut lista = Vec::new();
+    for s in m.saidas() {
+        if let Saida::Todos(_, mensagem) = s {
+            let v: Value = serde_json::from_str(&mensagem).unwrap();
+            if v["t"] == "resposta" {
+                lista.push(v["v"]["texto"].as_str().unwrap().to_owned());
+            }
+        }
+    }
+    lista
+}
+
+/// Longe o bastante para nenhuma espera valer.
+fn diz(m: &mut Motor, quem: &str, texto: &str, hora: u64) -> Vec<String> {
+    m.saidas();
+    m.evento(de(Tipo::Comentario, quem, texto), hora * 100_000);
+    respostas(m)
+}
+
+#[test]
+fn pontos_sobem_de_nivel_e_gastar_nao_desce() {
+    let mut m = comunidade();
+    let nivel = json!([{"id": "n", "ligada": true, "nova": true, "gatilho": {"tipo": "nivel"},
+        "acoes": [{"tipo": "voz", "texto": "{nome} {nivel} {titulo} {pontos}"}]}]);
+    m.config.trocar("regras", nivel).unwrap();
+    m.evento(presente("a", "Rose", 120, 1, true), 1_000);
+    assert_eq!(falas(&mut m), ["Ana 2 Cavaleiro 120"]);
+    m.acao(
+        "pontos_dar",
+        &json!({"usuario": "ana", "quanto": -100}),
+        2_000,
+    )
+    .unwrap();
+    let ana = &m.pessoas("aná", "pontos", 0)["pessoas"][0];
+    assert_eq!((&ana["pontos"], &ana["nivel"]), (&json!(20), &json!(2)));
+    assert_eq!(ana["titulo"], "Cavaleiro");
+    assert_eq!(m.extrato("ana")[0]["quanto"], -100);
+}
+
+#[test]
+fn curtidas_soltas_juntam_ate_dar_um_ponto() {
+    let mut m = comunidade();
+    for n in 0..5 {
+        let mut e = de(Tipo::Curtidas, "bia", &n.to_string());
+        e.quantidade = 3;
+        m.evento(e, 1_000 + n);
+    }
+    assert_eq!(m.espectadores["bia"].pontos, 1);
+}
+
+#[test]
+fn comando_so_cobra_quando_da_certo() {
+    let mut m = comunidade();
+    let roletas = json!([{"id": "r", "segundos": 2, "fatias": [
+        {"texto": "A", "peso": 1}, {"texto": "B", "peso": 1}]}]);
+    assert_eq!(diz(&mut m, "ana", "!girar", 1), ["faltam 100 pontos"]);
+    m.evento(presente("a", "Rose", 150, 1, true), 200_000);
+    m.config.trocar("roletas", json!([])).unwrap();
+    assert_eq!(
+        diz(&mut m, "ana", "!girar", 3),
+        ["a roleta não pode girar agora"]
+    );
+    m.config.trocar("roletas", roletas).unwrap();
+    assert_eq!(
+        diz(&mut m, "ana", "@canal !Girar!", 4),
+        ["ana girou a roleta"]
+    );
+    assert_eq!(diz(&mut m, "ana", "!pontos", 5), ["ana tem 50 pontos"]);
+    // Na espera, fica quieto.
+    m.evento(de(Tipo::Comentario, "ana", "!pontos"), 500_001);
+    assert!(respostas(&mut m).is_empty());
+}
+
+#[test]
+fn da_pontos_a_outra_pessoa() {
+    let mut m = comunidade();
+    m.evento(presente("a", "Rose", 30, 1, true), 1_000);
+    m.evento(de(Tipo::Comentario, "José Lima", "oi"), 1_000);
+    assert_eq!(
+        diz(&mut m, "ana", "!dar @jose lima 10", 2),
+        ["deu 10 pontos para José Lima"]
+    );
+    assert_eq!(
+        diz(&mut m, "ana", "!dar jose lima 21", 3),
+        ["faltam 1 pontos"]
+    );
+    assert_eq!(
+        diz(&mut m, "ana", "!dar ana 5", 4),
+        ["não dá para mandar para você"]
+    );
+    assert_eq!(
+        diz(&mut m, "ana", "!dar jose lima -5", 5),
+        ["escreva o nome e quantos dar"]
+    );
+    assert_eq!(m.espectadores["José Lima"].pontos, 10);
+}
+
+#[test]
+fn chuva_tem_vagas_e_cada_um_pega_uma_vez() {
+    let mut m = comunidade();
+    m.acao("chuva", &json!({"pontos": 7, "vagas": 2}), 1_000)
+        .unwrap();
+    for (quem, hora) in [
+        ("ana", 2_000),
+        ("ana", 3_000),
+        ("bia", 4_000),
+        ("caio", 5_000),
+    ] {
+        m.evento(de(Tipo::Comentario, quem, "!pegar"), hora);
+    }
+    let tem = |q: &str| m.espectadores.get(q).map_or(0, |p| p.pontos);
+    assert_eq!((tem("ana"), tem("bia"), tem("caio")), (7, 7, 0));
+    assert_eq!(m.parte_chuva()["ativa"], false);
+}
+
+#[test]
+fn pedido_de_musica_entra_e_sai_quando_toca() {
+    let mut m = comunidade();
+    assert_eq!(
+        diz(&mut m, "ana", "!pedir Evidencias", 1),
+        ["ana pediu Evidencias"]
+    );
+    assert_eq!(
+        diz(&mut m, "ana", "!pedir Outra", 2),
+        ["você já tem 1 na fila"]
+    );
+    assert_eq!(
+        diz(&mut m, "bia", "!pedir evidências", 3),
+        ["essa já está na fila"]
+    );
+    let id = m.parte_musica()["fila"][0]["id"].clone();
+    m.acao("musica_abrir", &json!({"id": id}), 400_000).unwrap();
+    let abriu = m.saidas().into_iter().find_map(|s| match s {
+        Saida::Abrir(endereco) => Some(endereco),
+        _ => None,
+    });
+    assert_eq!(abriu.unwrap(), "spotify:search:Evidencias");
+    m.musica_mudou(Some(crate::musica::Situacao {
+        titulo: "Evidências - Ao Vivo".into(),
+        artista: "Chitãozinho & Xororó".into(),
+        ..Default::default()
+    }));
+    let musica = m.parte_musica();
+    assert_eq!(musica["agora"]["quem"], "ana");
+    assert_eq!(musica["fila"], json!([]));
+    let toca = diz(&mut m, "bia", "!tocando", 5);
+    assert_eq!(
+        toca,
+        ["Tocando: Evidências - Ao Vivo, de Chitãozinho & Xororó"]
+    );
+}
+
+#[test]
+fn pedido_com_presente_vale_um_por_presente() {
+    let mut m = comunidade();
+    m.config
+        .trocar(
+            "musica",
+            json!({"ligado": true, "presente": "Rose", "max_pessoa": 0}),
+        )
+        .unwrap();
+    assert_eq!(
+        diz(&mut m, "ana", "!pedir Um", 1),
+        ["para pedir, mande Rosa"]
+    );
+    m.evento(presente("a", "Rose", 1, 1, true), 200_000);
+    assert_eq!(diz(&mut m, "ana", "!pedir Um", 3).len(), 1);
+    assert_eq!(
+        diz(&mut m, "ana", "!pedir Dois", 4),
+        ["para pedir, mande Rosa"]
+    );
+}
+
+#[test]
+fn comando_da_pessoa_roda_acoes_e_palavra_repetida_e_recusada() {
+    let mut m = comunidade();
+    let som = json!([{"tipo": "voz", "texto": "{nome} pagou por {texto}"}]);
+    let buzina = json!({"id": "b", "palavra": "!buzina", "faz": "acao", "custo": 40,
+        "resposta": "sobrou {pontos}", "acoes": som});
+    m.config.trocar("comandos", json!([buzina])).unwrap();
+    m.evento(presente("a", "Rose", 50, 1, true), 1_000);
+    m.saidas();
+    m.evento(de(Tipo::Comentario, "ana", "!buzina oi"), 2_000);
+    assert_eq!(m.espectadores["ana"].pontos, 10);
+    assert_eq!(falas(&mut m), ["ana pagou por oi"]);
+    let igual = json!([buzina, {"id": "c", "palavra": "!BUZINA"}]);
+    assert!(m.config.trocar("comandos", igual).is_err());
+}
+
+#[test]
+fn presenca_conta_lives_seguidas() {
+    let mut m = comunidade();
+    m.config.pontos.presenca = 10;
+    m.sessao.sala = "1".into();
+    m.evento(de(Tipo::Comentario, "ana", "oi"), 1_000);
+    m.evento(de(Tipo::Comentario, "ana", "oi de novo"), 2_000);
+    assert_eq!(m.espectadores["ana"].pontos, 10);
+    m.lives.push(crate::sessao::Live {
+        sala: "1".into(),
+        ..Default::default()
+    });
+    m.sessao.sala = "2".into();
+    m.evento(de(Tipo::Comentario, "ana", "voltei"), 3_000);
+    let ana = &m.espectadores["ana"];
+    assert_eq!((ana.pontos, ana.seguidas, ana.lives), (30, 2, 2));
+}
+
+#[test]
+fn custo_antigo_da_roleta_vai_para_o_comando() {
+    let c: Config = serde_json::from_value(json!({"pontos": {"custo_roleta": 35}})).unwrap();
+    let c = c.atualizar();
+    let girar = c.comandos.iter().find(|c| c.id == "girar").unwrap();
+    assert_eq!(girar.custo, 35);
+}
+
+// ---- cenas, outros programas e resumo ----
+
+fn com_cenas() -> Motor {
+    let mut m = Motor::novo(Config::default());
+    let overlays = json!([
+        {"id": "meta-1", "tipo": "meta", "na_tela": true},
+        {"id": "texto-1", "tipo": "texto", "na_tela": false, "solto": true},
+    ]);
+    m.trocar_config("overlays", overlays, 0).unwrap();
+    let cenas = json!([
+        {"id": "jogo", "nome": "Jogo", "obs": "Jogando", "camadas": [
+            {"overlay": "texto-1", "v": [10, 20], "giro": 15}, {"overlay": "meta-1"}]},
+        {"id": "papo", "nome": "Papo", "obs": "Papo", "entra": "cortina", "camadas": [
+            {"overlay": "meta-1", "mostra": false}]},
+    ]);
+    m.trocar_config("cenas", cenas, 0).unwrap();
+    m.saidas();
+    m
+}
+
+fn regra_de_seguir(acoes: Value) -> Value {
+    json!([{"id": "r", "ligada": true, "nova": true, "gatilho": {"tipo": "seguir"}, "acoes": acoes}])
+}
+
+fn cartas(m: &mut Motor) -> Vec<Carta> {
+    let saidas = m.saidas().into_iter();
+    let cartas = saidas.filter_map(|s| match s {
+        Saida::Carta(c) => Some(c),
+        _ => None,
+    });
+    cartas.collect()
+}
+
+#[test]
+fn cena_muda_por_acao_e_volta() {
+    let mut m = com_cenas();
+    let agora = |m: &Motor| m.cena_agora().unwrap().id.clone();
+    assert_eq!(agora(&m), "jogo");
+    let regras = regra_de_seguir(json!([{"tipo": "cena", "cena": "papo", "volta": 5}]));
+    m.trocar_config("regras", regras, 0).unwrap();
+    m.evento(de(Tipo::Seguir, "ana", ""), 1_000);
+    assert_eq!(agora(&m), "papo");
+    // De novo antes de voltar: só estende.
+    m.evento(de(Tipo::Seguir, "bia", ""), 4_000);
+    m.tique(7_000);
+    assert_eq!(agora(&m), "papo");
+    m.tique(9_000);
+    assert_eq!(agora(&m), "jogo");
+    assert!(m.acao("cena", &json!({"cena": "sumiu"}), 0).is_err());
+    // A pessoa apagou a cena que estava valendo.
+    m.acao("cena", &json!({"cena": "papo"}), 0).unwrap();
+    m.config.cenas.pop();
+    assert_eq!(agora(&m), "jogo");
+}
+
+#[test]
+fn cena_segue_a_do_obs() {
+    let mut m = com_cenas();
+    let no_ar = |cena: &str| obs::Situacao {
+        estado: obs::Estado::Ligado,
+        cena: cena.into(),
+        ..Default::default()
+    };
+    m.obs_mudou(no_ar("Papo"));
+    assert_eq!(m.cena_agora().unwrap().id, "papo");
+    // Uma cena do OBS que nenhuma segue não mexe, e a escolha da pessoa fica.
+    m.obs_mudou(no_ar("Intervalo"));
+    assert_eq!(m.cena_agora().unwrap().id, "papo");
+    m.acao("cena", &json!({"cena": "jogo"}), 0).unwrap();
+    m.obs_mudou(no_ar("Intervalo"));
+    assert_eq!(m.cena_agora().unwrap().id, "jogo");
+}
+
+#[test]
+fn cenas_ruins_nao_entram() {
+    let mut c = Config::default();
+    let cena = |id: &str, camadas: Value| json!([{"id": id, "camadas": camadas}]);
+    let mut troca = |v| c.trocar("cenas", v).is_ok();
+    assert!(troca(cena("a-1", json!([{"overlay": "x"}]))));
+    assert!(!troca(cena("agora", json!([]))));
+    assert!(!troca(cena("a/b", json!([]))));
+    assert!(!troca(cena(
+        "a",
+        json!([{"overlay": "x"}, {"overlay": "x"}])
+    )));
+    assert!(!troca(json!([{"id": "a"}, {"id": "a"}])));
+}
+
+#[test]
+fn overlay_solto_sem_cena_some_ao_abrir() {
+    let mut m = com_cenas();
+    let ficam = |c: &Config| c.clone().atualizar().overlays.len();
+    assert_eq!(ficam(&m.config), 2);
+    m.config.cenas.remove(0);
+    assert_eq!(ficam(&m.config), 1);
+}
+
+#[test]
+fn pedido_a_outro_programa_protege_o_texto() {
+    let mut m = com_cenas();
+    let acoes = json!([
+        {"tipo": "pedido", "endereco": "http://127.0.0.1:7474/DoAction",
+         "corpo": "{\"action\": {\"name\": \"{nome}\"}, \"args\": {}}"},
+        {"tipo": "pedido", "metodo": "GET", "endereco": "https://a.com/?q={nome}", "corpo": "x"},
+        {"tipo": "pedido", "endereco": "file:///etc/passwd"},
+    ]);
+    m.trocar_config("regras", regra_de_seguir(acoes), 0)
+        .unwrap();
+    m.evento(de(Tipo::Seguir, "a\"b &", ""), 1_000);
+    let foram = cartas(&mut m);
+    assert_eq!(foram.len(), 2);
+    let corpo: Value = serde_json::from_str(&foram[0].corpo).unwrap();
+    assert_eq!(corpo["action"]["name"], "a\"b &");
+    assert_eq!(foram[0].de, Some(("r".into(), 0)));
+    assert_eq!(foram[1].endereco, "https://a.com/?q=a%22b%20%26");
+    assert_eq!(foram[1].corpo, "");
+}
+
+#[test]
+fn discord_avisa_uma_vez_por_live_e_guarda_o_segredo() {
+    let mut m = com_cenas();
+    m.config.usuario = "ana".into();
+    let endereco = "https://discord.com/api/webhooks/1/segredo";
+    assert!(m.acao("discord_testar", &Value::Null, 0).is_err());
+    let ruim = json!({"endereco": "https://exemplo.com/api/"});
+    assert!(m.trocar_config("discord", ruim, 0).is_err());
+    let bom = json!({"ligado": true, "endereco": endereco, "texto": "Oi {link}"});
+    m.trocar_config("discord", bom, 0).unwrap();
+    // Sem o endereço no pedido, fica o de antes.
+    m.trocar_config("discord", json!({"ligado": true, "texto": "Vem {link}"}), 0)
+        .unwrap();
+    m.saidas();
+    for _ in 0..2 {
+        m.sala("s1", 1_000);
+        m.conexao(Estado::AoVivo, "", 1_000);
+    }
+    let foram = cartas(&mut m);
+    assert_eq!((foram.len(), foram[0].endereco.as_str()), (1, endereco));
+    assert!(
+        foram[0]
+            .corpo
+            .contains("Vem https://www.tiktok.com/@ana/live")
+    );
+    let config = m.mensagem_config();
+    assert!(!config.contains("segredo") && config.contains("\"tem_endereco\":true"));
+    assert!(!m.config.retrato().to_string().contains("segredo"));
+}
+
+#[test]
+fn outro_programa_dispara_so_com_a_chave() {
+    let mut m = com_cenas();
+    let regras = regra_de_seguir(json!([{"tipo": "cena", "cena": "papo"}]));
+    m.trocar_config("regras", regras, 0).unwrap();
+    // Sem chave guardada, nem a vazia serve.
+    let vazia = json!({"id": "r", "chave": ""});
+    assert!(m.acao("disparar", &vazia, 0).is_err());
+    m.config.integra.trocar_chave();
+    let chave = m.config.integra.chave.clone();
+    assert_eq!(chave.len(), 32);
+    assert!(m.acao("disparar", &vazia, 0).is_err());
+    m.acao("disparar", &json!({"id": "r", "chave": chave}), 0)
+        .unwrap();
+    assert_eq!(m.cena_agora().unwrap().id, "papo");
+    m.acao("chave_nova", &Value::Null, 0).unwrap();
+    assert_ne!(m.config.integra.chave, chave);
+}
+
+#[test]
+fn obs_cria_so_links_do_app() {
+    let mut m = com_cenas();
+    let dados = json!({"link": "cena/agora", "nome": "Overlay Live", "altura": 1920});
+    assert!(m.acao("obs_criar", &dados, 0).is_err());
+    m.obs.estado = obs::Estado::Ligado;
+    m.acao("obs_criar", &dados, 0).unwrap();
+    let fonte = obs::Navegador {
+        nome: "Overlay Live".into(),
+        endereco: "http://127.0.0.1:7788/cena/agora".into(),
+        largura: 1_080,
+        altura: 1_920,
+    };
+    assert!(m.saidas().contains(&Saida::Obs(obs::Pedido::Criar(fonte))));
+    for link in ["", "o/", "o/../x", "http://x.com"] {
+        let dados = json!({"link": link, "nome": "x"});
+        assert!(m.acao("obs_criar", &dados, 0).is_err(), "{link}");
+    }
+}
+
+#[test]
+fn resumo_conta_pessoas_presentes_e_metas() {
+    let mut m = com_cenas();
+    let metas = json!([{"id": "m", "nome": "Meta; \"boa\"", "conta": "moedas", "alvo": 100}]);
+    m.trocar_config("metas", metas, 0).unwrap();
+    m.espectadores.insert("bia".into(), Default::default());
+    m.sala("s1", 1_000);
+    m.evento(de(Tipo::Entrar, "caio", ""), 1_000);
+    m.evento(de(Tipo::Comentario, "bia", "oi"), 1_000);
+    m.evento(presente("a", "Rose", 150, 1, true), 2_000);
+    m.evento(presente("b", "Rose", 5, 1, true), 3_000);
+    let lives = m.todas_as_lives();
+    let l = &lives[0];
+    assert_eq!((l.numeros.pessoas, l.novos, l.agora), (2, 1, true));
+    assert_eq!((l.presentes[0].quantidade, l.metas.len()), (155, 1));
+    assert_eq!(l.top_comentarios[0].nome, "bia");
+    assert!(m.acao("live_apagar", &json!({"sala": "s1"}), 0).is_err());
+    m.sala("s2", 5_000);
+    let tabela = m.planilha();
+    let linhas: Vec<&str> = tabela.lines().collect();
+    assert_eq!(linhas.len(), 3);
+    assert!(linhas[1].starts_with("1970-01-01 00:00;1970-01-01 00:00;0;155;"));
+    assert!(linhas[1].ends_with(";\"Ana\""), "{}", linhas[1]);
+    m.acao("live_apagar", &json!({"sala": "s1"}), 0).unwrap();
+    assert_eq!(m.todas_as_lives().len(), 1);
+}
+
+fn achada(titulo: &str, duracao: u32) -> crate::acervo::Achada {
+    crate::acervo::Achada {
+        titulo: titulo.into(),
+        artista: "Banda".into(),
+        endereco: format!("ende:{titulo}"),
+        duracao,
+        ..Default::default()
+    }
+}
+
+fn encomendas(m: &mut Motor) -> Vec<crate::acervo::Encomenda> {
+    let saidas = m.saidas().into_iter();
+    saidas
+        .filter_map(|s| match s {
+            Saida::Encomenda(e, _) => Some(e),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn pedido_aprovado_entra_na_fila_do_spotify() {
+    use crate::acervo::{Encomenda, Volta};
+    let mut m = comunidade();
+    m.config.musica.aprovar = true;
+    assert!(
+        m.acao("spotify_conectar", &json!({"cliente": "curto"}), 0)
+            .is_err()
+    );
+    let cliente = "0123456789abcdef0123456789abcdef";
+    m.acao("spotify_conectar", &json!({"cliente": cliente}), 0)
+        .unwrap();
+    assert_eq!(m.parte_musica()["spotify"]["estado"], "conectando");
+    assert!(m.entrada_do_spotify("de outro").is_none());
+    let pagina = m.saidas().into_iter().find_map(|s| match s {
+        Saida::Abrir(e) => Some(e),
+        _ => None,
+    });
+    let pagina = pagina.unwrap();
+    let estado = pagina.split("state=").nth(1).unwrap().split('&').next();
+    assert!(m.entrada_do_spotify(estado.unwrap()).is_some());
+    m.entrou_no_spotify(cliente.into(), Ok("segredo".into()));
+    let config = m.mensagem_config();
+    assert!(!config.contains("segredo") && config.contains("\"conectado\":true"));
+
+    diz(&mut m, "ana", "!pedir evidencias", 1);
+    let id = m.parte_musica()["fila"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    m.encomenda_voltou(
+        Volta::Achou(id.clone(), Ok(Some(achada("Evidências", 280)))),
+        0,
+    );
+    assert_eq!(m.parte_musica()["fila"][0]["estado"], "achada");
+    assert!(encomendas(&mut m).is_empty(), "ainda não aprovou");
+    m.acao("musica_aprovar", &json!({"id": id}), 0).unwrap();
+    let endereco = "ende:Evidências".to_owned();
+    let por = Encomenda::PorNaFila {
+        id: id.clone(),
+        endereco,
+    };
+    assert_eq!(encomendas(&mut m), [por.clone()]);
+    m.encomenda_voltou(Volta::NaFila(id.clone(), Err("abra o Spotify".into())), 0);
+    assert_eq!(m.parte_musica()["fila"][0]["motivo"], "abra o Spotify");
+    m.acao("musica_tentar", &json!({"id": id}), 0).unwrap();
+    assert_eq!(encomendas(&mut m), [por]);
+    m.encomenda_voltou(Volta::NaFila(id, Ok(())), 0);
+    assert_eq!(m.parte_musica()["fila"][0]["estado"], "na_fila");
+    // Reconectar não põe a mesma música duas vezes.
+    m.entrou_no_spotify(cliente.into(), Ok("outro".into()));
+    assert!(encomendas(&mut m).is_empty());
+    m.musica_mudou(Some(crate::musica::Situacao {
+        titulo: "Evidências - Ao Vivo".into(),
+        artista: "Banda".into(),
+        ..Default::default()
+    }));
+    assert_eq!(m.parte_musica()["agora"]["quem"], "ana");
+    assert_eq!(m.parte_musica()["fila"], json!([]));
+}
+
+#[test]
+fn youtube_toca_a_fila_em_ordem() {
+    use crate::acervo::Volta;
+    let mut m = comunidade();
+    let musica = json!({"ligado": true, "abre": "youtube", "max_minutos": 10});
+    m.trocar_config("musica", musica, 0).unwrap();
+    diz(&mut m, "ana", "!pedir sem chave", 1);
+    assert_eq!(m.parte_musica()["fila"][0]["estado"], "");
+    m.acao("youtube_chave", &json!({"chave": "abc"}), 0)
+        .unwrap();
+    diz(&mut m, "bia", "!pedir segunda", 2);
+    diz(&mut m, "caio", "!pedir longa", 3);
+    let fila = m.parte_musica()["fila"].clone();
+    for (i, (nome, s)) in [("Um", 200), ("Dois", 0), ("Longa", 900)]
+        .iter()
+        .enumerate()
+    {
+        let id = fila[i]["id"].as_str().unwrap().to_owned();
+        m.encomenda_voltou(Volta::Achou(id, Ok(Some(achada(nome, *s)))), 0);
+    }
+    assert_eq!(
+        m.parte_musica()["agora"],
+        Value::Null,
+        "ninguém abriu o tocador"
+    );
+    m.tocador_aberto(true, 1_000);
+    let p = m.parte_musica();
+    assert_eq!(
+        (&p["agora"]["titulo"], &p["agora"]["quem"]),
+        (&json!("Um"), &json!("ana"))
+    );
+    assert_eq!(p["fila"][1]["motivo"], "passa de 10 minutos");
+    let vez = p["youtube"]["vez"].clone();
+    m.acao("musica_pausar", &Value::Null, 11_000).unwrap();
+    assert_eq!(m.parte_musica()["youtube"]["tocando"], false);
+    assert_eq!(m.parte_musica()["agora"]["posicao"], 10);
+    m.acao("tocador_diz", &json!({"vez": 99, "estado": "acabou"}), 0)
+        .unwrap();
+    assert_eq!(m.parte_musica()["agora"]["titulo"], "Um");
+    m.acao("tocador_diz", &json!({"vez": vez, "estado": "acabou"}), 0)
+        .unwrap();
+    assert_eq!(m.parte_musica()["agora"]["titulo"], "Dois");
+    // Sem chave não se sabe a duração antes: descobre quando toca.
+    let vez = m.parte_musica()["youtube"]["vez"].clone();
+    let toca = json!({"vez": vez, "estado": "tocando", "duracao": 4_000, "posicao": 0});
+    m.acao("tocador_diz", &toca, 0).unwrap();
+    assert_eq!(m.parte_musica()["agora"], Value::Null);
+}
+
+// ---- jogos ----
+
+/// Regra que marca no contador `c` quando um jogo termina.
+fn com_jogos(resultado: &str) -> Motor {
+    let mut m = com_regras(json!([
+        {"id": "fim", "nova": true, "ligada": true,
+         "gatilho": {"tipo": "jogo", "resultado": resultado},
+         "acoes": [{"tipo": "contador", "contador": "c", "quanto": 1}]},
+    ]));
+    m.config
+        .trocar("contadores", json!([{"id": "c", "nome": "C"}]))
+        .unwrap();
+    m
+}
+
+fn abrir(m: &mut Motor, qual: &str, agora: u64) {
+    m.acao("jogo_abrir", &json!({"qual": qual}), agora).unwrap();
+}
+
+/// Anda no relógio como o núcleo: só quando o motor pede.
+fn correr_ate(m: &mut Motor, fim: u64) {
+    while let Some(hora) = m.proximo_dos_jogos().filter(|h| *h <= fim) {
+        m.tique(hora);
+    }
+}
+
+fn golpes(m: &mut Motor) -> Vec<Value> {
+    let saidas = m.saidas().into_iter();
+    let textos = saidas.filter_map(|s| match s {
+        Saida::Todos(EVENTO, t) => serde_json::from_str::<Value>(&t).ok(),
+        _ => None,
+    });
+    let eventos = textos.map(|v| v["v"].clone());
+    eventos.filter(|v| v["tipo"] == "golpe").collect()
+}
+
+#[test]
+fn chefao_perde_vida_com_presente_curtida_e_comentario() {
+    let mut m = com_jogos("venceu");
+    m.config.jogos.chefe.critico = 0;
+    m.config.jogos.chefe.vida = 100;
+    m.config.pontos.ligado = true;
+    abrir(&mut m, "chefe", 1_000);
+    // O combo manda o total: só o que entrou machuca.
+    m.evento(presente("a", "Rose", 10, 1, false), 1_100);
+    m.evento(presente("a", "Rose", 25, 1, true), 1_200);
+    assert_eq!(m.parte_jogo()["vida"], 75);
+    let mut curtiu = de(Tipo::Curtidas, "bia", "");
+    curtiu.quantidade = 25;
+    m.evento(curtiu, 1_300);
+    m.evento(de(Tipo::Comentario, "caio", "vai"), 1_300);
+    m.evento(de(Tipo::Comentario, "caio", "vai vai"), 1_400);
+    assert_eq!(m.parte_jogo()["vida"], 75);
+    golpes(&mut m);
+    correr_ate(&mut m, 2_000);
+    assert_eq!(m.parte_jogo()["vida"], 72);
+    let vistos = golpes(&mut m);
+    assert_eq!(vistos.len(), 2);
+    assert_eq!(
+        (&vistos[0]["por"], &vistos[0]["quantidade"]),
+        (&json!("curtidas"), &json!(20))
+    );
+    let furia = |m: &Motor| m.parte_jogo()["furia"] == true;
+    assert!(!furia(&m));
+    m.evento(presente("b", "Rose", 50, 1, true), 3_000);
+    assert!(furia(&m));
+    m.evento(presente("c", "Lion", 1, 29_999, true), 4_000);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["fase"], &p["venceu"], &p["vida"]),
+        (&json!("fim"), &json!(true), &json!(0))
+    );
+    assert_eq!(
+        (&p["podio"][0]["nome"], &p["podio"][0]["valor"]),
+        (&json!("Ana"), &json!(97))
+    );
+    assert_eq!(m.config.contadores[0].valor, 1);
+    // Ganhar abre um nível mais difícil.
+    m.acao("jogo_proximo", &Value::Null, 5_000).unwrap();
+    let p = m.parte_jogo();
+    assert_eq!((&p["nivel"], &p["vida_max"]), (&json!(2), &json!(130)));
+}
+
+#[test]
+fn chefao_vence_no_tempo_e_a_regra_recebe_o_castigo() {
+    let mut m = com_jogos("perdeu");
+    abrir(&mut m, "chefe", 0);
+    correr_ate(&mut m, 400_000);
+    let p = m.parte_jogo();
+    assert_eq!((&p["fase"], &p["venceu"]), (&json!("fim"), &json!(false)));
+    assert_eq!(p["vencedor"], Value::Null);
+    assert_eq!(m.config.contadores[0].valor, 1);
+    assert_eq!(m.historico.back().unwrap().texto, "10 flexões");
+    // Perdeu: tenta o mesmo nível.
+    m.acao("jogo_proximo", &Value::Null, 500_000).unwrap();
+    assert_eq!(m.parte_jogo()["nivel"], 1);
+}
+
+#[test]
+fn corrida_abre_vagas_corre_e_fecha_o_podio() {
+    let mut m = com_jogos("venceu");
+    m.config.jogos.corrida.vagas = 4;
+    abrir(&mut m, "corrida", 0);
+    for quem in ["ana", "bia", "ana", "caio", "duda", "eva"] {
+        m.evento(de(Tipo::Comentario, quem, " !CORRER "), 1_000);
+    }
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["fase"], p["corredores"].as_array().unwrap().len()),
+        (&json!("entrada"), 4)
+    );
+    // Lotou: a largada não espera o tempo da entrada.
+    correr_ate(&mut m, 3_000);
+    let p = m.parte_jogo();
+    assert_eq!((&p["fase"], &p["inicio"]), (&json!("vale"), &json!(4_000)));
+    m.evento(de(Tipo::Comentario, "bia", "vai"), 3_500);
+    assert_eq!(m.parte_jogo()["corredores"][1]["x"], 0.0);
+    // 1 s de turbo custa 5 moedas, e só começa a contar na largada.
+    m.evento(presente("t", "Rose", 10, 1, true), 3_500);
+    assert_eq!(m.parte_jogo()["corredores"][0]["turbo"], 6_000);
+    correr_ate(&mut m, 200_000);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["fase"], p["podio"].as_array().unwrap().len()),
+        (&json!("fim"), 3)
+    );
+    let mut lugares: Vec<u64> = p["corredores"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["lugar"].as_u64().unwrap())
+        .collect();
+    lugares.sort_unstable();
+    assert_eq!(lugares, [1, 2, 3, 4]);
+    assert_eq!(m.config.contadores[0].valor, 1);
+}
+
+#[test]
+fn sem_gente_a_entrada_fecha_e_avisa() {
+    let mut m = com_jogos("venceu");
+    abrir(&mut m, "arena", 0);
+    m.evento(de(Tipo::Comentario, "ana", "!lutar"), 1_000);
+    assert!(m.acao("jogo_comecar", &Value::Null, 2_000).is_err());
+    correr_ate(&mut m, 60_000);
+    assert_eq!(m.parte_jogo()["fase"], "parado");
+    let avisou = |s: &Saida| matches!(s, Saida::Painel(t) if t.contains("duas pessoas"));
+    assert!(m.saidas().iter().any(avisou));
+}
+
+#[test]
+fn arena_luta_ate_sobrar_um_e_presente_cura() {
+    let mut m = com_jogos("venceu");
+    abrir(&mut m, "arena", 0);
+    for quem in ["bia", "caio", "duda", "eva"] {
+        m.evento(de(Tipo::Comentario, quem, "!lutar"), 1_000);
+    }
+    // Presente também põe na luta.
+    m.evento(presente("p", "Rose", 1, 1, true), 1_500);
+    assert_eq!(m.parte_jogo()["lutadores"].as_array().unwrap().len(), 5);
+    m.acao("jogo_comecar", &Value::Null, 2_000).unwrap();
+    correr_ate(&mut m, 6_000);
+    golpes(&mut m);
+    m.evento(presente("q", "Doughnut", 1, 30, true), 6_050);
+    let cura = &golpes(&mut m)[0];
+    assert_eq!(
+        (&cura["cura"], &cura["alvo"], &cura["dano"]),
+        (&json!(true), &json!("ana"), &json!(30))
+    );
+    correr_ate(&mut m, 400_000);
+    let p = m.parte_jogo();
+    assert_eq!((&p["fase"], &p["vivos"]), (&json!("fim"), &json!(1)));
+    let campeao = p["lutadores"].as_array().unwrap().iter();
+    let campeao = campeao.filter(|l| l["lugar"] == 1).next().unwrap();
+    assert_eq!(
+        (&campeao["vivo"], &campeao["nome"]),
+        (&json!(true), &p["vencedor"]["nome"])
+    );
+}
+
+#[test]
+fn palavra_escondida_nao_sai_do_motor_antes_do_fim() {
+    let mut m = com_jogos("venceu");
+    m.config.jogos.palavra.lista = vec![crate::config::PalavraSecreta {
+        palavra: "Pão de mel".into(),
+        dica: "Doce".into(),
+    }];
+    abrir(&mut m, "palavra", 0);
+    let escondidas = |m: &Motor| {
+        let p = m.parte_jogo();
+        let letras = p["letras"].as_array().unwrap().clone();
+        letras.iter().filter(|l| l.is_null()).count()
+    };
+    assert_eq!(escondidas(&m), 8);
+    assert!(!m.parte_jogo().to_string().to_lowercase().contains("mel"));
+    m.evento(de(Tipo::Comentario, "bia", "pao de mal"), 1_000);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["tentativas"], &p["ultimas"][0]["perto"]),
+        (&json!(1), &json!(true))
+    );
+    correr_ate(&mut m, 89_000);
+    assert_eq!(escondidas(&m), 1);
+    m.evento(de(Tipo::Comentario, "caio", "PAO DE MEL"), 89_500);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["fase"], &p["vencedor"]["nome"]),
+        (&json!("fim"), &json!("caio"))
+    );
+    assert_eq!((escondidas(&m), &p["texto"]), (0, &json!("Pão de mel")));
+    assert_eq!(m.config.contadores[0].valor, 1);
+}
+
+#[test]
+fn quiz_vale_a_primeira_resposta_e_esconde_a_certa() {
+    let mut m = com_jogos("venceu");
+    let quiz = &mut m.config.jogos.quiz;
+    quiz.rodadas = 2;
+    quiz.lista = (0..2)
+        .map(|n| crate::config::Pergunta {
+            pergunta: format!("Pergunta {n}?"),
+            opcoes: vec!["não".into(), "".into(), "sim".into(), "talvez".into()],
+            certa: 2,
+        })
+        .collect();
+    abrir(&mut m, "quiz", 0);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["opcoes"], &p["certa"]),
+        (&json!(["não", "sim", "talvez"]), &Value::Null)
+    );
+    m.evento(de(Tipo::Comentario, "ana", "b"), 2_000);
+    m.evento(de(Tipo::Comentario, "ana", "a"), 2_100);
+    m.evento(de(Tipo::Comentario, "bia", "NAO"), 2_200);
+    m.evento(de(Tipo::Comentario, "caio", "2)"), 10_000);
+    m.evento(de(Tipo::Comentario, "duda", "oi gente"), 10_000);
+    assert_eq!(m.parte_jogo()["respostas"], json!([1, 2, 0]));
+    correr_ate(&mut m, 20_000);
+    let p = m.parte_jogo();
+    assert_eq!((&p["mostra"], &p["certa"]), (&json!(true), &json!(1)));
+    assert_eq!(
+        (&p["top"][0]["nome"], &p["top"][0]["pontos"]),
+        (&json!("ana"), &json!(950))
+    );
+    correr_ate(&mut m, 26_000);
+    assert_eq!(m.parte_jogo()["rodada"], 2);
+    correr_ate(&mut m, 100_000);
+    let p = m.parte_jogo();
+    assert_eq!(
+        (&p["fase"], &p["vencedor"]["nome"]),
+        (&json!("fim"), &json!("ana"))
+    );
+    assert_eq!(m.config.contadores[0].valor, 1);
+}
+
+#[test]
+fn minecraft_so_recebe_o_que_a_pessoa_escreveu() {
+    let mut m = com_regras(json!([
+        {"id": "mine", "nova": true, "ligada": true, "combo": "fim", "gatilho": {"tipo": "presente"},
+         "acoes": [{"tipo": "minecraft",
+                    "comando": "/summon zombie\n\nsay {nome} mandou {quantidade}\ngive {jogador} dirt {quantidade}"}]},
+    ]));
+    let mut e = presente("a", "Rose", 200, 1, true);
+    e.nome = "Zé\"}\n/op ze @a {jogador}".into();
+    m.evento(e.clone(), 0);
+    let linhas = |m: &mut Motor| {
+        let saidas = m.saidas().into_iter();
+        saidas
+            .filter_map(|s| match s {
+                Saida::Minecraft(linhas, _) => Some(linhas),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(linhas(&mut m).is_empty());
+    m.trocar_config("minecraft", json!({"ligado": true, "senha": "segredo"}), 0)
+        .unwrap();
+    m.trocar_config("minecraft", json!({"ligado": true}), 0)
+        .unwrap();
+    assert_eq!(m.config.minecraft.senha, "segredo");
+    assert!(!m.mensagem_config().contains("segredo"));
+    linhas(&mut m);
+    e.id = "b".into();
+    m.evento(e, 1_000);
+    m.tique(2_000);
+    let certas = [
+        "summon zombie",
+        "say Zéop ze a jogador mandou 50",
+        "give @p dirt 50",
+    ];
+    assert_eq!(linhas(&mut m), [certas]);
+}

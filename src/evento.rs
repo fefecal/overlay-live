@@ -1,0 +1,169 @@
+//! O que acontece na live, já traduzido do formato do TikTok.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tipo {
+    #[default]
+    Presente,
+    Seguir,
+    Compartilhar,
+    Curtidas,
+    Comentario,
+    Entrar,
+    Assinar,
+    /// Resultado da roleta ou da batalha, para o fluxo do painel.
+    Aviso,
+    /// Uma meta bateu ou chegou num prêmio.
+    Meta,
+    /// Alguém entrou no clube de fãs ou subiu de nível.
+    Clube,
+    /// Terminou um giro, uma batalha, uma enquete, um leilão, ou o tempo da maratona.
+    Roleta,
+    Batalha,
+    Enquete,
+    Leilao,
+    Maratona,
+    /// Um jogo da tela terminou.
+    Jogo,
+    /// Alguém subiu de nível nos pontos.
+    Nivel,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quando {
+    #[default]
+    Bater,
+    Premio,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MetaBatida {
+    pub id: String,
+    pub nome: String,
+    pub alvo: u64,
+    pub vezes: u64,
+    pub quando: Quando,
+}
+
+/// De qual roleta ou enquete, e a posição do que saiu; -1 é empate.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Resultado {
+    pub id: String,
+    pub indice: i32,
+}
+
+fn zero(n: &u32) -> bool {
+    *n == 0
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Evento {
+    /// Combos (e curtidas seguidas) repetem o mesmo `id` com o total atualizado.
+    pub id: String,
+    pub tipo: Tipo,
+    pub nome: String,
+    pub usuario: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foto: Option<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub texto: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub presente: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imagem: Option<String>,
+    /// Total acumulado do combo.
+    pub quantidade: u32,
+    /// Quanto entrou desde a última mensagem deste `id`.
+    pub soma: u32,
+    /// Moedas do total acumulado.
+    pub moedas: u64,
+    pub r#final: bool,
+    pub hora: u64,
+    pub teste: bool,
+    /// Nível no clube de fãs; zero se não é membro ou o TikTok não disse.
+    #[serde(skip_serializing_if = "zero")]
+    pub clube: u32,
+    /// Nível novo nos pontos do canal.
+    #[serde(skip_serializing_if = "zero")]
+    pub nivel: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub titulo: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub cor_titulo: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub entrou: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<MetaBatida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resultado: Option<Resultado>,
+    #[serde(skip)]
+    pub origem: Origem,
+}
+
+/// Dados que servem às regras e não interessam às páginas.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Origem {
+    pub presente_id: i64,
+    pub seguidor: bool,
+    pub assinante: bool,
+    pub moderador: bool,
+    /// Total de curtidas da sala, quando o TikTok informa.
+    pub curtidas_da_sala: u64,
+    /// Nível do clube antes de subir.
+    pub clube_antes: u32,
+}
+
+/// Nome falado e escrito em português; o TikTok manda em inglês.
+pub fn nome_do_presente(nome: &str) -> &str {
+    match nome {
+        "Rose" => "Rosa",
+        "Ice Cream Cone" => "Sorvete",
+        "Heart Me" => "Coração pra mim",
+        "Finger Heart" => "Coração com os dedos",
+        "Rosa" => "Rosa cor-de-rosa",
+        "Friendship Necklace" => "Colar da amizade",
+        "Doughnut" => "Rosquinha",
+        "Cap" => "Boné",
+        "Hat and Mustache" => "Chapéu e bigode",
+        "Little Crown" => "Coroinha",
+        "Paper Crane" => "Tsuru",
+        "Confetti" => "Confete",
+        "Hand Heart" => "Mãos de coração",
+        "Mishka Bear" => "Urso Mishka",
+        "Sunglasses" => "Óculos de sol",
+        "Boxing Gloves" => "Luvas de boxe",
+        "Money Gun" => "Pistola de dinheiro",
+        "Gem Gun" => "Pistola de joias",
+        "Swan" => "Cisne",
+        "Train" => "Trem",
+        "Galaxy" => "Galáxia",
+        "Fireworks" => "Fogos",
+        "Pumpkin Carriage" => "Carruagem",
+        "Star of Red Carpet" => "Estrela do tapete",
+        "Cooper Flies Home" => "Cooper volta para casa",
+        "Whale Diving" => "Mergulho da baleia",
+        "Motorcycle" => "Moto",
+        "Meteor Shower" => "Chuva de meteoros",
+        "Private Jet" => "Jato",
+        "Sports Car" => "Carro esportivo",
+        "Unicorn Fantasy" => "Unicórnio",
+        "Wolf" => "Lobo",
+        "Star Throne" => "Trono de estrelas",
+        "Interstellar" => "Interestelar",
+        "Fly Love" => "Voo do amor",
+        "TikTok Shuttle" => "Ônibus espacial",
+        "Castle Fantasy" => "Castelo",
+        "Phoenix" => "Fênix",
+        "Dragon Flame" => "Dragão",
+        "Lion" => "Leão",
+        "Leon and Lion" => "Leon e o leão",
+        "Thunder Falcon" => "Falcão do trovão",
+        "Pegasus" => "Pégaso",
+        "TikTok Universe" => "Universo TikTok",
+        outro => outro,
+    }
+}

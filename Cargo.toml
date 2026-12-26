@@ -1,0 +1,37 @@
+[package]
+name = "overlay-live"
+version = "3.0.0"
+edition = "2024"
+description = "Overlays do TikTok LIVE em um único link local para o OBS"
+
+[dependencies]
+piratetok-live-rs = "=0.5.0"
+tokio = { version = "1", features = ["rt", "fs", "io-util", "time", "sync", "macros", "net"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "json", "query"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls"] }
+fastrand = "2"
+include_dir = "0.7"
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }
+sha2 = "0.11"
+base64 = "0.22"
+getrandom = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+tao = "0.38"
+wry = "0.58"
+tray-icon = "0.29"
+global-hotkey = "0.8"
+windows = { version = "0.62", features = ["Win32_Foundation","Win32_System_ProcessStatus","Win32_System_Threading","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_System_LibraryLoader", "Win32_System_Registry","Win32_System_SystemInformation","Media_Core","Media_Control","Media_SpeechSynthesis","Storage_Streams","Foundation_Collections"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"

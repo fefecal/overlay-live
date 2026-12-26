@@ -1,0 +1,14 @@
+/* Todas as letras que um overlay pode usar */
+@font-face{font-family:Figtree;src:url(fontes/figtree.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Onest;src:url(fontes/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Grenze;src:url(fontes/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Jersey 15";src:url(fontes/jersey-15.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Bowlby One";src:url(fontes/bowlby.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(fontes/barlow-condensed-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fontes/chakra-petch-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:Unbounded;src:url(fontes/unbounded-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url(fontes/bodoni-moda-600.woff2) format("woff2");font-weight:600;font-display:swap}
+
+@font-face{font-family:Anton;src:url(fontes/anton.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fontes/jetbrains-mono-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:Syne;src:url(fontes/syne-700.woff2) format("woff2");font-weight:600 700;font-display:swap}

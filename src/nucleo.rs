@@ -1,0 +1,855 @@
+//! Laço único que junta motor, páginas, TikTok, voz e disco. Dorme até ter
+//! algo a fazer: parado, não gasta processador.
+
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use axum::extract::ws::Utf8Bytes;
+use serde_json::{Value, json};
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::AbortHandle;
+use tokio::time::{Instant, sleep, sleep_until};
+
+use crate::acervo::{self, Passes, Volta};
+use crate::config::{self, Camada, Config, Gatilho, Overlay};
+use crate::correio::{self, De};
+use crate::disco::Disco;
+use crate::evento::Evento;
+use crate::minecraft;
+use crate::motor::acoes;
+use crate::motor::{AUDIO, CONFIG, Estado, Motor, Saida};
+use crate::musica;
+use crate::obs;
+use crate::tiktok::{self, Noticia};
+use crate::uso::Medidor;
+use crate::voz::Voz;
+
+/// Mudanças de estado são juntadas neste intervalo.
+const JUNTAR: Duration = Duration::from_millis(100);
+const SALVAR: Duration = Duration::from_secs(20);
+const MEDIR: Duration = Duration::from_secs(3);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Papel {
+    Painel,
+    Overlay,
+}
+
+pub enum Pedido {
+    Config(String, Value),
+    Acao(String, Value),
+    /// Ação, posição (sem ela, o perfil em uso) e nome.
+    Perfil(String, Option<usize>, String),
+    Teste(Box<Evento>),
+    Conectar(String),
+    Desconectar,
+    Lives,
+    /// Busca, ordem e página.
+    Pessoas(String, String, usize),
+    Extrato(String),
+    Presentes,
+    /// Overlays de um link da galeria.
+    Overlays(String),
+}
+
+// Fora do Windows não há bandeja nem atalhos para mandar parte destes.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum Comando {
+    Tiktok(Noticia),
+    Entrou(u64, Interesse, mpsc::Sender<Utf8Bytes>),
+    Saiu(u64),
+    Pedido(Pedido, oneshot::Sender<Result<Value, String>>),
+    /// Fala pronta, com o número do áudio e a duração em milissegundos.
+    Falou(u64, u64),
+    NaoFalou(u64, String),
+    /// Teclas de atalho que não deu para usar.
+    TeclasRecusadas(Vec<String>),
+    /// Pedido por uma tecla de atalho ou pela bandeja.
+    Acao(String, Value),
+    Obs(obs::Situacao),
+    Musica(Option<musica::Situacao>),
+    /// Um pedido a outro programa que não deu certo, e de qual ação ele veio.
+    Carta(Option<(String, usize)>, String),
+    Encomenda(Volta),
+    Minecraft(De, Result<(), String>),
+    /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
+    Spotify(String, Option<String>, oneshot::Sender<Result<(), String>>),
+    EntrouNoSpotify(String, Result<String, String>),
+    Planilha(oneshot::Sender<String>),
+    Encerrar,
+}
+
+/// O que uma página de overlay desenha e o que ela precisa receber.
+pub struct Interesse {
+    pub papel: Papel,
+    pub quer: u64,
+    /// Página da galeria: um overlay pelo `id`, ou `tela` com todos os ligados.
+    pub alvo: Option<String>,
+}
+
+struct Pagina {
+    id: u64,
+    papel: Papel,
+    quer: u64,
+    alvo: Option<String>,
+    /// Última lista de overlays mandada, para não repetir a mesma.
+    lista: String,
+    /// Último aviso de quais overlays fazem som nesta página.
+    toca: String,
+    fila: mpsc::Sender<Utf8Bytes>,
+}
+
+pub fn agora() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+struct Nucleo {
+    motor: Motor,
+    disco: Disco,
+    voz: Arc<Voz>,
+    paginas: Vec<Pagina>,
+    comandos: mpsc::Sender<Comando>,
+    /// Teclas de atalho, como estão registradas no Windows.
+    #[cfg(windows)]
+    atalhos: Vec<Atalho>,
+    obs: Option<LigacaoObs>,
+    musica: Option<std::sync::mpsc::Sender<musica::Pedido>>,
+    passes: Passes,
+    minecraft: mpsc::Sender<(config::Minecraft, Vec<String>, De)>,
+    live: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
+}
+
+/// Uma tecla de atalho e o que ela pede ao motor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Atalho {
+    pub tecla: String,
+    pub acao: &'static str,
+    pub dados: Value,
+}
+
+struct LigacaoObs {
+    config: config::Obs,
+    pedidos: mpsc::Sender<obs::Pedido>,
+    tarefa: AbortHandle,
+}
+
+impl Drop for LigacaoObs {
+    fn drop(&mut self) {
+        self.tarefa.abort();
+    }
+}
+
+pub async fn rodar(
+    disco: Disco,
+    voz: Arc<Voz>,
+    comandos: mpsc::Sender<Comando>,
+    mut chegando: mpsc::Receiver<Comando>,
+) {
+    let minecraft = falar_com_o_minecraft(comandos.clone());
+    let mut n = Nucleo {
+        motor: disco.abrir(),
+        disco,
+        voz,
+        paginas: Vec::new(),
+        comandos,
+        #[cfg(windows)]
+        atalhos: Vec::new(),
+        obs: None,
+        musica: None,
+        passes: Passes::default(),
+        minecraft,
+        live: None,
+    };
+    #[cfg(windows)]
+    n.registrar_atalhos();
+    n.ligar_obs(false);
+    n.ligar_musica();
+    n.motor.fuso = crate::uso::fuso();
+    n.motor.abriu(agora());
+    n.motor.conferir_minecraft();
+    n.cumprir();
+    let inicio = Instant::now();
+    let hora_inicio = agora();
+    let mut juntar: Option<Instant> = None;
+    let mut salvar: Option<Instant> = None;
+    let mut medidor = Medidor::novo();
+    let mut medir = inicio;
+    loop {
+        // O relógio do motor só acorda o laço quando ele tem hora marcada.
+        let proximo = n.motor.proximo();
+        let alarme = proximo.map(|em| {
+            let falta = em.saturating_sub(agora().max(hora_inicio));
+            Instant::now() + Duration::from_millis(falta)
+        });
+        let com_painel = n.paginas.iter().any(|p| p.papel == Papel::Painel);
+        tokio::select! {
+            comando = chegando.recv() => match comando {
+                Some(Comando::Encerrar) | None => break,
+                Some(comando) => n.tratar(comando),
+            },
+            () = async { n.live.as_mut().unwrap().await }, if n.live.is_some() => n.live = None,
+            () = dormir(alarme), if alarme.is_some() => n.motor.tique(agora()),
+            () = dormir(juntar), if juntar.is_some() => {
+                juntar = None;
+                for (assunto, mensagem) in n.motor.mudancas(agora()) {
+                    n.espalhar(assunto, &mensagem);
+                }
+            }
+            () = dormir(salvar), if salvar.is_some() => {
+                salvar = None;
+                n.motor.fuso = crate::uso::fuso();
+                n.disco.salvar(&mut n.motor);
+            }
+            () = sleep_until(medir), if com_painel => {
+                medir = Instant::now() + MEDIR;
+                if let Some(uso) = medidor.medir() {
+                    let parte = json!({"t": "parte", "n": "uso", "v": uso}).to_string();
+                    n.para_painel(&parte);
+                }
+            }
+        }
+        n.cumprir();
+        if std::mem::take(&mut n.motor.salvar_config)
+            && let Err(erro) = n.disco.salvar_config(&n.motor.config)
+        {
+            eprintln!("{erro}");
+        }
+        if juntar.is_none() && n.motor.tem_mudanca() {
+            juntar = Some(Instant::now() + JUNTAR);
+        }
+        if salvar.is_none() && Disco::pendente(&n.motor) {
+            salvar = Some(Instant::now() + SALVAR);
+        }
+    }
+    n.disco.salvar(&mut n.motor);
+}
+
+async fn dormir(ate: Option<Instant>) {
+    if let Some(ate) = ate {
+        sleep_until(ate).await;
+    }
+}
+
+/// Um pedido por vez, na ordem em que os presentes chegaram.
+fn falar_com_o_minecraft(
+    comandos: mpsc::Sender<Comando>,
+) -> mpsc::Sender<(config::Minecraft, Vec<String>, De)> {
+    let (envio, mut chegando) = mpsc::channel::<(config::Minecraft, Vec<String>, De)>(64);
+    tokio::spawn(async move {
+        while let Some((config, linhas, de)) = chegando.recv().await {
+            let feito = minecraft::mandar(&config, &linhas).await;
+            let _ = comandos.send(Comando::Minecraft(de, feito)).await;
+        }
+    });
+    envio
+}
+
+impl Nucleo {
+    fn tratar(&mut self, comando: Comando) {
+        let hora = agora();
+        match comando {
+            Comando::Tiktok(noticia) => self.noticia(noticia, hora),
+            Comando::Entrou(id, interesse, fila) => {
+                let Interesse { papel, quer, alvo } = interesse;
+                // A fila é maior que o retrato; se fechou, a página já saiu.
+                for mensagem in self.motor.retrato(quer, hora) {
+                    let _ = fila.try_send(mensagem.into());
+                }
+                self.paginas.push(Pagina {
+                    id,
+                    papel,
+                    quer,
+                    alvo,
+                    lista: String::new(),
+                    toca: String::new(),
+                    fila,
+                });
+                self.listar_overlays();
+                self.contar_fontes();
+                self.dizer_quem_toca();
+            }
+            Comando::Saiu(id) => {
+                self.paginas.retain(|p| p.id != id);
+                self.contar_fontes();
+                self.dizer_quem_toca();
+            }
+            Comando::Pedido(pedido, resposta) => {
+                let _ = resposta.send(self.pedido(pedido, hora));
+            }
+            Comando::Falou(numero, ms) => {
+                if let Some(efeito) = self.motor.fala_pronta(numero, ms, hora) {
+                    let url = format!("/voz/{numero}.wav");
+                    let volume = self.motor.config.voz.volume;
+                    let v = json!({"url": url, "volume": volume, "efeito": efeito});
+                    self.para_audio(&json!({"t": "voz", "v": v}).to_string());
+                }
+            }
+            Comando::NaoFalou(numero, erro) => self.motor.fala_falhou(numero, erro, hora),
+            Comando::TeclasRecusadas(teclas) => self.motor.atalhos_falharam(teclas),
+            Comando::Acao(nome, dados) => {
+                let _ = self.motor.acao(&nome, &dados, hora);
+            }
+            // Uma notícia da ligação que acabou de ser trocada não vale.
+            Comando::Obs(situacao) => {
+                if self.obs.is_some() {
+                    self.motor.obs_mudou(situacao);
+                }
+            }
+            // Pode chegar uma última depois de desligar.
+            Comando::Musica(situacao) => {
+                let ligada = self.musica.is_some();
+                self.motor.musica_mudou(situacao.filter(|_| ligada));
+            }
+            Comando::Carta(de, erro) => self.motor.carta_voltou(de, &erro),
+            Comando::Minecraft(de, feito) => self.motor.minecraft_voltou(de, feito),
+            Comando::Encomenda(volta) => self.motor.encomenda_voltou(volta, hora),
+            Comando::EntrouNoSpotify(cliente, feito) => {
+                self.motor.entrou_no_spotify(cliente, feito);
+            }
+            Comando::Spotify(estado, codigo, resposta) => {
+                let entrada = self.motor.entrada_do_spotify(&estado);
+                let (Some(entrada), Some(codigo)) = (entrada, codigo) else {
+                    let _ = resposta.send(Err("a conta não foi conectada".into()));
+                    return;
+                };
+                let (comandos, passes) = (self.comandos.clone(), self.passes.clone());
+                tokio::spawn(async move {
+                    let feito = acervo::entrar(&entrada, &codigo, &passes).await;
+                    let _ = resposta.send(feito.clone().map(drop));
+                    let pronto = Comando::EntrouNoSpotify(entrada.cliente, feito);
+                    let _ = comandos.send(pronto).await;
+                });
+            }
+            Comando::Planilha(resposta) => {
+                let _ = resposta.send(self.motor.planilha());
+            }
+            Comando::Encerrar => {}
+        }
+    }
+
+    fn noticia(&mut self, noticia: Noticia, hora: u64) {
+        match noticia {
+            Noticia::Estado(estado, texto) => self.motor.conexao(estado, &texto, hora),
+            Noticia::Sala(sala) => self.motor.sala(&sala, hora),
+            Noticia::Publico(quantos) => self.motor.publico(quantos, hora),
+            Noticia::Acabou => self.motor.live_acabou(hora),
+            Noticia::Evento(e, mensagem) => {
+                if mensagem == 0 || self.motor.nova(&mensagem.to_string()) {
+                    self.disco.aprender_presente(&e);
+                    self.motor.evento(*e, hora);
+                }
+            }
+        }
+    }
+
+    fn pedido(&mut self, pedido: Pedido, hora: u64) -> Result<Value, String> {
+        match pedido {
+            Pedido::Config(secao, valor) => {
+                self.motor.trocar_config(&secao, valor, hora)?;
+                self.disco.salvar_config(&self.motor.config)?;
+                if secao == "obs" {
+                    // Conectar de novo com os mesmos dados é um pedido para tentar já.
+                    self.ligar_obs(!self.motor.obs_ligado());
+                }
+                #[cfg(windows)]
+                if secao == "local" {
+                    crate::janela::iniciar_com_windows(self.motor.config.local.iniciar)?;
+                }
+            }
+            Pedido::Perfil(acao, indice, nome) => {
+                self.motor.perfil(&acao, indice, &nome, hora)?;
+                self.disco.salvar_config(&self.motor.config)?;
+            }
+            Pedido::Acao(nome, _) if nome == "obs_atualizar" => {
+                let pronto = self.obs.as_ref().filter(|_| self.motor.obs_ligado());
+                match pronto {
+                    Some(obs) => drop(obs.pedidos.try_send(obs::Pedido::Ler)),
+                    None => self.ligar_obs(true),
+                }
+            }
+            Pedido::Acao(nome, mut dados) if nome == "testar_regra" => {
+                let regra = serde_json::from_value(dados["regra"].clone());
+                let mut e = acoes::exemplo(&regra.map_err(|e| e.to_string())?, hora);
+                self.disco.completar_teste(&mut e);
+                dados["evento"] = json!(e);
+                self.motor.acao(&nome, &dados, hora)?;
+            }
+            Pedido::Acao(nome, dados) => self.motor.acao(&nome, &dados, hora)?,
+            Pedido::Teste(mut e) => {
+                self.disco.completar_teste(&mut e);
+                self.motor.evento(*e, hora);
+            }
+            Pedido::Conectar(usuario) => {
+                let usuario = limpar_usuario(&usuario).ok_or("digite o @ do seu canal")?;
+                self.motor.trocar_config("usuario", json!(usuario), hora)?;
+                self.disco.salvar_config(&self.motor.config)?;
+                // Trocar a conexão descarta a anterior, e isso fecha o socket dela.
+                self.live = Some(Box::pin(tiktok::acompanhar(usuario, self.comandos.clone())));
+                self.motor.conexao(Estado::Conectando, "", hora);
+            }
+            Pedido::Desconectar => {
+                self.live = None;
+                self.motor.conexao(Estado::Desligado, "", hora);
+            }
+            Pedido::Overlays(alvo) => return Ok(lista_do_link(&self.motor, &alvo)["v"].take()),
+            Pedido::Pessoas(busca, ordem, pagina) => {
+                return Ok(self.motor.pessoas(&busca, &ordem, pagina));
+            }
+            Pedido::Extrato(usuario) => return Ok(self.motor.extrato(&usuario)),
+            Pedido::Lives => return Ok(json!(self.motor.todas_as_lives())),
+            Pedido::Presentes => return Ok(json!(self.disco.presentes())),
+        }
+        Ok(Value::Null)
+    }
+
+    fn cumprir(&mut self) {
+        for saida in self.motor.saidas() {
+            match saida {
+                Saida::Todos(assunto, mensagem) => {
+                    self.espalhar(assunto, &mensagem);
+                    if assunto == CONFIG {
+                        #[cfg(windows)]
+                        self.registrar_atalhos();
+                        self.listar_overlays();
+                        self.dizer_quem_toca();
+                        self.contar_fontes();
+                        self.ligar_musica();
+                    }
+                }
+                Saida::Audio(mensagem) => self.para_audio(&mensagem),
+                // O overlay de alerta aberto toca junto com a própria animação.
+                Saida::SomDoAlerta(mensagem) => {
+                    if !self.alerta_com_som() {
+                        self.para_audio(&mensagem);
+                    }
+                }
+                Saida::Painel(mensagem) => self.para_painel(&mensagem),
+                Saida::Prova(mensagem) => self.para_overlays(&mensagem),
+                Saida::Falar(fala) => self.voz.falar(fala),
+                Saida::CalarFala => self.espalhar(AUDIO, r#"{"t":"calar_fala"}"#),
+                Saida::Calar => self.espalhar(AUDIO, r#"{"t":"calar"}"#),
+                Saida::Tecla { tecla, ms, vezes } => crate::teclado::apertar(tecla, ms, vezes),
+                Saida::Obs(pedido) => {
+                    if let Some(obs) = &self.obs {
+                        let _ = obs.pedidos.try_send(pedido);
+                    }
+                }
+                Saida::Musica(pedido) => {
+                    if let Some(musica) = &self.musica {
+                        let _ = musica.send(pedido);
+                    }
+                }
+                Saida::Carta(carta) => {
+                    let comandos = self.comandos.clone();
+                    tokio::spawn(async move {
+                        if let Err(erro) = correio::mandar(&carta).await {
+                            let _ = comandos.send(Comando::Carta(carta.de, erro)).await;
+                        }
+                    });
+                }
+                Saida::Encomenda(encomenda, servico) => {
+                    let (comandos, passes) = (self.comandos.clone(), self.passes.clone());
+                    tokio::spawn(async move {
+                        for volta in acervo::atender(encomenda, servico, passes).await {
+                            let _ = comandos.send(Comando::Encomenda(volta)).await;
+                        }
+                    });
+                }
+                Saida::Minecraft(linhas, de) => {
+                    let config = self.motor.config.minecraft.clone();
+                    if self
+                        .minecraft
+                        .try_send((config, linhas, de.clone()))
+                        .is_err()
+                    {
+                        let erro = "o servidor está atrasado".into();
+                        self.motor.minecraft_voltou(de, Err(erro));
+                    }
+                }
+                Saida::EsquecerSpotify => self.passes = Passes::default(),
+                Saida::Abrir(endereco) => {
+                    if let Err(erro) = crate::servidor::abrir_no_computador(endereco.as_ref()) {
+                        eprintln!("não consegui abrir {endereco}: {erro}");
+                    }
+                }
+                Saida::Listar => {
+                    self.listar_overlays();
+                    self.dizer_quem_toca();
+                    self.contar_fontes();
+                }
+            }
+        }
+    }
+
+    /// O texto é partilhado entre as páginas. Quem não dá conta é desligado,
+    /// reconecta sozinho e recebe um retrato novo.
+    fn espalhar(&mut self, assunto: u64, mensagem: &str) {
+        let texto = Utf8Bytes::from(mensagem);
+        self.paginas
+            .retain(|p| p.quer & assunto == 0 || p.fila.try_send(texto.clone()).is_ok());
+    }
+
+    fn para_painel(&mut self, mensagem: &str) {
+        let texto = Utf8Bytes::from(mensagem);
+        self.paginas
+            .retain(|p| p.papel != Papel::Painel || p.fila.try_send(texto.clone()).is_ok());
+    }
+
+    fn para_overlays(&mut self, mensagem: &str) {
+        let texto = Utf8Bytes::from(mensagem);
+        self.paginas
+            .retain(|p| p.alvo.is_none() || p.fila.try_send(texto.clone()).is_ok());
+    }
+
+    /// Só uma página recebe voz e som solto, para não sair em dobro.
+    fn para_audio(&mut self, mensagem: &str) {
+        if let Some(i) = self.quem_toca() {
+            let _ = self.paginas[i].fila.try_send(Utf8Bytes::from(mensagem));
+        }
+    }
+
+    /// O link único mais recente; sem ele, o último link separado; sem o OBS
+    /// aberto, o painel.
+    fn quem_toca(&self) -> Option<usize> {
+        let com_painel = self.motor.config.local.painel;
+        let ultima = |serve: &dyn Fn(&Pagina) -> bool| {
+            let toca = |p: &Pagina| p.quer & AUDIO != 0 && serve(p);
+            self.paginas.iter().rposition(toca)
+        };
+        let junta = |link: &str| link == "tela" || link.starts_with("cena/");
+        ultima(&|p| p.alvo.as_deref().is_some_and(junta))
+            .or_else(|| ultima(&|p| p.papel == Papel::Overlay))
+            .or_else(|| ultima(&|p| com_painel && p.papel == Papel::Painel))
+    }
+
+    /// Que página faz o som de cada overlay. O mesmo overlay aberto no link
+    /// único e no separado toca numa só, a mais recente.
+    fn donos(&self) -> Vec<(usize, &Overlay)> {
+        let mut donos: Vec<(usize, &Overlay)> = Vec::new();
+        for (i, p) in self.paginas.iter().enumerate().rev() {
+            let Some(alvo) = p.alvo.as_deref().filter(|_| p.quer & AUDIO != 0) else {
+                continue;
+            };
+            for o in overlays_do_link(&self.motor, alvo) {
+                if self.motor.escondido(&o.id) {
+                    continue;
+                }
+                if !donos.iter().any(|(_, d)| d.id == o.id) {
+                    donos.push((i, o));
+                }
+            }
+        }
+        // Dois overlays que mostram o mesmo alerta também não tocam em dobro.
+        let alertas = donos.iter().map(|(_, o)| *o).filter(|o| de_alerta(o));
+        let vozes = vozes_dos_alertas(alertas.collect());
+        donos.retain(|(_, o)| !de_alerta(o) || vozes.contains(&o.id));
+        donos
+    }
+
+    fn alerta_com_som(&self) -> bool {
+        self.donos().iter().any(|(_, o)| de_alerta(o))
+    }
+
+    /// Cada página da galeria sabe quais dos seus overlays fazem som, e em que
+    /// volume. O simulador do painel só faz som sem overlay de alerta aberto.
+    fn dizer_quem_toca(&mut self) {
+        let volume = self.motor.volume_geral();
+        let donos = self.donos();
+        let no_painel = if donos.iter().any(|(_, o)| de_alerta(o)) {
+            0
+        } else {
+            100
+        };
+        let avisos: Vec<String> = (0..self.paginas.len())
+            .map(|i| {
+                let meus = donos.iter().filter(|(dono, _)| *dono == i);
+                let ids: Vec<&str> = meus.map(|(_, o)| o.id.as_str()).collect();
+                let v = match self.paginas[i].papel {
+                    Papel::Painel => no_painel,
+                    Papel::Overlay => volume,
+                };
+                json!({"t": "toca", "v": v, "ids": ids}).to_string()
+            })
+            .collect();
+        // Dois tocadores do YouTube tocariam a mesma música em dobro.
+        let dono = self.paginas.iter().rposition(e_tocador);
+        for (i, p) in self.paginas.iter_mut().enumerate() {
+            let aviso = json!({"t": "dono", "v": Some(i) == dono}).to_string();
+            if e_tocador(p) && p.toca != aviso {
+                let _ = p.fila.try_send(Utf8Bytes::from(aviso.as_str()));
+                p.toca = aviso;
+            }
+        }
+        for (p, aviso) in self.paginas.iter_mut().zip(avisos) {
+            let serve = p.papel == Papel::Painel || p.alvo.is_some();
+            if serve && p.quer & AUDIO != 0 && p.toca != aviso {
+                let _ = p.fila.try_send(Utf8Bytes::from(aviso.as_str()));
+                p.toca = aviso;
+            }
+        }
+    }
+
+    /// Cada página da galeria recebe só os overlays que desenha, e só se mudaram.
+    fn listar_overlays(&mut self) {
+        for p in &mut self.paginas {
+            let Some(alvo) = p.alvo.as_ref().filter(|_| !e_tocador(p)) else {
+                continue;
+            };
+            let lista = lista_do_link(&self.motor, alvo).to_string();
+            if lista != p.lista {
+                let _ = p.fila.try_send(Utf8Bytes::from(lista.as_str()));
+                p.lista = lista;
+            }
+        }
+    }
+
+    /// Só olha o que está tocando se a pessoa usa os pedidos de música.
+    fn ligar_musica(&mut self) {
+        match (self.motor.config.musica.ligado, &self.musica) {
+            (true, None) => self.musica = musica::acompanhar(self.comandos.clone()).ok(),
+            (false, Some(_)) => {
+                self.musica = None;
+                self.motor.musica_mudou(None);
+            }
+            _ => {}
+        }
+    }
+
+    /// Liga, troca ou desliga a conversa com o OBS, conforme a configuração.
+    fn ligar_obs(&mut self, de_novo: bool) {
+        let config = self.motor.config.obs.clone();
+        let mesma = self.obs.as_ref().is_some_and(|o| o.config == config);
+        if mesma && !de_novo {
+            return;
+        }
+        self.obs = config.ligado.then(|| {
+            let (pedidos, chegando) = mpsc::channel(64);
+            let comandos = self.comandos.clone();
+            let tarefa = tokio::spawn(obs::acompanhar(config.clone(), comandos, chegando));
+            LigacaoObs {
+                config,
+                pedidos,
+                tarefa: tarefa.abort_handle(),
+            }
+        });
+        self.motor.obs_mudou(Default::default());
+    }
+
+    /// Manda ao Windows as teclas de atalho, se alguma mudou.
+    #[cfg(windows)]
+    fn registrar_atalhos(&mut self) {
+        let atalhos = atalhos(&self.motor.config);
+        if atalhos != self.atalhos {
+            self.atalhos.clone_from(&atalhos);
+            crate::janela::avisar(crate::janela::Aviso::Atalhos(atalhos));
+        }
+    }
+
+    fn contar_fontes(&mut self) {
+        let overlays = || {
+            let certa = |p: &&Pagina| p.papel == Papel::Overlay && !e_tocador(p);
+            self.paginas.iter().filter(certa)
+        };
+        // Quais links estão abertos, para o painel mostrar em cada overlay.
+        let abertos: Vec<_> = overlays().filter_map(|p| p.alvo.as_deref()).collect();
+        let no_ar = abertos
+            .iter()
+            .flat_map(|a| overlays_do_link(&self.motor, a));
+        let no_ar: std::collections::BTreeSet<_> = no_ar
+            .filter(|o| !self.motor.escondido(&o.id))
+            .map(|o| o.id.as_str())
+            .collect();
+        let v = json!({"overlays": overlays().count(), "abertos": abertos, "no_ar": no_ar});
+        let abertos = abertos.into_iter().map(str::to_owned).collect();
+        self.motor.links_abertos(abertos);
+        let tocador = self.paginas.iter().any(e_tocador);
+        self.motor.tocador_aberto(tocador, agora());
+        let parte = json!({"t": "parte", "n": "fontes", "v": v});
+        self.para_painel(&parte.to_string());
+    }
+}
+
+/// A página do tocador do YouTube, que vive dentro do overlay dele.
+fn e_tocador(p: &Pagina) -> bool {
+    p.alvo.as_deref() == Some("youtube")
+}
+
+/// Todas as teclas de atalho. As do app vêm primeiro: numa repetida, valem elas.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn atalhos(config: &Config) -> Vec<Atalho> {
+    let mapa = &config.teclas.mapa;
+    let com_placar = config.overlays.iter().any(|o| o.tipo == "placar");
+    let do_app = [
+        (&mapa.pausar, "pausar", Value::Null),
+        (&mapa.calar, "calar", Value::Null),
+        (&mapa.limpar, "limpar", Value::Null),
+        (&mapa.pular, "pular", Value::Null),
+        (&mapa.repetir, "repetir", Value::Null),
+        (&mapa.parar_sons, "parar_sons", Value::Null),
+        (&mapa.placar_mais, "placar", json!({"quanto": 1})),
+        (&mapa.placar_menos, "placar", json!({"quanto": -1})),
+    ];
+    let do_app = do_app.into_iter();
+    let mesa = config.biblioteca.mesa.iter();
+    let regras = config.regras.iter().filter(|r| r.nova && r.ligada);
+    do_app
+        .filter(|(_, acao, _)| com_placar || *acao != "placar")
+        .chain(mesa.map(|b| (&b.tecla, "mesa", json!({"id": b.id}))))
+        .chain(regras.filter_map(|r| match &r.gatilho {
+            Gatilho::Tecla { tecla } => Some((tecla, "regra", json!({"id": r.id}))),
+            _ => None,
+        }))
+        .chain(config.contadores.iter().flat_map(|c| {
+            let passo = c.passo.max(1);
+            let muda = |quanto: i64| json!({"id": c.id, "quanto": quanto});
+            [
+                (&c.mais, "contador", muda(passo)),
+                (&c.menos, "contador", muda(-passo)),
+            ]
+        }))
+        .filter(|(tecla, ..)| !tecla.trim().is_empty())
+        .map(|(tecla, acao, dados)| Atalho {
+            tecla: tecla.clone(),
+            acao,
+            dados,
+        })
+        .collect()
+}
+
+/// `tela` junta os ligados, `cena/{id}` segue as camadas dela, e qualquer outro
+/// nome é o link próprio de um overlay.
+fn overlays_do_link<'a>(motor: &'a Motor, alvo: &str) -> Vec<&'a Overlay> {
+    if alvo.starts_with("cena/") {
+        let camadas = camadas_do_link(motor, alvo).into_iter();
+        return camadas.map(|(_, o)| o).collect();
+    }
+    let overlays = motor.config.overlays.iter();
+    overlays
+        .filter(|o| {
+            if alvo == "tela" {
+                motor.no_link_unico(o)
+            } else {
+                o.id == alvo
+            }
+        })
+        .collect()
+}
+
+/// As camadas à mostra, e as que uma ação mostrou ou escondeu.
+fn camadas_do_link<'a>(motor: &'a Motor, alvo: &str) -> Vec<(&'a Camada, &'a Overlay)> {
+    let camadas = motor
+        .cena_do_link(alvo)
+        .into_iter()
+        .flat_map(|c| &c.camadas);
+    camadas
+        .filter(|c| c.mostra || motor.mexido(&c.overlay))
+        .filter_map(|c| {
+            let mut overlays = motor.config.overlays.iter();
+            Some((c, overlays.find(|o| o.id == c.overlay)?))
+        })
+        .collect()
+}
+
+/// O que a página do link desenha. Numa cena, o lugar é o da camada.
+fn lista_do_link(motor: &Motor, alvo: &str) -> Value {
+    if !alvo.starts_with("cena/") {
+        return json!({"t": "overlays", "v": overlays_do_link(motor, alvo)});
+    }
+    let um = |(c, o): (&Camada, &Overlay)| {
+        let mut o = json!(o);
+        for (campo, valor) in [
+            ("v", json!(c.v)),
+            ("h", json!(c.h)),
+            ("tam", json!(c.tam)),
+            ("giro", json!(c.giro)),
+            ("opaco", json!(c.opaco)),
+            ("na_tela", json!(c.mostra)),
+        ] {
+            o[campo] = valor;
+        }
+        o
+    };
+    let v: Vec<Value> = camadas_do_link(motor, alvo).into_iter().map(um).collect();
+    let cena = motor.cena_do_link(alvo);
+    let cena = cena.map(|c| json!({"id": c.id, "entra": c.entra}));
+    json!({"t": "overlays", "v": v, "cena": cena})
+}
+
+fn de_alerta(o: &Overlay) -> bool {
+    matches!(o.tipo.as_str(), "momento" | "alerta")
+}
+
+/// Quais overlays de alerta tocam. Um que mostra tudo basta; sem ele, um para
+/// presentes e outro para o resto. O palco vem antes da tarja.
+fn vozes_dos_alertas(mut alertas: Vec<&Overlay>) -> Vec<String> {
+    alertas.sort_by_key(|o| o.tipo != "momento");
+    let de = |quais: &str| {
+        let dele = |o: &&&Overlay| o.opcoes["quais"].as_str().unwrap_or("tudo") == quais;
+        alertas.iter().find(dele).map(|o| o.id.clone())
+    };
+    match de("tudo") {
+        Some(id) => vec![id],
+        None => [de("presente"), de("outros")]
+            .into_iter()
+            .flatten()
+            .collect(),
+    }
+}
+
+/// Aceita `@canal`, `canal` ou o endereço da página.
+fn limpar_usuario(texto: &str) -> Option<String> {
+    let texto = texto.trim();
+    let nome = match texto.split_once("tiktok.com/@") {
+        Some((_, resto)) => resto.split(['/', '?']).next().unwrap_or_default(),
+        None => texto.trim_start_matches('@'),
+    };
+    let certo = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
+    (!nome.is_empty() && nome.len() <= 40 && nome.chars().all(certo)).then(|| nome.to_owned())
+}
+
+/// Liga sozinho ao abrir, se o canal já foi escolhido antes.
+pub async fn religar(comandos: mpsc::Sender<Comando>, usuario: String) {
+    sleep(Duration::from_millis(300)).await;
+    let (resposta, _) = oneshot::channel();
+    let _ = comandos
+        .send(Comando::Pedido(Pedido::Conectar(usuario), resposta))
+        .await;
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn um_alerta_nao_toca_em_dobro() {
+        let o = |id: &str, tipo: &str, quais: Value| Overlay {
+            id: id.into(),
+            tipo: tipo.into(),
+            opcoes: quais,
+            ..Default::default()
+        };
+        let tarja = o("tarja", "alerta", Value::Null);
+        let palco = o("palco", "momento", json!({}));
+        let so = o("so", "alerta", json!({"quais": "presente"}));
+        let resto = o("resto", "alerta", json!({"quais": "outros"}));
+        assert_eq!(vozes_dos_alertas(vec![&tarja, &palco, &so]), ["palco"]);
+        assert_eq!(vozes_dos_alertas(vec![&resto, &so]), ["so", "resto"]);
+        assert!(vozes_dos_alertas(vec![]).is_empty());
+    }
+
+    #[test]
+    fn usuario_aceita_as_formas_comuns() {
+        for texto in [
+            "@ana.b",
+            " ana.b ",
+            "https://www.tiktok.com/@ana.b/live?x=1",
+        ] {
+            assert_eq!(limpar_usuario(texto).as_deref(), Some("ana.b"));
+        }
+        assert_eq!(limpar_usuario("ana b"), None);
+        assert_eq!(limpar_usuario("@"), None);
+    }
+}

@@ -1,0 +1,66 @@
+/* Um overlay da galeria, igual no OBS e nas prévias do painel. O módulo (overlays/{tipo}.js) só diz:
+     nome, grupo, tamanho: [largura, altura], usa: [assuntos do motor]
+     estilos: { id: { nome, opcoes: { padrões deste estilo } } }
+     opcoes: [{ id, nome, tipo, padrao, css, unidade, itens, min, max, refaz }]
+     criar(c) -> nó     pintar(no, c)     alerta(no, c, a)     evento(no, c, e)     segundo(no, c)
+   Cada peça vive em um shadow root: o CSS de um overlay não encosta no de outro. */
+export const h = (tag, props, ...filhos) => {
+  const [t, ...cls] = tag.split('.'), n = document.createElement(t || 'div'); if (cls.length) n.className = cls.join(' ');
+  for (const k in props) k.startsWith('on') ? n.addEventListener(k.slice(2), props[k]) : k in n ? n[k] = props[k] : n.setAttribute(k, props[k]);
+  n.append(...filhos.flat().filter(f => f != null && f !== false)); return n;
+};
+export const num = n => Math.round(n || 0).toLocaleString('pt-BR');
+export const curto = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.0', '').replace('.', ',') + ' mil' : num(n);
+export const relogio = s => { s = Math.max(0, Math.ceil(s)); const p = n => String(n).padStart(2, '0'), H = s / 3600 | 0; return (H ? H + ':' + p((s / 60 | 0) % 60) : (s / 60 | 0)) + ':' + p(s % 60); };
+export const txt = (raiz, q, s) => { const e = raiz.querySelector(q); s = String(s ?? ''); if (e && e.textContent !== s) e.textContent = s; };
+export const imagem = (src, cls) => { const i = h('img.' + cls, { alt: '', decoding: 'async', draggable: false }); i.onerror = () => i.remove(); i.src = src; return i; };
+export function foto(nome, url) { return h('span.foto', null, h('span.inicial', null, [...(nome || '?').replace(/^[@_.\s]+/, '')][0]?.toUpperCase() || '?'), url && imagem(url, 'rosto')); }
+export const trocarFoto = (raiz, q, p) => { const e = raiz.querySelector(q), k = (p?.nome || '') + (p?.foto || ''); if (e._k !== k) { e._k = k; e.replaceChildren(foto(p?.nome, p?.foto)); } };
+const NOMES = {"Rose": "Rosa", "Ice Cream Cone": "Sorvete", "Heart Me": "Coração pra mim", "Finger Heart": "Coração com os dedos", "Rosa": "Rosa cor-de-rosa", "Friendship Necklace": "Colar da amizade", "Doughnut": "Rosquinha", "Cap": "Boné", "Hat and Mustache": "Chapéu e bigode", "Little Crown": "Coroinha", "Paper Crane": "Tsuru", "Confetti": "Confete", "Hand Heart": "Mãos de coração", "Mishka Bear": "Urso Mishka", "Sunglasses": "Óculos de sol", "Boxing Gloves": "Luvas de boxe", "Money Gun": "Pistola de dinheiro", "Gem Gun": "Pistola de joias", "Swan": "Cisne", "Train": "Trem", "Galaxy": "Galáxia", "Fireworks": "Fogos", "Pumpkin Carriage": "Carruagem", "Star of Red Carpet": "Estrela do tapete", "Cooper Flies Home": "Cooper volta para casa", "Whale Diving": "Mergulho da baleia", "Motorcycle": "Moto", "Meteor Shower": "Chuva de meteoros", "Private Jet": "Jato", "Sports Car": "Carro esportivo", "Unicorn Fantasy": "Unicórnio", "Wolf": "Lobo", "Star Throne": "Trono de estrelas", "Interstellar": "Interestelar", "Fly Love": "Voo do amor", "TikTok Shuttle": "Ônibus espacial", "Castle Fantasy": "Castelo", "Phoenix": "Fênix", "Dragon Flame": "Dragão", "Lion": "Leão", "Leon and Lion": "Leon e o leão", "Thunder Falcon": "Falcão do trovão", "Pegasus": "Pégaso", "TikTok Universe": "Universo TikTok"};
+export const nomePresente = p => NOMES[p] || p || '';
+
+const folhas = new Map(), modulos = new Map();
+const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; })); return folhas.get(nome); };
+export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); return s; }) }))); // para o pacote de um arquivo só
+export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguais
+  if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha(tipo), folha('comum')]).then(([m, css, comum]) => { m.default.folhas = [comum, css]; return m.default; }));
+  return modulos.get(tipo);
+}
+
+const COMUNS = [
+  { id: 'cor', nome: 'Cor de destaque', tipo: 'cor', padrao: '#ffb224', css: '--cor' }, { id: 'cor2', nome: 'Segunda cor', tipo: 'cor', padrao: '#ffffff', css: '--cor2' }, { id: 'texto', nome: 'Cor do texto', tipo: 'cor', padrao: '#ffffff', css: '--texto' }, { id: 'fundo', nome: 'Cor do fundo', tipo: 'cor', padrao: '#101216', css: '--fundo' },
+  { id: 'opacidade', nome: 'Opacidade do fundo', tipo: 'faixa', min: 0, max: 100, padrao: 82, css: '--opacidade', unidade: '%' }, { id: 'cantos', nome: 'Cantos', tipo: 'faixa', min: 0, max: 40, padrao: 12, css: '--cantos', unidade: 'px' },
+  { id: 'letra', nome: 'Letra', tipo: 'escolha', itens: [['Barlow Condensed', 'Barlow Condensed'], ['Chakra Petch', 'Chakra Petch'], ['Unbounded', 'Unbounded'], ['Bodoni Moda', 'Bodoni Moda'], ['Figtree', 'Figtree'], ['Onest', 'Onest'], ['Grenze', 'Grenze'], ['Jersey 15', 'Jersey 15'], ['Bowlby One', 'Bowlby One']], padrao: 'Figtree', css: '--letra' },
+];
+export const opcoesDe = mod => [...mod.opcoes || [], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns)];
+export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).map(o => [o.id, o.padrao])), ...mod.estilos[estilo]?.opcoes });
+
+// Um só relógio para todas as peças, e só enquanto alguma conta tempo
+const contando = new Set(); let batida;
+const bater = () => { batida = contando.size && setTimeout(() => { contando.forEach(f => f()); bater(); }, 1000 - Date.now() % 1000); };
+
+export function montar(overlay, mod, estado, conversa = []) {
+  const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); raiz.adoptedStyleSheets = mod.folhas;
+  let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
+  const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
+  const pintar = () => { mod.pintar?.(no, c); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); };
+  function atualizar(novo) {
+    overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes };
+    const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));
+    const agora = JSON.stringify([c.estilo, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
+    if (agora !== chave) { chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
+    pintar();
+  }
+  c.repintar = pintar; atualizar(overlay); if (mod.segundo) { contando.add(segundo); batida || bater(); }
+  return {
+    el, atualizar, tamanho, mod,
+    receber(m) {
+      if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
+      if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
+      if (m.t === 'evento') { if (m.v.tipo === 'comentario' && mod.usa.includes('chat')) pintar(); mod.evento?.(no, c, m.v); }
+    },
+    /* teste local: a peça mostra na hora o que faz, sem passar pela live. sorteia() devolve um presente de exemplo */
+    testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
+    tirar() { contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
+  };
+}

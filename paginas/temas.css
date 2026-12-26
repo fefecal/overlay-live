@@ -1,0 +1,45 @@
+/* Cada tema é só este bloco de variáveis. As silhuetas próprias ficam em overlay.css e arte.js. */
+@font-face{font-family:Figtree;src:url(fontes/figtree.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Onest;src:url(fontes/onest.woff2) format("woff2");font-weight:600 800;font-display:swap}
+@font-face{font-family:Grenze;src:url(fontes/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Jersey 15";src:url(fontes/jersey-15.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Bowlby One";src:url(fontes/bowlby.woff2) format("woff2");font-weight:400;font-display:swap}
+
+[data-tema]{
+  --corte:none; --sombra:none; --peso:600; --corpo:1; --curva:cubic-bezier(.2,.8,.3,1); --tempo:.2s; --trama:none; --lado:var(--sup); --borda:transparent;
+  color:var(--texto); font-family:Figtree,system-ui,sans-serif;
+}
+[data-tema=brisa]{
+  --fundo:#fff; --sup:#fff; --sup2:#e9f3f1; --lado:#f5f9f8; --texto:#10201f; --suave:#4d615f; --linha:#dfe8e6; --borda:#d3dfdc;
+  --dest:#0b7168; --dest-t:#fff; --dest-l:#0b7168; --apoio:#ffc93c; --apoio-t:#10201f;
+  --titulo:Onest,sans-serif; --peso:750; --corpo:.96; --raio:14px; --raio-p:12px;
+}
+[data-tema=brisa][data-modo=escuro]{
+  --fundo:#0c1615; --sup:#13201e; --sup2:#1d2f2c; --lado:#101c1a; --texto:#eaf4f1; --suave:#a6bdb8; --linha:#243935; --borda:#31504a;
+  --dest:#43c7b5; --dest-t:#05201c; --dest-l:#62d6c6;
+}
+[data-tema=seda]{
+  --fundo:#1c1214; --sup:#291a1d; --sup2:#38252a; --texto:#f4ebe2; --suave:#c9b5ad; --linha:#4d353a;
+  --dest:#d92c40; --dest-t:#fff; --dest-l:#ff8e97; --apoio:#efe3d3; --apoio-t:#1c1214;
+  --titulo:Grenze,serif; --corpo:1.12; --raio:0px; --raio-p:0px;
+  --corte:polygon(0 9px,9px 0,calc(100% - 20px) 0,100% 11px,100% calc(100% - 9px),calc(100% - 9px) 100%,20px 100%,0 calc(100% - 11px));
+  --trama:repeating-linear-gradient(63deg,transparent 0 46px,#2a1b1e 46px 47px);
+}
+[data-tema=fliperama]{
+  --fundo:#10164f; --sup:#1b2380; --sup2:#2a34a0; --texto:#fff; --suave:#c6ccff; --linha:#3a45b5;
+  --dest:#ffd60a; --dest-t:#10164f; --dest-l:#ffd60a; --apoio:#ff6a5e; --apoio-t:#10164f;
+  --titulo:"Jersey 15",monospace; --peso:400; --corpo:1.22; --raio:0px; --raio-p:0px; --sombra:4px 4px 0 #070a2e; --curva:steps(4);
+  --trama:conic-gradient(#141b5c 25%,transparent 0 50%,#141b5c 0 75%,transparent 0) 0 0/32px 32px;
+}
+[data-tema=recorte]{
+  --fundo:#cfe6f5; --sup:#fff; --sup2:#e6f1f8; --texto:#1d2433; --suave:#465066; --linha:#a9c6da;
+  --dest:#c9341a; --dest-t:#fff; --dest-l:#a92a13; --apoio:#1747b5; --apoio-t:#fff;
+  --titulo:"Bowlby One",sans-serif; --peso:400; --corpo:.84; --raio:3px; --raio-p:2px; --sombra:0 3px 0 #1d243329;
+  --curva:cubic-bezier(.3,1.7,.5,1); --tempo:.28s;
+  --corte:polygon(0 3px,23% 0,51% 2px,78% 0,100% 3px,calc(100% - 2px) 52%,100% calc(100% - 2px),70% 100%,41% calc(100% - 2px),12% 100%,2px calc(100% - 1px),0 46%);
+  --trama:linear-gradient(#ffffff59 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff59 1px,transparent 1px) 0 0/28px 28px;
+}
+/* Meu tema: as cores chegam por JS (Overlay.tema calcula o contraste) */
+[data-tema=meu]{--raio:12px;--raio-p:10px;--borda:var(--linha)}
+[data-tema=meu][data-cantos=retos]{--raio:0px;--raio-p:0px}
+[data-tema=meu][data-cantos=redondos]{--raio:24px;--raio-p:999px}

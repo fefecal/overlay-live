@@ -1,0 +1,19 @@
+.momento{position:relative;width:1080px;height:1080px}canvas{position:absolute;inset:0;width:1080px;height:1080px}
+.dizer{position:absolute;left:50%;top:730px;display:flex;align-items:center;gap:24px;width:max-content;min-width:480px;max-width:980px;padding:20px 34px;--t:.5s;translate:-50%;animation:chega .5s cubic-bezier(.2,1.4,.35,1) both}
+[data-n="1"] .dizer,[data-n="2"] .dizer{top:690px;scale:.86}[data-n="4"] .dizer{scale:1.05}[data-n="5"] .dizer{scale:1.06}
+.cara{width:112px;height:112px;font-size:54px}.dados{display:grid;min-width:0;flex:1}.nome{display:block;padding-right:.1em;font-size:66px;line-height:1.1;white-space:nowrap}.nome i{display:inline-block;font-style:normal;animation:letra .42s calc(.08s + var(--i)*.028s) cubic-bezier(.2,1.6,.35,1) both}
+.acao{font-size:34px;animation:sobe .4s .28s cubic-bezier(.16,1,.3,1) both}.moedas{display:flex;align-items:center;gap:12px;font-size:46px;color:var(--cor);justify-content:flex-end;animation:sobe .4s .2s cubic-bezier(.16,1,.3,1) both}.moedas:before{content:"";flex:none;width:.72em;height:.72em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#f7bd2c 45%,#b36b05);box-shadow:inset 0 0 0 .07em #fff6}
+@keyframes chega{from{opacity:0;transform:scale(.4) translateY(-90px)}}@keyframes letra{from{opacity:0;transform:translateY(-.7em) scale(2.2)}}@keyframes sobe{from{opacity:0;transform:translateY(80%)}}
+.dizer.sai{animation:sai .5s cubic-bezier(.6,-.3,.8,.4) forwards}@keyframes sai{to{opacity:0;transform:scale(.7) translateY(-120px)}}
+.combo{position:absolute;left:690px;top:120px;display:grid;justify-items:center;line-height:.95;color:color-mix(in srgb,#fff var(--quente,0%),var(--c1));font-weight:800;filter:drop-shadow(0 5px 0 #0009) drop-shadow(0 0 26px var(--c1))}.combo b{font-size:clamp(104px,calc(104px + var(--quente,0%)),160px);-webkit-text-stroke:12px #0c0d12;paint-order:stroke fill}.combo small{font-size:32px;-webkit-text-stroke:7px #0c0d12;paint-order:stroke fill;color:#fff}.combo.marco{color:#fff}
+
+.e-estadio .dizer{padding:0 44px 6px 0;height:150px;clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)}.e-estadio .cara{width:170px;height:150px;margin-bottom:-6px;clip-path:polygon(0 0,100% 0,84% 100%,0 100%)}.e-estadio .cara[hidden]+.dados{padding-left:40px}.e-estadio .nome{font-size:84px;line-height:1}.e-estadio .acao{font-size:40px;color:var(--cor);line-height:1.05}.e-estadio .moedas{font-size:62px;color:var(--texto)}
+.e-vidro .dizer{padding:22px 40px}.e-vidro .nome{font-weight:680}.e-vidro .acao{font-weight:500}
+.e-neon .nome{text-shadow:0 0 22px var(--cor)}.e-neon .acao{color:var(--cor2)}
+.e-gala .dizer{padding:34px 60px;text-align:center}.e-gala .nome{font-size:72px}.e-gala .acao{color:var(--cor)}.e-gala .moedas{font-size:50px}
+.e-impacto .dizer{rotate:-2deg;padding:20px 30px}.e-impacto .nome{font-size:50px;line-height:1.25}.e-impacto .acao{font-size:27px}.e-impacto .moedas{color:var(--cor2);font-size:38px}
+.e-pixel .dizer{padding:26px 40px}.e-pixel .nome{font-size:84px;line-height:.95;color:var(--cor)}.e-pixel .acao{font-size:48px;line-height:1}.e-pixel .moedas{font-size:58px;color:var(--cor2)}
+.e-limpo .nome{font-size:86px;letter-spacing:-.02em;font-weight:800}.e-limpo .acao{font-size:42px;color:var(--cor)}.e-limpo .moedas{font-size:56px;color:var(--texto)}
+
+.e-cordel .dizer,.e-magma .dizer,.e-holo .dizer,.e-tatico .dizer{padding:24px 42px}.e-cordel .dizer{rotate:-1.2deg}.e-cordel .acao,.e-holo .acao,.e-tatico .acao,.e-magma .acao{color:var(--cor)}.e-magma .nome{font-size:72px}.e-magma .moedas{color:var(--cor2)}.e-tatico .nome,.e-holo .nome{font-size:60px}
+.marcando .combo{visibility:hidden}

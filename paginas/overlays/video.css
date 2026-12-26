@@ -1,0 +1,1 @@
+.video{width:var(--larg);height:var(--alt);border-radius:var(--cantos);overflow:hidden}video{display:block;width:100%;height:100%;object-fit:var(--enc)}.e-moldura{border:6px solid var(--cor)}.falta{display:grid;place-items:center;height:100%;border:4px dashed #fffa;border-radius:inherit;background:#0b0d1099;color:#fff;font:600 34px Onest,system-ui,sans-serif}

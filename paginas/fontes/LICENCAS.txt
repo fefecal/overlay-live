@@ -1,0 +1,21 @@
+Todas as fontes desta pasta vêm do Google Fonts (subconjunto latin, woff2) e usam a
+SIL Open Font License 1.1: https://openfontlicense.org
+
+figtree.woff2        Figtree        The Figtree Project Authors
+grenze-600.woff2     Grenze         The Grenze Project Authors (Omnibus-Type)
+bowlby.woff2         Bowlby One     Vernon Adams
+onest.woff2          Onest          The Onest Project Authors
+jersey-15.woff2      Jersey 15      The Soft Type Project Authors (Sarah Cadigan-Fried)
+
+A OFL permite usar, embutir e distribuir junto com o app. Não é permitido vender as fontes sozinhas.
+
+Acrescentadas na versão 2, também do Google Fonts, latin, SIL OFL 1.1:
+barlow-condensed-700.woff2  Barlow Condensed  The Barlow Project Authors
+chakra-petch-700.woff2      Chakra Petch      The Chakra Petch Project Authors
+unbounded-700.woff2         Unbounded         The Unbounded Project Authors
+bodoni-moda-600.woff2       Bodoni Moda       The Bodoni Moda Project Authors
+
+Acrescentadas com os temas novos, dos pacotes @fontsource, latin, SIL OFL 1.1:
+anton.woff2                 Anton             The Anton Project Authors
+jetbrains-mono-700.woff2    JetBrains Mono    The JetBrains Mono Project Authors
+syne-700.woff2              Syne              The Syne Project Authors

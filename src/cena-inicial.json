@@ -1,0 +1,151 @@
+{
+ "tema": "brisa",
+ "escuro": false,
+ "formato": "v",
+ "meu": {
+  "cor": "#4b7bd8",
+  "letra": "Onest",
+  "cantos": "suaves",
+  "mov": "recorte",
+  "fundo": "claro"
+ },
+ "pecas": {
+  "presente": {
+   "ligada": true,
+   "v": [
+    30,
+    180
+   ],
+   "h": [
+    330,
+    130
+   ],
+   "tam": 1
+  },
+  "seguidor": {
+   "ligada": true,
+   "v": [
+    20,
+    250
+   ],
+   "h": [
+    320,
+    210
+   ],
+   "tam": 1
+  },
+  "curtidas": {
+   "ligada": true,
+   "v": [
+    244,
+    441
+   ],
+   "h": [
+    250,
+    462
+   ],
+   "tam": 1,
+   "coracoes": true
+  },
+  "chat": {
+   "ligada": true,
+   "v": [
+    12,
+    443
+   ],
+   "h": [
+    20,
+    462
+   ],
+   "tam": 1,
+   "max": 2,
+   "esconder": true
+  },
+  "meta": {
+   "ligada": true,
+   "v": [
+    128,
+    70
+   ],
+   "h": [
+    372,
+    18
+   ],
+   "tam": 1
+  },
+  "top": {
+   "ligada": true,
+   "v": [
+    128,
+    123
+   ],
+   "h": [
+    724,
+    18
+   ],
+   "tam": 1,
+   "valores": true
+  },
+  "webcam": {
+   "ligada": true,
+   "v": [
+    12,
+    70
+   ],
+   "h": [
+    20,
+    18
+   ],
+   "tam": 1,
+   "forma": "quadrado"
+  },
+  "batalha": {
+   "ligada": false,
+   "v": [
+    12,
+    204
+   ],
+   "h": [
+    316,
+    418
+   ],
+   "tam": 1
+  },
+  "roleta": {
+   "ligada": false,
+   "v": [
+    12,
+    306
+   ],
+   "h": [
+    28,
+    214
+   ],
+   "tam": 0.86
+  },
+  "maratona": {
+   "ligada": false,
+   "v": [
+    146,
+    306
+   ],
+   "h": [
+    776,
+    380
+   ],
+   "tam": 1
+  },
+  "enquete": {
+   "ligada": false,
+   "v": [
+    72,
+    316
+   ],
+   "h": [
+    20,
+    330
+   ],
+   "tam": 1
+  }
+ }
+}
