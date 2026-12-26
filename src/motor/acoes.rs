@@ -54,7 +54,7 @@ struct Volta {
     era: Era,
 }
 
-enum Era {
+pub(super) enum Era {
     Overlay(String, Option<bool>),
     /// A cena de antes e a que a ação pôs: se a pessoa trocou no meio, fica.
     Cena {
@@ -71,6 +71,8 @@ enum Era {
         visivel: bool,
     },
     Pausa,
+    Voicemod(super::no_voicemod::Antes),
+    SonsDoVoicemod,
 }
 
 const PAUSA: &str = "pausa";
@@ -94,7 +96,7 @@ impl Acoes {
 
     /// Marca a volta. Uma ação repetida estende o tempo e guarda o que havia
     /// antes da primeira; sem tempo, o que ela fez passa a valer.
-    fn voltar(&mut self, chave: String, segundos: f64, era: Era, agora: u64) {
+    pub(super) fn voltar(&mut self, chave: String, segundos: f64, era: Era, agora: u64) {
         let antiga = self.voltas.iter().position(|v| v.chave == chave);
         let antiga = antiga.map(|i| self.voltas.remove(i).era);
         if segundos <= 0.0 {
@@ -105,6 +107,7 @@ impl Acoes {
             (Some(Era::CenaDoApp { era, .. }), Era::CenaDoApp { posta, .. }) => {
                 Era::CenaDoApp { era, posta }
             }
+            (Some(Era::Voicemod(antiga)), Era::Voicemod(nova)) => Era::Voicemod(antiga.agora(nova)),
             (Some(antiga), _) => antiga,
             (None, era) => era,
         };
@@ -355,6 +358,13 @@ impl Motor {
             Acao::MusicaProxima => "Pulou a música".into(),
             Acao::Jogo { .. } => "Abriu o jogo".into(),
             Acao::Minecraft { .. } => "Mandou para o Minecraft".into(),
+            Acao::Voicemod {
+                fazer,
+                qual,
+                volta: v,
+            } => {
+                format!("{}{}", self.relatar_voicemod(*fazer, qual), volta(v))
+            }
             Acao::Roleta { .. } => "Girou a roleta".into(),
             Acao::RoletaZerar { .. } => "A roleta voltou ao começo".into(),
             Acao::Batalha => "Começou a batalha".into(),
@@ -508,6 +518,11 @@ impl Motor {
                         _ => obs::Pedido::Mudo(fonte.clone()),
                     };
                     self.saidas.push(Saida::Obs(pedido));
+                }
+            }
+            Acao::Voicemod { fazer, qual, volta } => {
+                if let Err(erro) = self.no_voicemod(*fazer, qual, *volta, agora) {
+                    self.nao_deu(format!("Não foi ao Voicemod: {erro}"));
                 }
             }
             Acao::Minecraft { comando } => self.mandar_no_minecraft(comando, e),
@@ -957,6 +972,8 @@ impl Motor {
                 };
                 self.overlays_mudaram();
             }
+            Era::Voicemod(antes) => self.voltar_a_voz(&antes),
+            Era::SonsDoVoicemod => self.parar_o_voicemod(),
             Era::Cena { era, posta } => {
                 if self.obs_ligado() && self.obs.cena == posta {
                     self.por_cena(era);

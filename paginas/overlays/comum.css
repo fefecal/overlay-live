@@ -16,10 +16,9 @@
    Os movimentos andam em passos (steps), para o navegador redesenhar poucas vezes por segundo. */
 .caixa::before,.caixa::after{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
 
-/* Estádio: metal escovado, faixa acesa embaixo e um reflexo que atravessa */
+/* Estádio: metal escovado, faixa acesa embaixo, sem brilho passando, de propósito */
 .e-estadio{text-transform:uppercase;letter-spacing:.01em}
 .e-estadio .caixa,.e-estadio.caixa{background:linear-gradient(180deg,#ffffff2e,#ffffff08 38%,#0000 39%,#0000005c),repeating-linear-gradient(115deg,#ffffff0d 0 2px,#0000 2px 9px),var(--f);box-shadow:inset 0 2px 0 #ffffff5c,inset 0 -6px 0 var(--cor),inset 0 -26px 26px -20px var(--cor)}
-.e-estadio .caixa::after,.e-estadio.caixa::after{content:"";background:linear-gradient(115deg,#0000 42%,#ffffff47 49%,#fff9 50%,#0000 51%) 130% 0/260% 100% no-repeat;animation:reflexo 7s infinite steps(46)}
 .e-estadio .cara{border-radius:0;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%)}
 .e-estadio .trilho{border-radius:0;box-shadow:inset 0 3px 6px #0009}.e-estadio .cheio{background:linear-gradient(180deg,#ffffff73,#fff0 45%,#0003),var(--cor)}
 @keyframes reflexo{0%,55%{background-position:130% 0}100%{background-position:-60% 0}}

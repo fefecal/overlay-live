@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use self::acoes::{Acoes, intervalo, sorte};
 use self::contas::{Clube, Membro, publico};
-use crate::acervo::{Encomenda, Servico};
+use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
 use crate::alertas::{Alerta, Fila, nivel};
 use crate::config::{
     Acao, AoBater, Config, FimDeJogo, Gatilho, Quem, Regra, Tela, TipoMeta, VozDePessoa,
@@ -20,6 +20,8 @@ use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
 use crate::sessao::{Live, Sessao};
+use crate::voicemod;
+use crate::vozia;
 
 /// Começo de `Alerta::regra` quando quem escolheu foi a página Alertas.
 const TELA: &str = "tela-";
@@ -62,6 +64,8 @@ pub enum Saida {
     EsquecerSpotify,
     /// Comandos para o servidor de Minecraft; sem nenhum, só confere a conexão.
     Minecraft(Vec<String>, De),
+    VozIa(vozia::Pedido),
+    Voicemod(voicemod::Pedido),
     /// Um endereço, no programa padrão do computador.
     Abrir(String),
     /// Os overlays de cada link podem ter mudado.
@@ -107,9 +111,11 @@ pub enum Parte {
     Cena,
     Jogo,
     Minecraft,
+    VozIa,
+    Voicemod,
 }
 
-pub const PARTES: [(Parte, &str); 31] = [
+pub const PARTES: [(Parte, &str); 33] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -141,6 +147,8 @@ pub const PARTES: [(Parte, &str); 31] = [
     (Parte::Cena, "cena"),
     (Parte::Jogo, "jogo"),
     (Parte::Minecraft, "minecraft"),
+    (Parte::VozIa, "voz_ia"),
+    (Parte::Voicemod, "voicemod"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -251,6 +259,8 @@ pub struct Motor {
     comunidade: comunidade::Comunidade,
     jogos: jogos::Jogos,
     minecraft: minecraft::Situacao,
+    voz_ia: vozia::Situacao,
+    voicemod: voicemod::Situacao,
     sujas: u64,
     saidas: Vec<Saida>,
     /// O que precisa ir para o disco.
@@ -330,11 +340,16 @@ impl Motor {
             "ligado": minecraft.ligado, "endereco": minecraft.endereco, "porta": minecraft.porta,
             "jogador": minecraft.jogador, "tem_senha": !minecraft.senha.is_empty(),
         });
+        let voicemod = &self.config.voicemod;
+        config["voicemod"] = json!({
+            "ligado": voicemod.ligado, "tem_chave": !voicemod.chave.is_empty(),
+        });
         let contas = &self.config.contas;
         config["contas"] = json!({
             "spotify": {
                 "cliente": contas.spotify.cliente,
                 "conectado": !contas.spotify.renova.is_empty(),
+                "pronto": !(contas.spotify.cliente.is_empty() && CLIENTE_DO_APP.is_empty()),
             },
             "youtube": {"tem_chave": !contas.youtube.chave.is_empty()},
         });
@@ -404,6 +419,8 @@ impl Motor {
             Parte::Cena => json!({"ativa": self.cena_agora().map(|c| &c.id)}),
             Parte::Jogo => self.parte_jogo(),
             Parte::Minecraft => json!(self.minecraft),
+            Parte::VozIa => json!(self.voz_ia),
+            Parte::Voicemod => json!(self.voicemod),
             Parte::Agradecer => json!(self.sessao.agradecer),
             Parte::PorPresente => json!(self.sessao.por_presente),
             Parte::Sequencia => json!(self.sessao.sequencia),
@@ -579,6 +596,11 @@ impl Motor {
         self.lives.retain(|l| l.sala != sala);
         self.salvar_lives = true;
         Ok(())
+    }
+
+    pub fn voz_ia_mudou(&mut self, situacao: vozia::Situacao) {
+        self.voz_ia = situacao;
+        self.sujar(Parte::VozIa);
     }
 
     pub fn publico(&mut self, quantos: u64, agora: u64) {
@@ -1653,7 +1675,7 @@ impl Motor {
                 let prova = json!({"t": "prova", "v": dados["prova"]});
                 self.saidas.push(Saida::Prova(prova.to_string()));
             }
-            "zerar_periodo" => self.zerar_periodo(dados)?,
+            "zerar_periodo" => self.zerar_periodo(dados, agora)?,
             "zerar_meta" => self.zerar_meta(dados)?,
             "pausar" => {
                 self.acoes.esquecer_pausa();
@@ -1759,6 +1781,9 @@ impl Motor {
             }
             "minecraft_ligar" => self.ligar_minecraft(dados["ligado"] == true),
             "minecraft_testar" => self.testar_minecraft()?,
+            "voz_ia_baixar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Baixar)),
+            "voz_ia_cancelar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Cancelar)),
+            "voz_ia_apagar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Apagar)),
             "discord_testar" => {
                 if !self.avisar_no_discord(true) {
                     return Err("cole primeiro o endereço do webhook do Discord".into());
@@ -1773,6 +1798,7 @@ impl Motor {
             }
             "disparar" => return self.por_fora(dados, agora),
             "obs_fazer" => return self.fazer_no_obs(dados, agora),
+            "voicemod_fazer" => return self.testar_no_voicemod(dados, agora),
             "obs_criar" => return self.criar_no_obs(dados),
             _ => {
                 let feito = self.acao_da_comunidade(nome, dados, agora);
@@ -2009,6 +2035,7 @@ pub mod contas;
 pub mod dinamicas;
 mod jogos;
 mod minecraft;
+mod no_voicemod;
 mod pedidos;
 #[cfg(test)]
 mod testes;

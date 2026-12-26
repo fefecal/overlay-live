@@ -33,7 +33,9 @@ export const estado = {
 };
 /* Etapa 4: metas da página Metas, contadores da pessoa, rankings por período e clube de fãs */
 const somar = (l, f, desloca) => l.map((x, i) => ({ ...l[(i + desloca) % l.length], valor: Math.round(x.valor * f * (1 + ((i * 7) % 5) / 40)) })).sort((a, b) => b.valor - a.valor);
-estado.tops = Object.fromEntries([['dia', 1.7, 1], ['semana', 6.4, 2], ['mes', 21, 4]].map(([k, f, d]) => [k, Object.fromEntries(Object.entries(estado.top).map(([c, l]) => [c, somar(l, f, d)]))]));
+/* cada período contém o anterior: quem deu hoje também conta na semana, no mês e no de sempre */
+{ let antes = estado.top; estado.tops = Object.fromEntries([['dia', .6, 1], ['semana', 3.2, 2], ['mes', 9, 4], ['sempre', 40, 6]].map(([k, f, d]) => [k, antes = Object.fromEntries(Object.entries(antes).map(([c, l]) => { const mais = somar(estado.top[c], f, d); return [c, l.map(x => ({ ...x, valor: x.valor + (mais.find(y => y.nome === x.nome)?.valor || 0) })).sort((p, q) => q.valor - p.valor)]; }))])); }
+estado.tops.desde = { sempre: agora - 96 * 864e5 };
 estado.metas = []; estado.contadores = []; estado.clube = { total: 6, membros: [[7, 31], [0, 23], [3, 14], [1, 9], [5, 6], [2, 3]].map(([i, nivel]) => ({ ...PESSOAS[i], nivel, hoje: i % 3 > 0 })), subiu: null };
 const VEZES = { live: 1, dia: 1.7, semana: 6.4, mes: 21 }, comeco = { ...estado.numeros }, empurrao = new Map(); let cfgMetas = [];
 const contaDe = m => { const n = m.conta === 'presente' ? estado.por_presente[m.presente]?.quantidade || 0 : estado.numeros[m.conta] || 0; return Math.max(0, Math.round(n + (m.conta === 'presente' ? 0 : (comeco[m.conta] || 0) * ((VEZES[m.periodo] || 1) - 1)) + (empurrao.get(m.id) || 0))); };

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::comunidade::{no_endereco, simples};
 use super::{Motor, Parte, Saida, mesmo_presente};
-use crate::acervo::{Achada, Encomenda, Entrada, Servico, Volta, video};
+use crate::acervo::{Achada, CLIENTE_DO_APP, Encomenda, Entrada, Servico, Volta, video};
 use crate::config::AbreMusica;
 use crate::evento::Evento;
 use crate::musica;
@@ -204,7 +204,13 @@ impl Motor {
             }
             "tocador_diz" => self.tocador_diz(dados, agora),
             "spotify_conectar" => {
-                let cliente = texto("cliente");
+                let guardado = self.config.contas.spotify.cliente.as_str();
+                // Quem já conectou uma vez só confirma na página do Spotify.
+                let cliente = match texto("cliente") {
+                    "" if guardado.is_empty() => CLIENTE_DO_APP,
+                    "" => guardado,
+                    novo => novo,
+                };
                 let certo = cliente.len() == 32 && cliente.bytes().all(|b| b.is_ascii_hexdigit());
                 if !certo {
                     return Err("o Client ID tem 32 letras e números".into());

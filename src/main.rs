@@ -18,7 +18,9 @@ mod sessao;
 mod teclado;
 mod tiktok;
 mod uso;
+mod voicemod;
 mod voz;
+mod vozia;
 
 #[cfg(windows)]
 mod janela;
@@ -88,7 +90,7 @@ async fn ligar(
     let pasta = disco::pasta_padrao();
     let disco = Disco::novo(pasta.clone())?;
     let usuario = disco.config().usuario;
-    let voz = voz::Voz::nova(comandos.clone())?;
+    let voz = voz::Voz::nova(comandos.clone(), vozia::Ia::nova(pasta.join("vozes-ia")))?;
     ouvinte.set_nonblocking(true)?;
     let ouvinte = tokio::net::TcpListener::from_std(ouvinte)?;
     let contexto = servidor::Contexto {

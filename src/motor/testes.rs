@@ -2047,3 +2047,77 @@ fn minecraft_so_recebe_o_que_a_pessoa_escreveu() {
     ];
     assert_eq!(linhas(&mut m), [certas]);
 }
+
+#[test]
+fn voicemod_troca_a_voz_e_volta() {
+    use crate::voicemod::{Estado, Item, Pedido, Situacao};
+    let mut m = Motor::novo(Config::default());
+    let voz = |id: &str, pode| Item {
+        id: id.into(),
+        nome: id.to_uppercase(),
+        pode,
+        ..Default::default()
+    };
+    let pedidos = |m: &mut Motor| -> Vec<Pedido> {
+        let saidas = m.saidas().into_iter();
+        let do_voicemod = |s| match s {
+            Saida::Voicemod(p) => Some(p),
+            _ => None,
+        };
+        saidas.filter_map(do_voicemod).collect()
+    };
+    let robo = json!({"fazer": "voz", "qual": "robo", "volta": 5});
+    assert!(m.acao("voicemod_fazer", &robo, 0).is_err());
+    m.voicemod_mudou(Situacao {
+        estado: Estado::Ligado,
+        voz: "nofx".into(),
+        vozes: vec![voz("robo", true), voz("bebe", true), voz("pro", false)],
+        ..Default::default()
+    });
+    m.acao("voicemod_fazer", &robo, 1_000).unwrap();
+    let bebe = json!({"fazer": "voz", "qual": "bebe", "volta": 5});
+    m.acao("voicemod_fazer", &bebe, 2_000).unwrap();
+    let ida = [
+        Pedido::Voz("robo".into()),
+        Pedido::Alternar,
+        Pedido::Voz("bebe".into()),
+    ];
+    assert_eq!(pedidos(&mut m), ida);
+    m.tique(6_500);
+    assert!(pedidos(&mut m).is_empty());
+    // Volta para a de antes da primeira, com o efeito desligado de novo.
+    m.tique(7_000);
+    assert_eq!(
+        pedidos(&mut m),
+        [Pedido::Voz("nofx".into()), Pedido::Alternar]
+    );
+    let pro = json!({"fazer": "voz", "qual": "pro"});
+    let erro = m.acao("voicemod_fazer", &pro, 8_000).unwrap_err();
+    assert!(erro.contains("Pro"));
+}
+
+#[test]
+fn chave_do_voicemod_nao_sai_do_motor() {
+    let mut m = Motor::novo(Config::default());
+    let chave = json!({"ligado": true, "chave": " segredo-1 "});
+    m.trocar_config("voicemod", chave, 0).unwrap();
+    m.trocar_config("voicemod", json!({"ligado": false}), 0)
+        .unwrap();
+    assert_eq!(m.config.voicemod.chave, "segredo-1");
+    assert!(!m.mensagem_config().contains("segredo-1"));
+    assert!(m.mensagem_config().contains("\"tem_chave\":true"));
+}
+
+#[test]
+fn zerar_o_de_sempre_guarda_a_data() {
+    let mut m = Motor::novo(Config::default());
+    m.abriu(5_000);
+    m.evento(presente("1", "Rose", 7, 1, true), 6_000);
+    assert_eq!(m.tops()["sempre"]["moedas"][0]["valor"], 7);
+    assert_eq!(m.tops()["desde"]["sempre"], 5_000);
+    m.acao("zerar_periodo", &json!({"periodo": "sempre"}), 9_000)
+        .unwrap();
+    assert!(m.tops()["sempre"]["moedas"].as_array().unwrap().is_empty());
+    assert_eq!(m.tops()["desde"]["sempre"], 9_000);
+    assert_eq!(m.tops()["mes"]["moedas"][0]["valor"], 7);
+}

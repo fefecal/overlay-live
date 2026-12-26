@@ -54,6 +54,7 @@ impl Motor {
     pub fn abriu(&mut self, agora: u64) {
         self.ultima_hora = agora;
         self.virar_periodos(agora);
+        self.salvar_periodos |= self.periodos.comecar_sempre(&self.lives, agora);
         self.conferir_metas(None, agora);
     }
 
@@ -69,7 +70,7 @@ impl Motor {
         proxima_virada(self.hora_local(agora)).saturating_add_signed(-self.fuso)
     }
 
-    /// Soma o mesmo no dia, na semana e no mês. `soma` diz se um top mudou.
+    /// Soma o mesmo no dia, na semana, no mês e no de sempre. `soma` diz se um top mudou.
     pub(super) fn somar_nos_periodos(&mut self, mut soma: impl FnMut(&mut Contas) -> bool) {
         let mut mudou = false;
         for contas in self.periodos.todos() {
@@ -97,22 +98,29 @@ impl Motor {
                 "comentarios": publico(&c.comentarios),
             })
         };
-        json!({"dia": um(&p.dia), "semana": um(&p.semana), "mes": um(&p.mes)})
+        json!({
+            "dia": um(&p.dia), "semana": um(&p.semana), "mes": um(&p.mes),
+            "sempre": um(&p.sempre), "desde": {"sempre": p.desde},
+        })
     }
 
-    pub(super) fn zerar_periodo(&mut self, dados: &Value) -> Result<(), String> {
+    pub(super) fn zerar_periodo(&mut self, dados: &Value, agora: u64) -> Result<(), String> {
         let periodo = serde_json::from_value(dados["periodo"].clone()).unwrap_or_default();
         let p = &mut self.periodos;
         let contas = match periodo {
             Periodo::Dia => &mut p.dia,
             Periodo::Semana => &mut p.semana,
             Periodo::Mes => &mut p.mes,
-            Periodo::Live => return Err("escolha o dia, a semana ou o mês".into()),
+            Periodo::Sempre => &mut p.sempre,
+            Periodo::Live => return Err("escolha o dia, a semana, o mês ou sempre".into()),
         };
         *contas = Contas {
             chave: contas.chave.clone(),
             ..Default::default()
         };
+        if periodo == Periodo::Sempre {
+            p.desde = agora.max(1);
+        }
         self.salvar_periodos = true;
         self.conferir_metas(None, 0);
         self.sujar(Parte::Tops);

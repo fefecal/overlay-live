@@ -1,4 +1,4 @@
-//! Voz do Windows. O áudio pronto fica na memória só até o overlay buscar.
+//! A voz do Windows e as de IA. O áudio pronto fica na memória só até o overlay buscar.
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{SyncSender, sync_channel};
@@ -10,6 +10,7 @@ use tokio::sync::mpsc::Sender;
 
 use crate::falas::{Fala, Jeito};
 use crate::nucleo::Comando;
+use crate::vozia::Ia;
 
 const MAX_PRONTAS: usize = 4;
 /// O motor pede uma fala por vez; sobra lugar para as que foram puladas.
@@ -22,19 +23,23 @@ pub struct Instalada {
     pub lingua: String,
     /// `f` ou `m`.
     pub genero: &'static str,
+    /// Uma das vozes que o app baixa, e não do Windows.
+    pub ia: bool,
 }
 
 pub struct Voz {
     pedidos: SyncSender<Fala>,
     prontas: Mutex<VecDeque<(u64, Bytes)>>,
+    pub ia: Ia,
 }
 
 impl Voz {
-    pub fn nova(comandos: Sender<Comando>) -> std::io::Result<Arc<Self>> {
+    pub fn nova(comandos: Sender<Comando>, ia: Ia) -> std::io::Result<Arc<Self>> {
         let (pedidos, chegando) = sync_channel::<Fala>(MAX_ESPERA);
         let voz = Arc::new(Self {
             pedidos,
             prontas: Mutex::default(),
+            ia: ia.clone(),
         });
         let fraca = Arc::downgrade(&voz);
         std::thread::Builder::new()
@@ -42,7 +47,7 @@ impl Voz {
             .stack_size(512 * 1024)
             .spawn(move || {
                 while let Ok(fala) = chegando.recv() {
-                    let feito = sintetizar(&fala.texto, &fala.jeito);
+                    let feito = sintetizar(&ia, &fala.texto, &fala.jeito);
                     let Some(voz) = fraca.upgrade() else { return };
                     let aviso = match feito {
                         Ok(audio) => {
@@ -82,17 +87,35 @@ impl Voz {
     }
 }
 
-pub fn sintetizar(texto: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
-    let instaladas = listar()?;
+pub fn sintetizar(ia: &Ia, texto: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
+    let instaladas = listar(ia)?;
     let voz = escolher(&instaladas, jeito).ok_or("O Windows não tem nenhuma voz instalada.")?;
+    if !voz.ia {
+        return do_windows(texto, voz, jeito);
+    }
+    ia.falar(texto, &voz.nome, jeito).or_else(|erro| {
+        // A live não fica muda porque a voz de IA falhou.
+        let outras: Vec<_> = instaladas.iter().filter(|v| !v.ia).cloned().collect();
+        let outra = escolher(&outras, jeito).ok_or(erro)?;
+        do_windows(texto, outra, jeito)
+    })
+}
+
+fn do_windows(texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, String> {
     let velocidade = jeito.velocidade.clamp(0.5, 3.0);
     let tom = jeito.tom.clamp(0.0, 2.0);
     sistema::sintetizar(texto, &voz.nome, velocidade, tom)
         .map_err(|e| format!("A voz do Windows falhou: {e}"))
 }
 
-pub fn listar() -> Result<Vec<Instalada>, String> {
-    sistema::listar().map_err(|e| e.to_string())
+/// As do Windows e, depois delas, as de IA que a pessoa baixou.
+pub fn listar(ia: &Ia) -> Result<Vec<Instalada>, String> {
+    let de_ia = ia.vozes();
+    match sistema::listar() {
+        Ok(vozes) => Ok(vozes.into_iter().chain(de_ia).collect()),
+        Err(_) if !de_ia.is_empty() => Ok(de_ia),
+        Err(erro) => Err(erro.to_string()),
+    }
 }
 
 /// A pedida; sem ela, em português antes de qualquer outra língua do sistema.
@@ -175,6 +198,7 @@ mod sistema {
                     nome: v.DisplayName()?.to_string(),
                     lingua: v.Language()?.to_string(),
                     genero: if feminina { "f" } else { "m" },
+                    ia: false,
                 })
             })
             .collect()
@@ -214,6 +238,7 @@ mod sistema {
             nome: nome.into(),
             lingua: "pt-BR".into(),
             genero,
+            ia: false,
         };
         Ok(vec![
             voz("Microsoft Maria", "f"),
@@ -240,6 +265,7 @@ mod testes {
             nome: nome.into(),
             lingua: lingua.into(),
             genero: "f",
+            ia: false,
         };
         let todas = [
             voz("Zira", "en-US"),

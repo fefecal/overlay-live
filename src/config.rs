@@ -49,6 +49,7 @@ pub struct Config {
     pub integra: Integra,
     pub jogos: Jogos,
     pub minecraft: Minecraft,
+    pub voicemod: Voicemod,
 }
 
 impl Default for Config {
@@ -87,6 +88,7 @@ impl Default for Config {
             integra: Integra::default(),
             jogos: Jogos::default(),
             minecraft: Minecraft::default(),
+            voicemod: Voicemod::default(),
         }
     }
 }
@@ -245,6 +247,19 @@ impl Config {
             "teclas" => ler(&mut self.teclas, valor),
             "metas" => lista(&mut self.metas, valor, |m: &MetaDaTela| &m.id),
             "contadores" => lista(&mut self.contadores, valor, |c: &Contador| &c.id),
+            "voicemod" => {
+                let antes = self.voicemod.chave.clone();
+                let mudou = valor.get("chave").is_some();
+                let mut novo = Voicemod::default();
+                ler(&mut novo, valor)?;
+                novo.chave = if mudou {
+                    novo.chave.trim().to_owned()
+                } else {
+                    antes
+                };
+                self.voicemod = novo;
+                Ok(())
+            }
             "obs" => {
                 // O painel nunca recebe a senha; sem ela no pedido, fica a de antes.
                 let guardada = valor.get("senha").is_none().then(|| self.obs.senha.clone());
@@ -705,6 +720,17 @@ pub enum Acao {
     Minecraft {
         comando: String,
     },
+    /// Um som ou a voz do Voicemod aberto no computador.
+    Voicemod {
+        #[serde(default)]
+        fazer: NoVoicemod,
+        /// O `id` do som ou da voz.
+        #[serde(default)]
+        qual: String,
+        /// Segundos até a voz de antes voltar, ou até parar os sons.
+        #[serde(default)]
+        volta: f64,
+    },
     Overlay {
         overlay: String,
         #[serde(default)]
@@ -755,6 +781,19 @@ pub enum Fazer {
     Replay,
     Gravar,
     Mudo,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoVoicemod {
+    #[default]
+    Som,
+    Parar,
+    Voz,
+    Sorteia,
+    /// O efeito de voz, sem trocar qual.
+    Liga,
+    Desliga,
 }
 
 fn um_a_mais() -> i64 {
@@ -1146,6 +1185,7 @@ pub enum Periodo {
     Dia,
     Semana,
     Mes,
+    Sempre,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -2277,6 +2317,15 @@ impl Default for Mapa {
             parar_sons: String::new(),
         }
     }
+}
+
+/// A chave que o Voicemod dá a quem pede. Não muda com o perfil.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Voicemod {
+    pub ligado: bool,
+    /// Fica só no arquivo da configuração.
+    pub chave: String,
 }
 
 /// Ligação com o obs-websocket. Não muda com o perfil.

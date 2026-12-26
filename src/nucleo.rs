@@ -23,7 +23,9 @@ use crate::musica;
 use crate::obs;
 use crate::tiktok::{self, Noticia};
 use crate::uso::Medidor;
+use crate::voicemod;
 use crate::voz::Voz;
+use crate::vozia;
 
 /// Mudanças de estado são juntadas neste intervalo.
 const JUNTAR: Duration = Duration::from_millis(100);
@@ -73,6 +75,9 @@ pub enum Comando {
     Carta(Option<(String, usize)>, String),
     Encomenda(Volta),
     Minecraft(De, Result<(), String>),
+    /// As vozes de IA estão descendo, prontas ou falharam.
+    VozIa(vozia::Situacao),
+    Voicemod(voicemod::Situacao),
     /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
     Spotify(String, Option<String>, oneshot::Sender<Result<(), String>>),
     EntrouNoSpotify(String, Result<String, String>),
@@ -115,10 +120,13 @@ struct Nucleo {
     /// Teclas de atalho, como estão registradas no Windows.
     #[cfg(windows)]
     atalhos: Vec<Atalho>,
-    obs: Option<LigacaoObs>,
+    obs: Option<Ligacao<config::Obs, obs::Pedido>>,
+    voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
     musica: Option<std::sync::mpsc::Sender<musica::Pedido>>,
     passes: Passes,
     minecraft: mpsc::Sender<(config::Minecraft, Vec<String>, De)>,
+    /// As vozes de IA descendo.
+    baixando: Option<AbortHandle>,
     live: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
 }
 
@@ -130,13 +138,14 @@ pub struct Atalho {
     pub dados: Value,
 }
 
-struct LigacaoObs {
-    config: config::Obs,
-    pedidos: mpsc::Sender<obs::Pedido>,
+/// A conversa aberta com outro programa, e com que configuração.
+struct Ligacao<C, P> {
+    config: C,
+    pedidos: mpsc::Sender<P>,
     tarefa: AbortHandle,
 }
 
-impl Drop for LigacaoObs {
+impl<C, P> Drop for Ligacao<C, P> {
     fn drop(&mut self) {
         self.tarefa.abort();
     }
@@ -158,18 +167,22 @@ pub async fn rodar(
         #[cfg(windows)]
         atalhos: Vec::new(),
         obs: None,
+        voicemod: None,
         musica: None,
         passes: Passes::default(),
         minecraft,
+        baixando: None,
         live: None,
     };
     #[cfg(windows)]
     n.registrar_atalhos();
     n.ligar_obs(false);
+    n.ligar_voicemod(false);
     n.ligar_musica();
     n.motor.fuso = crate::uso::fuso();
     n.motor.abriu(agora());
     n.motor.conferir_minecraft();
+    n.motor.voz_ia_mudou(n.voz.ia.situacao());
     n.cumprir();
     let inicio = Instant::now();
     let hora_inicio = agora();
@@ -298,6 +311,11 @@ impl Nucleo {
                     self.motor.obs_mudou(situacao);
                 }
             }
+            Comando::Voicemod(situacao) => {
+                if self.voicemod.is_some() {
+                    self.motor.voicemod_mudou(situacao);
+                }
+            }
             // Pode chegar uma última depois de desligar.
             Comando::Musica(situacao) => {
                 let ligada = self.musica.is_some();
@@ -305,6 +323,12 @@ impl Nucleo {
             }
             Comando::Carta(de, erro) => self.motor.carta_voltou(de, &erro),
             Comando::Minecraft(de, feito) => self.motor.minecraft_voltou(de, feito),
+            Comando::VozIa(situacao) => {
+                // Pode chegar uma última depois de cancelar.
+                if self.baixando.is_some() {
+                    self.motor.voz_ia_mudou(situacao);
+                }
+            }
             Comando::Encomenda(volta) => self.motor.encomenda_voltou(volta, hora),
             Comando::EntrouNoSpotify(cliente, feito) => {
                 self.motor.entrou_no_spotify(cliente, feito);
@@ -354,6 +378,9 @@ impl Nucleo {
                     // Conectar de novo com os mesmos dados é um pedido para tentar já.
                     self.ligar_obs(!self.motor.obs_ligado());
                 }
+                if secao == "voicemod" {
+                    self.ligar_voicemod(!self.motor.voicemod_ligado());
+                }
                 #[cfg(windows)]
                 if secao == "local" {
                     crate::janela::iniciar_com_windows(self.motor.config.local.iniciar)?;
@@ -368,6 +395,13 @@ impl Nucleo {
                 match pronto {
                     Some(obs) => drop(obs.pedidos.try_send(obs::Pedido::Ler)),
                     None => self.ligar_obs(true),
+                }
+            }
+            Pedido::Acao(nome, _) if nome == "voicemod_atualizar" => {
+                let pronto = self.voicemod.as_ref();
+                match pronto.filter(|_| self.motor.voicemod_ligado()) {
+                    Some(v) => drop(v.pedidos.try_send(voicemod::Pedido::Ler)),
+                    None => self.ligar_voicemod(true),
                 }
             }
             Pedido::Acao(nome, mut dados) if nome == "testar_regra" => {
@@ -437,6 +471,11 @@ impl Nucleo {
                         let _ = obs.pedidos.try_send(pedido);
                     }
                 }
+                Saida::Voicemod(pedido) => {
+                    if let Some(voicemod) = &self.voicemod {
+                        let _ = voicemod.pedidos.try_send(pedido);
+                    }
+                }
                 Saida::Musica(pedido) => {
                     if let Some(musica) = &self.musica {
                         let _ = musica.send(pedido);
@@ -469,6 +508,7 @@ impl Nucleo {
                         self.motor.minecraft_voltou(de, Err(erro));
                     }
                 }
+                Saida::VozIa(pedido) => self.mexer_na_voz_ia(pedido),
                 Saida::EsquecerSpotify => self.passes = Passes::default(),
                 Saida::Abrir(endereco) => {
                     if let Err(erro) = crate::servidor::abrir_no_computador(endereco.as_ref()) {
@@ -482,6 +522,31 @@ impl Nucleo {
                 }
             }
         }
+    }
+
+    fn mexer_na_voz_ia(&mut self, pedido: vozia::Pedido) {
+        if let Some(baixando) = self.baixando.take() {
+            // Um segundo clique em Baixar não começa de novo.
+            if pedido == vozia::Pedido::Baixar && !baixando.is_finished() {
+                self.baixando = Some(baixando);
+                return;
+            }
+            baixando.abort();
+        }
+        let ia = self.voz.ia.clone();
+        let situacao = match pedido {
+            vozia::Pedido::Baixar => {
+                let tarefa = tokio::spawn(ia.baixar(self.comandos.clone()));
+                self.baixando = Some(tarefa.abort_handle());
+                return;
+            }
+            vozia::Pedido::Cancelar => ia.situacao(),
+            vozia::Pedido::Apagar => match ia.apagar() {
+                Ok(()) => ia.situacao(),
+                Err(erro) => vozia::Situacao::erro(erro),
+            },
+        };
+        self.motor.voz_ia_mudou(situacao);
     }
 
     /// O texto é partilhado entre as páginas. Quem não dá conta é desligado,
@@ -629,13 +694,32 @@ impl Nucleo {
             let (pedidos, chegando) = mpsc::channel(64);
             let comandos = self.comandos.clone();
             let tarefa = tokio::spawn(obs::acompanhar(config.clone(), comandos, chegando));
-            LigacaoObs {
+            Ligacao {
                 config,
                 pedidos,
                 tarefa: tarefa.abort_handle(),
             }
         });
         self.motor.obs_mudou(Default::default());
+    }
+
+    fn ligar_voicemod(&mut self, de_novo: bool) {
+        let config = self.motor.config.voicemod.clone();
+        let mesma = self.voicemod.as_ref().is_some_and(|v| v.config == config);
+        if mesma && !de_novo {
+            return;
+        }
+        self.voicemod = config.ligado.then(|| {
+            let (pedidos, chegando) = mpsc::channel(64);
+            let comandos = self.comandos.clone();
+            let tarefa = tokio::spawn(voicemod::acompanhar(config.clone(), comandos, chegando));
+            Ligacao {
+                config,
+                pedidos,
+                tarefa: tarefa.abort_handle(),
+            }
+        });
+        self.motor.voicemod_mudou(Default::default());
     }
 
     /// Manda ao Windows as teclas de atalho, se alguma mudou.

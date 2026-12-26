@@ -1,4 +1,4 @@
-//! O que se soma por dia, semana e mês, e a conta das metas. Lógica pura: a
+//! O que se soma por dia, semana, mês e desde sempre, e a conta das metas. Lógica pura: a
 //! hora vem de fora, já no relógio da pessoa.
 
 use std::collections::HashMap;
@@ -6,16 +6,17 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Conta, MetaDaTela, ModoDeMeta, Periodo};
-use crate::sessao::{Numeros, Ranking};
+use crate::sessao::{Colocado, Live, Numeros, Ranking};
 
 const DIA_MS: u64 = 86_400_000;
 /// O dia vira às 5 da manhã, para não zerar no meio da live da noite.
 const VIRADA_MS: u64 = 5 * 3_600_000;
+const SEMPRE: &str = "sempre";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Contas {
-    /// Qual dia, semana ou mês é este.
+    /// Qual dia, semana ou mês é este; em `sempre`, nunca muda.
     pub chave: String,
     pub numeros: Numeros,
     /// Quantos de cada presente, pelo nome que o TikTok manda.
@@ -43,12 +44,56 @@ pub struct Periodos {
     pub dia: Contas,
     pub semana: Contas,
     pub mes: Contas,
+    pub sempre: Contas,
+    /// Quando `sempre` começou a contar; zero antes da primeira vez.
+    pub desde: u64,
     pub metas: HashMap<String, Andamento>,
 }
 
 impl Periodos {
-    pub fn todos(&mut self) -> [&mut Contas; 3] {
-        [&mut self.dia, &mut self.semana, &mut self.mes]
+    pub fn todos(&mut self) -> [&mut Contas; 4] {
+        [
+            &mut self.dia,
+            &mut self.semana,
+            &mut self.mes,
+            &mut self.sempre,
+        ]
+    }
+
+    /// Até a 3.0 não havia `sempre`: ele começa pelo que as lives guardadas e o
+    /// mês já sabem, para não nascer vazio. `true` se começou agora.
+    pub fn comecar_sempre(&mut self, lives: &[Live], agora: u64) -> bool {
+        if self.desde != 0 {
+            return false;
+        }
+        let inicio = lives.iter().map(|l| l.inicio).filter(|i| *i > 0).min();
+        self.desde = inicio.unwrap_or(agora).max(1);
+        let mes = &self.mes;
+        let mut numeros = mes.numeros.clone();
+        let soma = |de: fn(&Numeros) -> u64| lives.iter().map(|l| de(&l.numeros)).sum::<u64>();
+        numeros.moedas = numeros.moedas.max(soma(|n| n.moedas));
+        numeros.curtidas = numeros.curtidas.max(soma(|n| n.curtidas));
+        numeros.seguidores = numeros.seguidores.max(soma(|n| n.seguidores));
+        numeros.compartilhamentos = numeros.compartilhamentos.max(soma(|n| n.compartilhamentos));
+        numeros.presentes = numeros.presentes.max(soma(|n| n.presentes));
+        numeros.assinantes = numeros.assinantes.max(soma(|n| n.assinantes));
+        numeros.comentarios = numeros.comentarios.max(soma(|n| n.comentarios));
+        let juntar = |mes: &Ranking, top: fn(&Live) -> &[Colocado]| {
+            let mut velho = Ranking::default();
+            for c in lives.iter().flat_map(top) {
+                velho.somar(&c.usuario, &c.nome, c.foto.as_ref(), c.valor);
+            }
+            mes.o_maior(&velho)
+        };
+        self.sempre = Contas {
+            chave: SEMPRE.into(),
+            numeros,
+            presentes: mes.presentes.clone(),
+            moedas: juntar(&mes.moedas, |l| &l.top_moedas),
+            curtidas: juntar(&mes.curtidas, |l| &l.top_curtidas),
+            comentarios: juntar(&mes.comentarios, |l| &l.top_comentarios),
+        };
+        true
     }
 
     /// `None` para a live, que tem as contas dela.
@@ -58,6 +103,7 @@ impl Periodos {
             Periodo::Dia => Some(&self.dia),
             Periodo::Semana => Some(&self.semana),
             Periodo::Mes => Some(&self.mes),
+            Periodo::Sempre => Some(&self.sempre),
         }
     }
 
@@ -72,7 +118,8 @@ impl Periodos {
             format!("mes {ano}-{mes}"),
         ];
         let mut virou = false;
-        for (contas, chave) in self.todos().into_iter().zip(chaves) {
+        let contas = [&mut self.dia, &mut self.semana, &mut self.mes];
+        for (contas, chave) in contas.into_iter().zip(chaves) {
             if contas.chave != chave {
                 *contas = Contas {
                     chave,
@@ -217,6 +264,39 @@ mod testes {
         p.virar(sabado + 6 * DIA_MS + VIRADA_MS);
         assert_eq!(p.mes.chave, "mes 2027-1");
         assert_eq!(ano_e_mes(19_782), (2024, 2));
+    }
+
+    #[test]
+    fn sempre_comeca_pelo_que_ja_havia() {
+        let alguem = |usuario: &str, valor| Colocado {
+            usuario: usuario.into(),
+            nome: usuario.into(),
+            valor,
+            ..Default::default()
+        };
+        let live = |inicio, valor| Live {
+            inicio,
+            numeros: Numeros {
+                moedas: 60,
+                ..Default::default()
+            },
+            top_moedas: vec![alguem("ana", valor)],
+            ..Default::default()
+        };
+        let mut p = Periodos::default();
+        p.mes.moedas.somar("ana", "Ana", None, 40);
+        p.mes.moedas.somar("bia", "Bia", None, 25);
+        p.mes.numeros.moedas = 90;
+        assert!(p.comecar_sempre(&[live(700, 30), live(500, 20)], 9_000));
+        assert_eq!(p.desde, 500);
+        // As lives somam mais que o mês, mas a Bia só está nele.
+        assert_eq!(p.sempre.moedas.valor("ana"), 50);
+        assert_eq!(p.sempre.moedas.top[1].nome, "Bia");
+        assert_eq!(p.sempre.numeros.moedas, 120);
+        assert!(!p.comecar_sempre(&[], 9_000));
+        let mut nova = Periodos::default();
+        nova.comecar_sempre(&[], 9_000);
+        assert_eq!(nova.desde, 9_000);
     }
 
     #[test]

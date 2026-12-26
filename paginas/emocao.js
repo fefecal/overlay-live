@@ -33,7 +33,7 @@ export const caixaPresente = pronto('caixa', 256, 256, g => { const r = (c, x, y
 export class Tela {
   constructor(w, a, quadro) { /* calmo: intervalo entre quadros quando nada está acontecendo */ this.k = 1; this.w = w; this.a = a; this.el = document.createElement('canvas'); this.el.width = w; this.el.height = a; this.g = this.el.getContext('2d'); this.p = []; this.aneis = []; this.quadro = quadro; this.treme = 0; this.clarao = 0; }
   /* cenas muito cheias desenham com menos pontos; o CSS mantém o tamanho na tela */
-  escala(k) { if (k !== this.k) { this.k = k; this.el.width = this.w * k; this.el.height = this.a * k; } }
+  escala(k) { if (k !== this.k) { this.k = k; this.el.width = this.w * k; this.el.height = this.a * k; this.el.style.width = this.w + 'px'; this.el.style.height = this.a + 'px'; } }
   rodar() { if (this.r || this.fim) return; let antes = performance.now(); const f = agora => { if (this.fim) return; const passou = (agora - antes) / 1000, dt = Math.min(this.manso ? .12 : .05, passou); if (passou < (this.calmo && (this.manso || !this.p.length && !this.aneis.length) ? this.calmo : .012)) return void (this.r = requestAnimationFrame(f)); antes = agora; let segue = false; try { segue = this.passo(dt); } finally { this.r = segue ? requestAnimationFrame(f) : 0; } }; this.r = requestAnimationFrame(f); }
   passo(dt) {
     const { g, w, a } = this; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, w, a); if (this.treme > .3) { g.translate(R(-1, 1) * this.treme, R(-1, 1) * this.treme); this.treme *= Math.exp(-dt * 6.5); } else this.treme = 0;

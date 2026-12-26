@@ -7,6 +7,12 @@
 - Sons em `paginas/sons/`: [SFX Kit by Wyzowl](https://github.com/wyzowl/sfx-kit) 1.0.0 (CC0-1.0), convertidos para Ogg Opus.
 - Letras em `paginas/fontes/`: licença OFL.
 - `WebView2Loader.dll`: carregador do WebView2, da Microsoft, embutido sem mudança (licença do WebView2 SDK).
+- [bzip2](https://github.com/trifectatechfoundation/bzip2-rs), [tar](https://github.com/alexcrichton/tar-rs) e [zip](https://github.com/zip-rs/zip2): abrem os pacotes das vozes de IA (MIT ou Apache-2.0; o zip, MIT).
+
+## Vozes de IA, que não vêm no app
+Só descem quando a pessoa toca em Baixar, direto dos endereços dos autores, e rodam como um programa separado:
+- Modelo [Supertonic 3](https://github.com/supertone-inc/supertonic), da Supertone: código MIT, modelo OpenRAIL-M, que proíbe usos como enganar, assediar ou se passar por alguém.
+- Programa [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 (Apache-2.0), que leva junto partes de outros projetos, e [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
 O funcionamento do [Hype](https://github.com/KelboLive/hype) (MIT) e do [LiveTok](https://github.com/nightkronzz/LiveTok-TikTok-Live) (AGPL-3.0) foi estudado para decidir as funções.
 Nenhum código, texto ou arte deles foi copiado.

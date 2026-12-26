@@ -108,17 +108,18 @@ export const NoObs = {
 };
 
 /* ---------- Voz do chat ---------- */
-let ouvindo;
+let ouvindo, vezDeOuvir = 0;
 export const Voz = {
   ler: () => structuredClone(config.voz),
   gravar: v => gravar('voz', { ...v, ativo: true }), // a partir daqui os agradecimentos são os desta página
   vozes: () => pedir('vozes/detalhes', undefined, 'GET'),
   /* toca no painel, sem passar pela fila da live; resolve quando termina */
   async ouvir({ texto, voz: nome, velocidade, tom, efeito, volume = config.voz.volume }) {
-    ouvindo?.(); const r = await fetch('/api/ouvir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, voz: nome, velocidade, tom }) });
+    ouvindo?.(); const esta = ++vezDeOuvir, r = await fetch('/api/ouvir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, voz: nome, velocidade, tom }) });
     if (!r.ok) throw Error((await r.json().catch(() => null))?.erro || 'Não consegui ouvir essa voz.');
-    const dados = await r.arrayBuffer(); calarFala(); return new Promise(f => { ouvindo = () => { ouvindo = null; f(); }; voz({ dados, volume, efeito, aoFim: () => ouvindo?.() }); });
+    const dados = await r.arrayBuffer(); if (esta !== vezDeOuvir) return; calarFala(); return new Promise(f => { ouvindo = () => { ouvindo = null; f(); }; voz({ dados, volume, efeito, aoFim: () => ouvindo?.() }); });
   },
+  parar() { vezDeOuvir++; const fim = ouvindo; calarFala(); fim?.(); },
   get falas() { return Live.estado.falas || { falando: null, espera: [], recusadas: [], erro: '', muda: false }; },
   escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && m.n === 'falas')) f(Voz.falas); }),
   acao: (nome, dados) => acao(nome, dados),
@@ -203,13 +204,14 @@ export const Contadores = {
 export const Clube = {
   get agora() { return Live.estado.clube || { total: 0, membros: [] }; }, get tops() { return { live: Live.estado.top, ...Live.estado.tops }; },
   demo: true, escutar: f => partes(['clube'], f),
+  zerar: periodo => acao('zerar_periodo', { periodo }),
 };
 /* ---------- Roletas, batalha, maratona, enquetes e leilão ---------- */
 export const Dinamicas = {
   ler: secao => structuredClone(config[secao]), gravar(secao, v) { gravar(secao, v); dinamicasNasPrevias(); },
   agora: parte => Live.estado[parte], escutar: (nomes, f) => partes([nomes].flat(), f),
   /* nestas a própria página mostra o erro, ao lado do campo */
-  acao: (nome, dados) => ['spotify_conectar', 'spotify_sair', 'youtube_chave', 'musica_link', 'minecraft_testar'].includes(nome) ? acao(nome, dados) : acao(nome, dados).catch(falhou), abrirSite: site => abrirSite(site),
+  acao: (nome, dados) => ['spotify_conectar', 'spotify_sair', 'youtube_chave', 'musica_link', 'minecraft_testar', 'voicemod_fazer', 'voz_ia_apagar'].includes(nome) ? acao(nome, dados) : acao(nome, dados).catch(falhou), abrirSite: site => abrirSite(site),
   pessoas: ({ busca = '', ordem = 'pontos', pagina = 0 } = {}) => pedir('pessoas?' + new URLSearchParams({ busca, ordem, pagina }), undefined, 'GET'),
   extrato: usuario => pedir('pessoas/extrato?' + new URLSearchParams({ usuario }), undefined, 'GET'),
   provar: (oque, como, quantos) => oque === 'jogo' && provarJogo(como, quantos),

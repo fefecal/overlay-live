@@ -60,6 +60,26 @@ impl Ranking {
         self.valores.contains_key(usuario)
     }
 
+    /// Dois rankings da mesma gente, com o maior valor de cada pessoa.
+    pub fn o_maior(&self, outro: &Self) -> Self {
+        let mut junto = self.clone();
+        for (usuario, valor) in &outro.valores {
+            let meu = junto.valores.entry(usuario.clone()).or_default();
+            *meu = (*meu).max(*valor);
+        }
+        for c in &outro.top {
+            if !junto.top.iter().any(|x| x.usuario == c.usuario) {
+                junto.top.push(c.clone());
+            }
+        }
+        for c in &mut junto.top {
+            c.valor = junto.valores.get(&c.usuario).copied().unwrap_or(c.valor);
+        }
+        junto.top.sort_by_key(|c| std::cmp::Reverse(c.valor));
+        junto.top.truncate(TOP);
+        junto
+    }
+
     /// Esquece quem está mais longe do topo, para a lista do mês não crescer
     /// sem fim. Espera passar da conta para não ordenar a cada soma.
     pub fn podar(&mut self, max: usize) {

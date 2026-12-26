@@ -1,7 +1,8 @@
 //! Procura a música pedida e a põe na fila do Spotify, pela conta da pessoa.
 //! O app não tem chave própria: a pessoa usa a dela, e nada passa por outro servidor.
 
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -11,10 +12,14 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
+use crate::falas::sem_acento;
 use crate::servidor::PORTA;
 
 const DEMORA: Duration = Duration::from_secs(10);
 const ESCOPO: &str = "user-modify-playback-state user-read-playback-state";
+/// O Client ID do Spotify que vem com o app; não é segredo. Vazio, a pessoa usa
+/// o dela.
+pub const CLIENTE_DO_APP: &str = "";
 const RECONECTE: &str = "o Spotify pediu para conectar a conta de novo";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -383,14 +388,43 @@ fn recusa_do_youtube(status: StatusCode, v: &Value) -> String {
     }
 }
 
+/// Buscas por nome desta sessão: são só 100 por dia, e o chat repete pedidos.
+static BUSCADAS: std::sync::Mutex<VecDeque<(String, String)>> =
+    std::sync::Mutex::new(VecDeque::new());
+const MAX_BUSCADAS: usize = 200;
+
+fn ja_buscada(busca: &str) -> Option<String> {
+    let buscadas = BUSCADAS.lock().unwrap_or_else(PoisonError::into_inner);
+    let achada = buscadas.iter().find(|(b, _)| b == busca);
+    achada.map(|(_, numero)| numero.clone())
+}
+
+fn guardar_busca(busca: String, numero: String) {
+    let mut buscadas = BUSCADAS.lock().unwrap_or_else(PoisonError::into_inner);
+    if buscadas.len() == MAX_BUSCADAS {
+        buscadas.pop_front();
+    }
+    buscadas.push_back((busca, numero));
+}
+
+/// "Evidências " e "evidencias" são o mesmo pedido.
+fn simples(texto: &str) -> String {
+    let letras = texto.to_lowercase();
+    let palavras: Vec<&str> = letras.split_whitespace().collect();
+    palavras.join(" ").chars().map(sem_acento).collect()
+}
+
 async fn procurar_no_youtube(chave: &str, texto: &str) -> Result<Option<Achada>, String> {
     let api = |resto: String| -> Result<RequestBuilder, String> {
         let endereco = format!("{}/youtube/v3/{resto}", site("https://www.googleapis.com"));
         // No cabeçalho, a chave não aparece em endereço nenhum.
         Ok(cliente()?.get(endereco).header("X-Goog-Api-Key", chave))
     };
-    let numero = match video(texto) {
-        Some(numero) => numero.to_owned(),
+    let numero = match video(texto)
+        .map(str::to_owned)
+        .or_else(|| ja_buscada(&simples(texto)))
+    {
+        Some(numero) => numero,
         None if texto.contains("://") => {
             return Err("esse link não é de um vídeo do YouTube".into());
         }
@@ -405,7 +439,10 @@ async fn procurar_no_youtube(chave: &str, texto: &str) -> Result<Option<Achada>,
                 return Err(recusa_do_youtube(status, &v));
             }
             match v["items"][0]["id"]["videoId"].as_str() {
-                Some(numero) => numero.to_owned(),
+                Some(numero) => {
+                    guardar_busca(simples(texto), numero.to_owned());
+                    numero.to_owned()
+                }
                 None => return Ok(None),
             }
         }

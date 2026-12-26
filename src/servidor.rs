@@ -391,20 +391,21 @@ async fn presentes(State(c): State<Contexto>) -> Response {
 }
 
 /// Só os nomes, para o painel 1.0.
-async fn vozes() -> Response {
-    let vozes = instaladas().await.unwrap_or_default();
+async fn vozes(State(c): State<Contexto>) -> Response {
+    let vozes = instaladas(&c).await.unwrap_or_default();
     Json(vozes.into_iter().map(|v| v.nome).collect::<Vec<_>>()).into_response()
 }
 
-async fn vozes_detalhes() -> Response {
-    match instaladas().await {
+async fn vozes_detalhes(State(c): State<Contexto>) -> Response {
+    match instaladas(&c).await {
         Ok(vozes) => Json(vozes).into_response(),
         Err(erro) => recusar(&erro),
     }
 }
 
-async fn instaladas() -> Result<Vec<voz::Instalada>, String> {
-    let vozes = tokio::task::spawn_blocking(voz::listar).await;
+async fn instaladas(c: &Contexto) -> Result<Vec<voz::Instalada>, String> {
+    let ia = c.voz.ia.clone();
+    let vozes = tokio::task::spawn_blocking(move || voz::listar(&ia)).await;
     vozes.map_err(|e| e.to_string())?
 }
 
@@ -429,7 +430,7 @@ impl Default for Prova {
 }
 
 /// O botão Ouvir do painel: o áudio volta na resposta e não entra na fila.
-async fn ouvir(Json(prova): Json<Prova>) -> Response {
+async fn ouvir(State(c): State<Contexto>, Json(prova): Json<Prova>) -> Response {
     let texto: String = prova.texto.chars().take(400).collect();
     let jeito = Jeito {
         voz: prova.voz,
@@ -437,7 +438,8 @@ async fn ouvir(Json(prova): Json<Prova>) -> Response {
         tom: prova.tom,
         ..Default::default()
     };
-    let feito = tokio::task::spawn_blocking(move || voz::sintetizar(&texto, &jeito)).await;
+    let ia = c.voz.ia.clone();
+    let feito = tokio::task::spawn_blocking(move || voz::sintetizar(&ia, &texto, &jeito)).await;
     match feito.map_err(|e| e.to_string()).and_then(|f| f) {
         Ok(audio) => ([(header::CONTENT_TYPE, "audio/wav")], audio).into_response(),
         Err(erro) => recusar(&erro),
@@ -457,6 +459,13 @@ async fn abrir(Json(dados): Json<Value>) -> Response {
     match dados["site"].as_str() {
         Some("myinstants") => abrir_fora("https://www.myinstants.com/".as_ref()),
         Some("spotify_painel") => abrir_fora("https://developer.spotify.com/dashboard".as_ref()),
+        Some("google_api") => abrir_fora(
+            "https://console.cloud.google.com/apis/library/youtube.googleapis.com".as_ref(),
+        ),
+        Some("google_chave") => {
+            abrir_fora("https://console.cloud.google.com/apis/credentials".as_ref())
+        }
+        Some("voicemod_chave") => abrir_fora("https://voicemod.typeform.com/to/Zh5ZHRED".as_ref()),
         Some("google_console") => abrir_fora("https://console.cloud.google.com/".as_ref()),
         _ => recusar("site desconhecido"),
     }
