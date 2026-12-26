@@ -261,6 +261,29 @@ fn roletas_tem_pesos_fila_propria_e_tiram_fatias() {
 }
 
 #[test]
+fn anuncio_da_roleta_nao_e_cortado_pelo_proximo_giro() {
+    let espera = |opcoes: Value| {
+        let mut m = motor();
+        let roletas = json!([{"id": "a", "segundos": 5, "fatias": [{"texto": "x", "peso": 1}]}]);
+        m.trocar_config("roletas", roletas, 0).unwrap();
+        let telas = json!([{"id": "t", "tipo": "roleta", "nome": "r", "opcoes": opcoes}]);
+        m.trocar_config("overlays", telas, 0).unwrap();
+        for _ in 0..2 {
+            m.acao("roleta", &json!({"quem": "Bia"}), 0).unwrap();
+        }
+        m.tique(5_000);
+        m.proximo_das_dinamicas().unwrap() - 5_000
+    };
+    assert_eq!(espera(json!({})), 6_000);
+    assert_eq!(espera(json!({"anuncio_tempo": 12, "roleta": "a"})), 13_300);
+    assert_eq!(
+        espera(json!({"anuncio_tempo": 12, "anuncio": false})),
+        6_000
+    );
+    assert_eq!(espera(json!({"anuncio_tempo": 12, "roleta": "b"})), 6_000);
+}
+
+#[test]
 fn batalha_com_rodadas_dobro_e_desempate() {
     let mut m = com_regras(json!([
         {"id": "g", "gatilho": {"tipo": "batalha", "lado": 1},

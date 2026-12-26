@@ -38,7 +38,7 @@ export class Tela {
   passo(dt) {
     const { g, w, a } = this; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, w, a); if (this.treme > .3) { g.translate(R(-1, 1) * this.treme, R(-1, 1) * this.treme); this.treme *= Math.exp(-dt * 6.5); } else this.treme = 0;
     const vivo = this.quadro?.(g, dt); this.desenhar(dt);
-    if (this.clarao > .01) { g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, this.clarao); const s = Math.max(w, a) * 1.7; g.drawImage(luz(this.corClarao || '#ffffff'), (this.cx ?? w / 2) - s / 2, (this.cy ?? a / 2) - s / 2, s, s); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.clarao *= Math.exp(-dt * 7); }
+    if (this.clarao > .01) { g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, this.clarao); const x = this.cx ?? w / 2, y = this.cy ?? a / 2, s = this.borda ? 2.1 * Math.max(Math.min(x, w - x, y, a - y), Math.min(w, a) * .4) : Math.max(w, a) * 1.7; /* na peça a luz é redonda e cabe na tela: maior que isso, vira um quadrado no estilo sem fundo */ g.drawImage(luz(this.corClarao || '#ffffff'), (this.cx ?? w / 2) - s / 2, (this.cy ?? a / 2) - s / 2, s, s); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.clarao *= Math.exp(-dt * 7); }
     if (this.borda && (!this.calmo || this.p.length || this.aneis.length || this.clarao > .01)) this.apagarBorda(); const segue = vivo || this.p.length || this.aneis.length || this.clarao > .01; if (!segue) { g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, w, a); } return segue;
   }
   /* a luz some antes da borda, para o canvas não aparecer como um quadrado por cima do jogo */

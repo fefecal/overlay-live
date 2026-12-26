@@ -10,6 +10,8 @@ use crate::evento::{Evento, Resultado, Tipo};
 use crate::sessao::{Colocado, Ranking};
 
 const MOSTRAR_RESULTADO_MS: u64 = 6_000;
+/// O anúncio aparece um pouco depois de a roleta parar, e sai com calma.
+const ENTRADA_DO_ANUNCIO_MS: u64 = 1_300;
 /// Vale também para um presente em combo não travar a roleta por minutos.
 const MAX_GIROS: usize = 50;
 const MAX_SAIU: usize = 10;
@@ -59,6 +61,8 @@ struct Girando {
     quem: Autor,
     inicio: u64,
     fim: u64,
+    /// Quanto o resultado fica na tela antes do próximo da fila.
+    mostrar: u64,
     /// Falta contar o resultado.
     avisar: bool,
     fila: VecDeque<Autor>,
@@ -71,7 +75,7 @@ impl Girando {
     fn livre(&self) -> u64 {
         match self.fim {
             0 => 0,
-            fim => fim + MOSTRAR_RESULTADO_MS,
+            fim => fim + self.mostrar,
         }
     }
 }
@@ -471,8 +475,22 @@ impl Motor {
         }
     }
 
+    /// O anúncio do sorteado tem o tempo que a pessoa escolheu no overlay, e o
+    /// próximo giro não pode cortar.
+    fn mostrar_resultado(&self, roleta: &str) -> u64 {
+        let anuncios = self.config.overlays.iter().filter_map(|o| {
+            let desta = matches!(o.opcoes["roleta"].as_str(), None | Some(""))
+                || o.opcoes["roleta"] == roleta;
+            let mostra = o.tipo == "roleta" && desta && o.opcoes["anuncio"] != false;
+            let segundos = o.opcoes["anuncio_tempo"].as_f64().filter(|_| mostra)?;
+            Some((segundos.clamp(0.0, 15.0) * 1_000.0) as u64 + ENTRADA_DO_ANUNCIO_MS)
+        });
+        anuncios.max().unwrap_or(0).max(MOSTRAR_RESULTADO_MS)
+    }
+
     fn girar_as_que_podem(&mut self, agora: u64) {
         for i in 0..self.config.roletas.len() {
+            let mostrar = self.mostrar_resultado(&self.config.roletas[i].id);
             let r = &self.config.roletas[i];
             let Some(estado) = self.dinamicas.roletas.get_mut(&r.id) else {
                 continue;
@@ -529,6 +547,7 @@ impl Motor {
             estado.quem = estado.fila.pop_front().unwrap_or_default();
             estado.inicio = agora;
             estado.fim = agora + u64::from(r.segundos.clamp(2, 60)) * 1_000;
+            estado.mostrar = mostrar;
             estado.avisar = true;
             self.sujar(Parte::Roletas);
             self.sujar(Parte::Roleta);
