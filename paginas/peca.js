@@ -23,7 +23,7 @@ const folhas = new Map(), modulos = new Map();
 const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; })); return folhas.get(nome); };
 export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); return s; }) }))); // para o pacote de um arquivo só
 export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguais
-  if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha(tipo), folha('comum')]).then(([m, css, comum]) => { m.default.folhas = [comum, css]; return m.default; }));
+  if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha('comum')]).then(async ([m, comum]) => { m.default.folhas = [comum, await folha(m.default.folha || tipo)]; return m.default; }));
   return modulos.get(tipo);
 }
 

@@ -121,7 +121,8 @@ export const Voz = {
   },
   parar() { vezDeOuvir++; const fim = ouvindo; calarFala(); fim?.(); },
   get falas() { return Live.estado.falas || { falando: null, espera: [], recusadas: [], erro: '', muda: false }; },
-  escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && m.n === 'falas')) f(Voz.falas); }),
+  get ia() { return Live.estado.voz_ia; }, acaoIa: oque => acao('voz_ia_' + oque),
+  escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia'].includes(m.n))) f(Voz.falas); }),
   acao: (nome, dados) => acao(nome, dados),
   /* quem apareceu há pouco, do mais recente para o mais antigo */
   gente() { const m = new Map(); for (const e of [...Live.historico].reverse()) if (e.usuario && !m.has(e.usuario)) m.set(e.usuario, { usuario: e.usuario, nome: e.nome, foto: e.foto }); return [...m.values()]; },
@@ -164,6 +165,13 @@ export const Obs = {
   get agora() { return Live.estado.obs || { estado: 'desligado', mensagem: '', cena: '', cenas: [], sons: [] }; }, escutar: f => partes(['obs'], f),
   async criar(d) { const o = Live.estado.obs, nova = !o?.cenas.some(c => c.fontes.includes(d.nome)); await acao('obs_criar', d); return { nova, cena: o?.cena }; },
   recarregar: () => acao('obs_recarregar').then(() => {}), fazer: a => acao('obs_fazer', a),
+};
+export const Voicemod = {
+  /* a chave nunca volta: só se sabe que há uma */
+  ler: () => ({ ...config.voicemod }),
+  gravar({ ligado, chave }) { config.voicemod = { ligado, tem_chave: chave === undefined ? config.voicemod.tem_chave : !!chave }; return pedir('config/voicemod', { ligado, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
+  get agora() { return Live.estado.voicemod || { estado: 'desligado', mensagem: '', sons: [], vozes: [], voz: '', voz_ligada: false }; }, escutar: f => partes(['voicemod'], f),
+  fazer: d => acao('voicemod_fazer', d), atualizar: () => acao('voicemod_atualizar'),
 };
 /* ---------- Cenas, outros programas e resumo da live ---------- */
 export const Cenas = {
@@ -252,7 +260,7 @@ export const Vivo = {
 
 /* ---------- Galeria ---------- */
 export const link = id => `${location.origin}/${id ? 'o/' + id : 'tela'}`;
-export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'enquete', 'leilao', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
+export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'melhorpresente', 'melhorsequencia', 'presentescombinados', 'metapresente', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'tops', 'curtidores', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'enquete', 'leilao', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
 export const INICIAIS = [
   { id: 'meta-1', tipo: 'meta', nome: 'Meta de moedas', estilo: 'estadio', na_tela: true, v: [160, 250], h: [60, 50], tam: 1, opcoes: {} },
   { id: 'momento-1', tipo: 'momento', nome: 'Palco de alertas', estilo: 'estadio', na_tela: true, v: [0, 330], h: [420, 0], tam: 1, opcoes: {} },
