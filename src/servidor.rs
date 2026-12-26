@@ -78,6 +78,7 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/capa/{numero}", get(capa))
         .route("/api/cartao", post(cartao))
         .route("/api/presentes", get(presentes))
+        .route("/api/mods/{porta}", get(mods))
         .route("/api/vozes", get(vozes))
         .route("/api/vozes/detalhes", get(vozes_detalhes))
         .route("/api/ouvir", post(ouvir))
@@ -388,6 +389,14 @@ async fn capa(Path(numero): Path<u64>) -> Response {
 
 async fn presentes(State(c): State<Contexto>) -> Response {
     pedir(&c, Pedido::Presentes).await
+}
+
+/// As ações que um jogo aberto neste computador oferece.
+async fn mods(Path(porta): Path<u16>) -> Response {
+    match crate::mods::listar(porta).await {
+        Ok(achado) => Json(achado).into_response(),
+        Err(erro) => recusar(&erro),
+    }
 }
 
 /// Só os nomes, para o painel 1.0.

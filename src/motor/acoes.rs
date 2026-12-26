@@ -216,7 +216,10 @@ impl Motor {
         if chave.is_empty() || chave != self.config.integra.chave {
             return Err("a chave não confere com a do app".into());
         }
-        let id = dados["id"].as_str().unwrap_or_default();
+        self.de_outro_programa(dados["id"].as_str().unwrap_or_default(), agora)
+    }
+
+    pub(super) fn de_outro_programa(&mut self, id: &str, agora: u64) -> Result<(), String> {
         let mut regras = self.config.regras.iter();
         let regra = regras.find(|r| r.id == id && r.nova);
         let regra = regra.ok_or("essa ação não existe mais")?.clone();

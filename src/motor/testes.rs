@@ -2121,3 +2121,54 @@ fn zerar_o_de_sempre_guarda_a_data() {
     assert_eq!(m.tops()["desde"]["sempre"], 9_000);
     assert_eq!(m.tops()["mes"]["moedas"][0]["valor"], 7);
 }
+
+#[test]
+fn botoes_do_tikfinity_mexem_no_app() {
+    let mut m = Motor::novo(Config::default());
+    let regras = json!([
+        {"id": "a", "nome": "Festa", "nova": true, "ligada": true,
+         "gatilho": {"tipo": "seguir"}, "acoes": []},
+        {"id": "b", "nome": "Parada", "nova": true, "ligada": false,
+         "gatilho": {"tipo": "seguir"}, "acoes": []},
+    ]);
+    m.trocar_config("regras", regras, 0).unwrap();
+    let pedir = |m: &mut Motor, pedido: Value| m.pedido_do_tikfinity(&pedido, 0);
+    let cmd = |nome: &str| json!({"event": "cmd", "command": nome});
+
+    let pong = pedir(&mut m, json!({"event": "ping"})).unwrap().unwrap();
+    assert_eq!(pong, r#"{"event":"pong"}"#);
+    // Só as ações ligadas aparecem para escolher.
+    let lista = pedir(&mut m, cmd("get_actions")).unwrap().unwrap();
+    let lista: Value = serde_json::from_str(&lista).unwrap();
+    let certa = json!({"event": "action_list", "data": [{"id": "a", "name": "Festa"}]});
+    assert_eq!(lista, certa);
+
+    let rodar = |id: &str| json!({"event": "cmd", "command": "execute_action", "actionId": id});
+    assert!(pedir(&mut m, rodar("a")).is_ok());
+    assert!(pedir(&mut m, rodar("b")).is_err());
+    assert!(pedir(&mut m, rodar("x")).is_err());
+
+    // Cada chave muda o que o botão mostra, e volta com outro toque.
+    for nome in ["actions_toggle", "sounds_toggle", "tts_toggle"] {
+        let antes = m.chaves();
+        pedir(&mut m, cmd(nome)).unwrap();
+        assert_ne!(m.chaves(), antes, "{nome}");
+        pedir(&mut m, cmd(nome)).unwrap();
+        assert_eq!(m.chaves(), antes, "{nome}");
+    }
+    assert!(pedir(&mut m, cmd("coinjar_reset")).is_err());
+    assert_eq!(pedir(&mut m, json!({"event": "outro"})), Ok(None));
+}
+
+#[test]
+fn programas_sabem_se_a_live_esta_no_ar() {
+    let mut m = Motor::novo(Config::default());
+    assert_eq!(m.ao_vivo(), Some(false));
+    m.conexao(Estado::AoVivo, "", 0);
+    assert_eq!(m.ao_vivo(), Some(true));
+    // Uma queda de conexão não é o fim da live.
+    m.conexao(Estado::Reconectando, "", 0);
+    assert_eq!(m.ao_vivo(), None);
+    m.live_acabou(0);
+    assert_eq!(m.ao_vivo(), Some(false));
+}

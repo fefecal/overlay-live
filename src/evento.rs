@@ -108,6 +108,11 @@ pub struct Evento {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Origem {
     pub presente_id: i64,
+    /// O @ da pessoa: `usuario` é o número, que não muda.
+    pub arroba: String,
+    /// Como o TikTok classifica o presente, e a sequência de que ele faz parte.
+    pub tipo_de_presente: i32,
+    pub grupo: u64,
     pub seguidor: bool,
     pub assinante: bool,
     pub moderador: bool,

@@ -159,6 +159,7 @@ fn pessoa(usuario: Option<&UserIdentity>) -> Evento {
         foto: endereco(u.avatar_thumb.as_ref()),
         clube: nivel_do_clube(u),
         origem: Origem {
+            arroba: u.unique_id.clone(),
             seguidor: u.is_follower || u.follow_info.as_ref().is_some_and(|f| f.follow_status > 0),
             assinante: u.is_subscribe || u.subscribe_info.as_ref().is_some_and(|s| s.is_subscribe),
             moderador: u
@@ -191,8 +192,10 @@ fn preencher_presente(e: &mut Evento, m: &WebcastGiftMessage) {
     e.quantidade = m.repeat_count.max(1) as u32;
     e.r#final = m.is_streak_over();
     e.origem.presente_id = m.gift_id as i64;
+    e.origem.grupo = m.group_id;
     if let Some(d) = &m.gift_details {
         e.presente.clone_from(&d.gift_name);
+        e.origem.tipo_de_presente = d.gift_type;
         e.moedas = d.diamond_count.max(0) as u64 * u64::from(e.quantidade);
         e.imagem = endereco(d.gift_image.as_ref());
     }

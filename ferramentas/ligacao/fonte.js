@@ -183,6 +183,12 @@ export const Integra = {
   ler: () => ({ discord: { ...config.discord }, chave: config.integra.chave }), disparar: id => `${location.origin}/api/disparar/${encodeURIComponent(id)}?chave=${config.integra.chave}`, gravar: ({ discord: { tem_endereco, ...d } }) => gravar('discord', d),
   acao: (nome, dados) => tudoGuardado().then(() => acao(nome, dados)), get abertos() { return Live.estado.fontes?.abertos || []; }, escutar: f => partes(['fontes', 'obs'], f),
 };
+/* Jogos, mods e botões feitos para o TikFinity. */
+export const Programas = {
+  ler: () => ({ ...config.tikfinity }), gravar: v => { config.tikfinity = { ...config.tikfinity, ...v }; return gravar('tikfinity', config.tikfinity); },
+  get agora() { return Live.estado.tikfinity || { estado: 'desligado', programas: 0, stream_deck: false }; }, escutar: f => partes(['tikfinity'], f),
+  testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
+};
 export const Lives = {
   listar: async () => (await pedir('lives', undefined, 'GET')).map(l => ({ ...l, momentos: l.momentos.map(m => ({ tipo: 'presente', ...m })) })), apagar: sala => acao('live_apagar', { sala }), planilha: () => { location.href = '/api/lives/planilha'; },
   async cartao(blob) { const r = await fetch('/api/cartao', { method: 'POST', body: blob }); if (!r.ok) throw Error('Não consegui salvar a imagem.'); },

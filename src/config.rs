@@ -50,6 +50,7 @@ pub struct Config {
     pub jogos: Jogos,
     pub minecraft: Minecraft,
     pub voicemod: Voicemod,
+    pub tikfinity: Tikfinity,
 }
 
 impl Default for Config {
@@ -89,6 +90,7 @@ impl Default for Config {
             jogos: Jogos::default(),
             minecraft: Minecraft::default(),
             voicemod: Voicemod::default(),
+            tikfinity: Tikfinity::default(),
         }
     }
 }
@@ -247,6 +249,7 @@ impl Config {
             "teclas" => ler(&mut self.teclas, valor),
             "metas" => lista(&mut self.metas, valor, |m: &MetaDaTela| &m.id),
             "contadores" => lista(&mut self.contadores, valor, |c: &Contador| &c.id),
+            "tikfinity" => ler(&mut self.tikfinity, valor),
             "voicemod" => {
                 let antes = self.voicemod.chave.clone();
                 let mudou = valor.get("chave").is_some();
@@ -2326,6 +2329,14 @@ pub struct Voicemod {
     pub ligado: bool,
     /// Fica só no arquivo da configuração.
     pub chave: String,
+}
+
+/// Atender os programas feitos para o TikFinity. Não muda com o perfil, e começa
+/// desligado para não tirar o lugar de um TikFinity em uso.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tikfinity {
+    pub ligado: bool,
 }
 
 /// Ligação com o obs-websocket. Não muda com o perfil.

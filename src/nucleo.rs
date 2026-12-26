@@ -18,9 +18,11 @@ use crate::disco::Disco;
 use crate::evento::Evento;
 use crate::minecraft;
 use crate::motor::acoes;
+use crate::motor::no_tikfinity::Chaves;
 use crate::motor::{AUDIO, CONFIG, Estado, Motor, Saida};
 use crate::musica;
 use crate::obs;
+use crate::tikfinity;
 use crate::tiktok::{self, Noticia};
 use crate::uso::Medidor;
 use crate::voicemod;
@@ -78,6 +80,8 @@ pub enum Comando {
     /// As vozes de IA estão descendo, prontas ou falharam.
     VozIa(vozia::Situacao),
     Voicemod(voicemod::Situacao),
+    /// De quem fala com o app pensando que ele é o TikFinity.
+    Tikfinity(tikfinity::Recado),
     /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
     Spotify(String, Option<String>, oneshot::Sender<Result<(), String>>),
     EntrouNoSpotify(String, Result<String, String>),
@@ -122,6 +126,8 @@ struct Nucleo {
     atalhos: Vec<Atalho>,
     obs: Option<Ligacao<config::Obs, obs::Pedido>>,
     voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
+    /// Atendendo os programas feitos para o TikFinity.
+    tikfinity: Option<Atendimento>,
     musica: Option<std::sync::mpsc::Sender<musica::Pedido>>,
     passes: Passes,
     minecraft: mpsc::Sender<(config::Minecraft, Vec<String>, De)>,
@@ -151,6 +157,39 @@ impl<C, P> Drop for Ligacao<C, P> {
     }
 }
 
+struct Atendimento {
+    estado: tikfinity::Estado,
+    programas: Vec<tikfinity::Programa>,
+    /// O que os programas já sabem, para só avisar o que muda.
+    chaves: Chaves,
+    ao_vivo: bool,
+    tarefa: AbortHandle,
+}
+
+impl Atendimento {
+    /// Quem não dá conta é desligado, e volta sozinho.
+    fn mandar(&mut self, mensagem: String) {
+        let texto = Utf8Bytes::from(mensagem);
+        self.programas
+            .retain(|p| p.fila.try_send(texto.clone()).is_ok());
+    }
+
+    fn situacao(&self) -> tikfinity::Situacao {
+        let decks = self.programas.iter().filter(|p| p.stream_deck).count();
+        tikfinity::Situacao {
+            estado: self.estado,
+            programas: self.programas.len() - decks,
+            stream_deck: decks > 0,
+        }
+    }
+}
+
+impl Drop for Atendimento {
+    fn drop(&mut self) {
+        self.tarefa.abort();
+    }
+}
+
 pub async fn rodar(
     disco: Disco,
     voz: Arc<Voz>,
@@ -168,6 +207,7 @@ pub async fn rodar(
         atalhos: Vec::new(),
         obs: None,
         voicemod: None,
+        tikfinity: None,
         musica: None,
         passes: Passes::default(),
         minecraft,
@@ -178,6 +218,7 @@ pub async fn rodar(
     n.registrar_atalhos();
     n.ligar_obs(false);
     n.ligar_voicemod(false);
+    n.ligar_tikfinity();
     n.ligar_musica();
     n.motor.fuso = crate::uso::fuso();
     n.motor.abriu(agora());
@@ -316,6 +357,7 @@ impl Nucleo {
                     self.motor.voicemod_mudou(situacao);
                 }
             }
+            Comando::Tikfinity(recado) => self.do_tikfinity(recado, hora),
             // Pode chegar uma última depois de desligar.
             Comando::Musica(situacao) => {
                 let ligada = self.musica.is_some();
@@ -358,12 +400,29 @@ impl Nucleo {
         match noticia {
             Noticia::Estado(estado, texto) => self.motor.conexao(estado, &texto, hora),
             Noticia::Sala(sala) => self.motor.sala(&sala, hora),
-            Noticia::Publico(quantos) => self.motor.publico(quantos, hora),
+            Noticia::Publico(quantos) => {
+                self.motor.publico(quantos, hora);
+                if let Some(a) = &mut self.tikfinity {
+                    a.mandar(tikfinity::publico(quantos));
+                }
+            }
             Noticia::Acabou => self.motor.live_acabou(hora),
             Noticia::Evento(e, mensagem) => {
                 if mensagem == 0 || self.motor.nova(&mensagem.to_string()) {
                     self.disco.aprender_presente(&e);
+                    let copia = self.alguem_ouve().then(|| e.clone());
                     self.motor.evento(*e, hora);
+                    if let (Some(e), Some(a)) = (copia, &mut self.tikfinity) {
+                        // Sem número, os programas achariam que é repetida.
+                        let numero = match mensagem {
+                            0 => fastrand::i64(1..),
+                            numero => numero,
+                        };
+                        let curtidas = self.motor.sessao.numeros.curtidas;
+                        if let Some(texto) = tikfinity::traduzir(&e, numero, curtidas, hora) {
+                            a.mandar(texto);
+                        }
+                    }
                 }
             }
         }
@@ -380,6 +439,9 @@ impl Nucleo {
                 }
                 if secao == "voicemod" {
                     self.ligar_voicemod(!self.motor.voicemod_ligado());
+                }
+                if secao == "tikfinity" {
+                    self.ligar_tikfinity();
                 }
                 #[cfg(windows)]
                 if secao == "local" {
@@ -402,6 +464,15 @@ impl Nucleo {
                 match pronto.filter(|_| self.motor.voicemod_ligado()) {
                     Some(v) => drop(v.pedidos.try_send(voicemod::Pedido::Ler)),
                     None => self.ligar_voicemod(true),
+                }
+            }
+            Pedido::Acao(nome, _) if nome == "tikfinity_testar" => {
+                let ouvindo = self.alguem_ouve();
+                let atendimento = self.tikfinity.as_mut().filter(|_| ouvindo);
+                let atendimento = atendimento
+                    .ok_or("nenhum programa está conectado: abra o jogo e tente de novo")?;
+                for mensagem in tikfinity::teste(hora) {
+                    atendimento.mandar(mensagem);
                 }
             }
             Pedido::Acao(nome, mut dados) if nome == "testar_regra" => {
@@ -522,6 +593,77 @@ impl Nucleo {
                 }
             }
         }
+        self.contar_ao_tikfinity();
+    }
+
+    fn alguem_ouve(&self) -> bool {
+        let atendimento = self.tikfinity.as_ref();
+        atendimento.is_some_and(|a| !a.programas.is_empty())
+    }
+
+    fn ligar_tikfinity(&mut self) {
+        let ligado = self.motor.config.tikfinity.ligado;
+        if ligado == self.tikfinity.is_some() {
+            return;
+        }
+        self.tikfinity = ligado.then(|| Atendimento {
+            estado: tikfinity::Estado::default(),
+            programas: Vec::new(),
+            chaves: Chaves::default(),
+            ao_vivo: false,
+            tarefa: tokio::spawn(tikfinity::atender(self.comandos.clone())).abort_handle(),
+        });
+    }
+
+    fn do_tikfinity(&mut self, recado: tikfinity::Recado, hora: u64) {
+        // Pode chegar um último depois de desligar: o programa é solto aqui.
+        let Some(a) = &mut self.tikfinity else { return };
+        match recado {
+            tikfinity::Recado::Estado(estado) => a.estado = estado,
+            tikfinity::Recado::Entrou(programa) => {
+                let assistindo = self.motor.sessao.numeros.assistindo;
+                for mensagem in [
+                    a.chaves.mensagem(),
+                    tikfinity::ao_vivo(a.ao_vivo),
+                    tikfinity::publico(if a.ao_vivo { assistindo } else { 0 }),
+                ] {
+                    let _ = programa.fila.try_send(mensagem.into());
+                }
+                a.programas.push(programa);
+            }
+            tikfinity::Recado::Saiu(id) => a.programas.retain(|p| p.id != id),
+            tikfinity::Recado::Pediu(id, pedido) => {
+                match self.motor.pedido_do_tikfinity(&pedido, hora) {
+                    Ok(Some(resposta)) => {
+                        if let Some(p) = a.programas.iter().find(|p| p.id == id) {
+                            let _ = p.fila.try_send(resposta.into());
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(erro) => {
+                        self.para_painel(&json!({"t": "aviso", "v": erro}).to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    /// O painel sabe quem está conectado, e os programas, o que está ligado.
+    fn contar_ao_tikfinity(&mut self) {
+        let Some(a) = &mut self.tikfinity else {
+            self.motor.tikfinity_mudou(Default::default());
+            return;
+        };
+        let chaves = self.motor.chaves();
+        if a.chaves != chaves {
+            a.chaves = chaves;
+            a.mandar(chaves.mensagem());
+        }
+        if let Some(ao_vivo) = self.motor.ao_vivo().filter(|v| *v != a.ao_vivo) {
+            a.ao_vivo = ao_vivo;
+            a.mandar(tikfinity::ao_vivo(ao_vivo));
+        }
+        self.motor.tikfinity_mudou(a.situacao());
     }
 
     fn mexer_na_voz_ia(&mut self, pedido: vozia::Pedido) {

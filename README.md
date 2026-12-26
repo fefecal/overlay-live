@@ -17,7 +17,7 @@ Baixe o zip em [Releases](../../releases), extraia a pasta e abra `Overlay Live.
 | `src/motor.rs`, `src/motor/` | Regras, metas, dinâmicas, comunidade, jogos e Minecraft. Sem rede nem disco, com testes |
 | `src/nucleo.rs` | Laço único que junta motor, páginas, TikTok, voz, OBS e disco |
 | `src/servidor.rs` | Páginas, WebSocket e comandos. Recusa pedidos de outros sites |
-| `src/tiktok.rs`, `src/obs.rs`, `src/musica.rs`, `src/minecraft.rs`, `src/voicemod.rs`, `src/correio.rs` | Conversa com os outros programas |
+| `src/tiktok.rs`, `src/obs.rs`, `src/musica.rs`, `src/minecraft.rs`, `src/voicemod.rs`, `src/tikfinity.rs`, `src/mods.rs`, `src/correio.rs` | Conversa com os outros programas |
 | `src/voz.rs`, `src/vozia.rs` | Voz do Windows e vozes de IA, que o app baixa e roda num programa à parte |
 | `src/teclado.rs`, `src/janela.rs`, `src/webview2.rs` | Partes do Windows |
 | `paginas/` | Painel, overlays, sons e letras. `fonte.js` liga o painel ao motor |

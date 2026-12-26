@@ -20,6 +20,7 @@ use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
 use crate::sessao::{Live, Sessao};
+use crate::tikfinity;
 use crate::voicemod;
 use crate::vozia;
 
@@ -113,9 +114,10 @@ pub enum Parte {
     Minecraft,
     VozIa,
     Voicemod,
+    Tikfinity,
 }
 
-pub const PARTES: [(Parte, &str); 33] = [
+pub const PARTES: [(Parte, &str); 34] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -149,6 +151,7 @@ pub const PARTES: [(Parte, &str); 33] = [
     (Parte::Minecraft, "minecraft"),
     (Parte::VozIa, "voz_ia"),
     (Parte::Voicemod, "voicemod"),
+    (Parte::Tikfinity, "tikfinity"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -261,6 +264,7 @@ pub struct Motor {
     minecraft: minecraft::Situacao,
     voz_ia: vozia::Situacao,
     voicemod: voicemod::Situacao,
+    tikfinity: tikfinity::Situacao,
     sujas: u64,
     saidas: Vec<Saida>,
     /// O que precisa ir para o disco.
@@ -421,6 +425,7 @@ impl Motor {
             Parte::Minecraft => json!(self.minecraft),
             Parte::VozIa => json!(self.voz_ia),
             Parte::Voicemod => json!(self.voicemod),
+            Parte::Tikfinity => json!(self.tikfinity),
             Parte::Agradecer => json!(self.sessao.agradecer),
             Parte::PorPresente => json!(self.sessao.por_presente),
             Parte::Sequencia => json!(self.sessao.sequencia),
@@ -1510,6 +1515,11 @@ impl Motor {
         trocar_campos(modelo, |campo| {
             Some(protege(match campo {
                 "nome" => e.nome.clone(),
+                "arroba" if e.origem.arroba.is_empty() => e.usuario.clone(),
+                "arroba" => e.origem.arroba.clone(),
+                "presente_id" => e.origem.presente_id.to_string(),
+                "usuario" => e.usuario.clone(),
+                "presente_ingles" => e.presente.clone(),
                 "presente" => nome_do_presente(&e.presente).to_owned(),
                 "quantidade" | "curtidas" => e.quantidade.to_string(),
                 "moedas" => e.moedas.to_string(),
@@ -2035,6 +2045,7 @@ pub mod contas;
 pub mod dinamicas;
 mod jogos;
 mod minecraft;
+pub mod no_tikfinity;
 mod no_voicemod;
 mod pedidos;
 #[cfg(test)]
