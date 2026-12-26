@@ -7,7 +7,7 @@
 - Sons em `paginas/sons/`: [SFX Kit by Wyzowl](https://github.com/wyzowl/sfx-kit) 1.0.0 (CC0-1.0), convertidos para Ogg Opus.
 - Risadas em `src/risadas/`: trechos de gravações do Freesound em domínio público (CC0), tirados do conjunto [ESC-50](https://github.com/karolpiczak/ESC-50), que diz a licença de cada uma: [73123](https://freesound.org/people/sagetyrtle/sounds/73123/) e [33658](https://freesound.org/people/sagetyrtle/sounds/33658/) de sagetyrtle, [118487](https://freesound.org/people/morningfrost/sounds/118487/) de morningfrost, [119459](https://freesound.org/people/Eneasz/sounds/119459/) de Eneasz e [244526](https://freesound.org/people/smartxxd/sounds/244526/) de smartxxd.
 - Letras em `paginas/fontes/`: licença OFL.
-- `WebView2Loader.dll`: carregador do WebView2, da Microsoft, embutido sem mudança (licença do WebView2 SDK).
+- `WebView2Loader.dll`: carregador do WebView2, da Microsoft, sem mudança, ao lado do programa (licença do WebView2 SDK).
 - [bzip2](https://github.com/trifectatechfoundation/bzip2-rs), [tar](https://github.com/alexcrichton/tar-rs) e [zip](https://github.com/zip-rs/zip2): abrem os pacotes das vozes de IA (MIT ou Apache-2.0; o zip, MIT).
 
 ## Vozes de IA, que não vêm no app

@@ -357,7 +357,7 @@ pub fn painel() {
         .with_url(format!("http://127.0.0.1:{PORTA}/"))
         .with_background_color((28, 18, 20, 255))
         .with_additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate \
+            "--disable-features=msWebOOUI,msPdfOOUI,Translate \
              --autoplay-policy=no-user-gesture-required",
         )
         .with_navigation_handler(|url| url.starts_with(&format!("http://127.0.0.1:{PORTA}/")))
@@ -369,6 +369,13 @@ pub fn painel() {
         .build(&janela);
     let pagina = match pagina {
         Ok(pagina) => pagina,
+        Err(_) if !crate::webview2::veio_junto() => {
+            aviso(
+                "Falta o arquivo WebView2Loader.dll ao lado do Overlay Live.exe.\n\
+                 Extraia o zip inteiro para uma pasta e abra o app de lá.",
+            );
+            return;
+        }
         Err(erro) => {
             aviso(&format!(
                 "O painel precisa do WebView2, que vem com o Windows 11 e com o Edge.\n\
