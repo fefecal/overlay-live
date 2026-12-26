@@ -161,6 +161,7 @@ impl Ia {
             lingua: "pt-BR".into(),
             genero,
             ia: true,
+            conta: false,
         };
         VOZES.iter().map(uma).collect()
     }
@@ -275,6 +276,8 @@ impl Ia {
                 "--supertonic-voice-style=voice.bin",
                 "--lang=pt",
                 "--num-threads=2",
+                // O programa usa 5; quem fez o modelo recomenda 8.
+                "--num-steps=8",
             ])
             .arg(format!("--sid={voz}"))
             .arg(format!("--speed={velocidade:.2}"))

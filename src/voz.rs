@@ -1,4 +1,4 @@
-//! A voz do Windows e as de IA. O áudio pronto fica na memória só até o overlay buscar.
+//! A voz do Windows, as de IA e as da conta da pessoa. O áudio pronto fica na memória só até o overlay buscar.
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{SyncSender, sync_channel};
@@ -8,8 +8,11 @@ use axum::body::Bytes;
 use serde::Serialize;
 use tokio::sync::mpsc::Sender;
 
+use crate::eleven::Eleven;
 use crate::falas::{Fala, Jeito};
+use crate::jeitos;
 use crate::nucleo::Comando;
+use crate::risada::{self, Trecho};
 use crate::vozia::Ia;
 
 const MAX_PRONTAS: usize = 4;
@@ -25,21 +28,30 @@ pub struct Instalada {
     pub genero: &'static str,
     /// Uma das vozes que o app baixa, e não do Windows.
     pub ia: bool,
+    /// Da conta que a pessoa ligou, e gasta o plano dela.
+    pub conta: bool,
+}
+
+/// As vozes que não são do Windows.
+#[derive(Clone)]
+pub struct DeFora {
+    pub ia: Ia,
+    pub eleven: Eleven,
 }
 
 pub struct Voz {
     pedidos: SyncSender<Fala>,
     prontas: Mutex<VecDeque<(u64, Bytes)>>,
-    pub ia: Ia,
+    pub fora: DeFora,
 }
 
 impl Voz {
-    pub fn nova(comandos: Sender<Comando>, ia: Ia) -> std::io::Result<Arc<Self>> {
+    pub fn nova(comandos: Sender<Comando>, fora: DeFora) -> std::io::Result<Arc<Self>> {
         let (pedidos, chegando) = sync_channel::<Fala>(MAX_ESPERA);
         let voz = Arc::new(Self {
             pedidos,
             prontas: Mutex::default(),
-            ia: ia.clone(),
+            fora: fora.clone(),
         });
         let fraca = Arc::downgrade(&voz);
         std::thread::Builder::new()
@@ -47,7 +59,7 @@ impl Voz {
             .stack_size(512 * 1024)
             .spawn(move || {
                 while let Ok(fala) = chegando.recv() {
-                    let feito = sintetizar(&ia, &fala.texto, &fala.jeito);
+                    let feito = sintetizar(&fora, &fala.texto, &fala.jeito);
                     let Some(voz) = fraca.upgrade() else { return };
                     let aviso = match feito {
                         Ok(audio) => {
@@ -87,18 +99,70 @@ impl Voz {
     }
 }
 
-pub fn sintetizar(ia: &Ia, texto: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
-    let instaladas = listar(ia)?;
+pub fn sintetizar(fora: &DeFora, texto: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
+    let instaladas = listar(fora)?;
     let voz = escolher(&instaladas, jeito).ok_or("O Windows não tem nenhuma voz instalada.")?;
-    if !voz.ia {
-        return do_windows(texto, voz, jeito);
-    }
-    ia.falar(texto, &voz.nome, jeito).or_else(|erro| {
-        // A live não fica muda porque a voz de IA falhou.
-        let outras: Vec<_> = instaladas.iter().filter(|v| !v.ia).cloned().collect();
-        let outra = escolher(&outras, jeito).ok_or(erro)?;
-        do_windows(texto, outra, jeito)
+    com_risada(fora, texto, voz, jeito).or_else(|erro| {
+        // A live não fica muda porque uma voz falhou: tenta a de IA e, por
+        // último, a do Windows.
+        let resta = |v: &&Instalada| !v.conta && (voz.conta && v.ia || !v.ia);
+        let (de_ia, do_windows): (Vec<_>, Vec<_>) =
+            instaladas.iter().filter(resta).cloned().partition(|v| v.ia);
+        let sem_nome = Jeito {
+            voz: String::new(),
+            sorteio: None,
+            ..jeito.clone()
+        };
+        let mesmo_genero = de_ia.iter().find(|v| v.genero == voz.genero);
+        let outras = [
+            mesmo_genero.or(de_ia.first()),
+            escolher(&do_windows, &sem_nome),
+        ];
+        let mut outras = outras.into_iter().flatten();
+        let feito = |v| (v != voz).then(|| com_risada(fora, texto, v, jeito).ok())?;
+        outras.find_map(feito).ok_or(erro)
     })
+}
+
+/// Se a voz não obedece ordens, tira do texto o jeito de falar e troca cada
+/// "(risada)" por uma gravação.
+fn com_risada(
+    fora: &DeFora,
+    texto: &str,
+    voz: &Instalada,
+    jeito: &Jeito,
+) -> Result<Vec<u8>, String> {
+    if voz.conta && fora.eleven.obedece() {
+        return falar(fora, texto, voz, jeito);
+    }
+    let texto = &jeitos::tirar(texto);
+    let trechos = risada::separar(texto);
+    if trechos.is_empty() {
+        // Só tinha o jeito de falar: um instante de silêncio.
+        return Ok(risada::gravar(&[0; 2_400], 24_000, 1));
+    }
+    if !trechos.contains(&Trecho::Risada) {
+        return falar(fora, texto, voz, jeito);
+    }
+    let partes: Result<Vec<_>, String> = trechos
+        .iter()
+        .map(|t| match t {
+            Trecho::Fala(fala) => falar(fora, fala, voz, jeito).map(Some),
+            Trecho::Risada => Ok(None),
+        })
+        .collect();
+    let tom = 2_f64.powf((jeito.tom.clamp(0.0, 2.0) - 1.0) * 0.4);
+    risada::juntar(&partes?, voz.genero != "m", tom)
+}
+
+fn falar(fora: &DeFora, texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, String> {
+    if voz.conta {
+        fora.eleven.falar(texto, &voz.nome, jeito)
+    } else if voz.ia {
+        fora.ia.falar(texto, &voz.nome, jeito)
+    } else {
+        do_windows(texto, voz, jeito)
+    }
 }
 
 fn do_windows(texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, String> {
@@ -108,9 +172,10 @@ fn do_windows(texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, St
         .map_err(|e| format!("A voz do Windows falhou: {e}"))
 }
 
-/// As do Windows e, depois delas, as de IA que a pessoa baixou.
-pub fn listar(ia: &Ia) -> Result<Vec<Instalada>, String> {
-    let de_ia = ia.vozes();
+/// As do Windows e, depois delas, as de IA que a pessoa baixou e as da conta.
+pub fn listar(fora: &DeFora) -> Result<Vec<Instalada>, String> {
+    let mut de_ia = fora.ia.vozes();
+    de_ia.extend(fora.eleven.vozes());
     match sistema::listar() {
         Ok(vozes) => Ok(vozes.into_iter().chain(de_ia).collect()),
         Err(_) if !de_ia.is_empty() => Ok(de_ia),
@@ -120,18 +185,20 @@ pub fn listar(ia: &Ia) -> Result<Vec<Instalada>, String> {
 
 /// A pedida; sem ela, em português antes de qualquer outra língua do sistema.
 fn escolher<'a>(instaladas: &'a [Instalada], jeito: &Jeito) -> Option<&'a Instalada> {
-    let brasil: Vec<_> = instaladas.iter().filter(|v| v.lingua == "pt-BR").collect();
+    // As da conta gastam o plano: só entram quando a pessoa escolhe.
+    let gratis = || instaladas.iter().filter(|v| !v.conta);
+    let brasil: Vec<_> = gratis().filter(|v| v.lingua == "pt-BR").collect();
     if let Some(numero) = jeito.sorteio
         && !brasil.is_empty()
     {
         return Some(brasil[(numero % brasil.len() as u64) as usize]);
     }
     let pedida = instaladas.iter().find(|v| v.nome == jeito.voz);
-    let portugues = || instaladas.iter().find(|v| v.lingua.starts_with("pt"));
+    let portugues = || gratis().find(|v| v.lingua.starts_with("pt"));
     pedida
         .or_else(|| brasil.first().copied())
         .or_else(portugues)
-        .or_else(|| instaladas.first())
+        .or_else(|| gratis().next())
 }
 
 /// Duração de um WAV pelo cabeçalho.
@@ -199,6 +266,7 @@ mod sistema {
                     lingua: v.Language()?.to_string(),
                     genero: if feminina { "f" } else { "m" },
                     ia: false,
+                    conta: false,
                 })
             })
             .collect()
@@ -239,6 +307,7 @@ mod sistema {
             lingua: "pt-BR".into(),
             genero,
             ia: false,
+            conta: false,
         };
         Ok(vec![
             voz("Microsoft Maria", "f"),
@@ -266,6 +335,7 @@ mod testes {
             lingua: lingua.into(),
             genero: "f",
             ia: false,
+            conta: false,
         };
         let todas = [
             voz("Zira", "en-US"),

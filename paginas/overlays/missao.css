@@ -18,3 +18,4 @@
 .e-tatico .anel{border-radius:0;background:linear-gradient(var(--fundo),var(--fundo)) 8px 8px/calc(100% - 16px) calc(100% - 16px) no-repeat,conic-gradient(var(--cor) calc(var(--q)*1turn),color-mix(in srgb,var(--cor) 25%,var(--fundo)) 0)}.e-tatico .tit{font-size:29px}.e-tatico .falta{font-size:21px}.e-tatico .q{font-size:22px}.e-tatico .via{height:4px;top:72px}.e-tatico .nome-premio{font-size:19px}
 .e-limpo .q{background:#101418d0}.e-limpo .feito .q{color:#101418;background:var(--cor)}.e-limpo .nome-premio{text-shadow:var(--sombra)}
 .e-gala .nome-premio{padding-inline:52px;font-size:22px;max-width:none}
+.livre .falta,.livre .via{display:none}.livre .cab{right:20px;width:auto}

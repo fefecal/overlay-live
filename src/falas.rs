@@ -6,8 +6,10 @@ use std::collections::VecDeque;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::config::{self, ModoBloqueio};
+use crate::config::{self, ModoBloqueio, Risada};
 use crate::evento::{Evento, Tipo};
+use crate::jeitos;
+use crate::risada;
 
 const MAX_AGRADECIMENTOS: usize = 12;
 const MAX_RECUSADAS: usize = 12;
@@ -209,6 +211,14 @@ pub fn limpar_texto(texto: &str, voz: &config::Voz) -> Result<String, &'static s
     }
     if f.emojis {
         limpo = sem_emojis(&limpo);
+    }
+    limpo = match voz.risada {
+        Risada::Nunca => risada::trocar(&limpo, ""),
+        Risada::Pedida => limpo,
+        Risada::Letras => risada::das_letras(&limpo),
+    };
+    if !voz.jeitos {
+        limpo = jeitos::tirar(&limpo);
     }
     if f.esticadas {
         limpo = encurtar(&limpo);

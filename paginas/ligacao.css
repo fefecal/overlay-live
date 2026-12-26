@@ -4,7 +4,7 @@
 #atividade .semfoto{display:grid;place-items:center;font-style:normal;font-weight:700;background:#8884}
 #atividade .semfoto{width:32px;height:32px;border-radius:50%;flex:none}#atividade .vazia{color:var(--suave);border:0}.inicio .ativ{align-self:stretch;min-height:240px}
 /* Lugar dos botões da janela, que só existem dentro do app */
-.janela-propria #topo{padding-right:150px}.janela-propria .com-sim #topo{padding-right:28px}.janela-propria .com-sim #sim{padding-top:46px}
+.janela-propria #topo{padding-right:142px}.janela-propria .com-sim #topo{padding-right:28px}.janela-propria .com-sim #sim{padding-top:58px}
 
 .marca .versao{color:var(--suave);font-size:13px;font-weight:500}
 /* Uma ação ou meta só não estica até o fim da lista */

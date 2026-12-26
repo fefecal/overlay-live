@@ -2,9 +2,10 @@ import { h, txt, num } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, nivel, hexa, lim, vai, passa, sai3, R } from '../emocao.js';
 import * as Som from '../som-cena.js';
-/* Um pote de vidro de verdade: os presentes caem, batem, rolam e se acomodam. Quando enche, estoura em festa e recomeça.
+/* Um pote de vidro de verdade: os presentes caem, batem, rolam e se acomodam. Quando enche, transborda e o monte cresce em volta;
+   para sempre caber mais, tudo encolhe um pouquinho. Quem quiser, troca por uma festa que esvazia o pote.
    A física é de bolinhas dentro de um contorno; quando tudo para, o desenho para junto e não gasta nada. */
-const W = 480, A = 640, X = 240, M = 110; // M: folga em volta, para a festa não ser cortada
+const W = 480, A = 640, X = 240, M = 110, LADO = 170, TETO = 220; // M: folga em volta, para a festa não ser cortada. LADO: chão para o que transborda. TETO: quantos desenhos cabem ao mesmo tempo
 /* metade da largura por altura, do bocal ao fundo, por dentro do vidro */
 const FORMAS = {
   pote: { nome: 'Pote', boca: 96, perfil: [[118, 104], [112, 128], [120, 150], [158, 178], [170, 214], [170, 470], [160, 500], [138, 516], [0, 520]], base: 520 },
@@ -60,11 +61,14 @@ const paredes = f => { const p = f.perfil.map(([w, y]) => [w, y]), l = []; for (
 function mexer(s, dt) { // posição primeiro, velocidade depois: a pilha assenta sem tremer. Devolve se ainda há movimento
   const n = 3, d = dt / n; let vivo = false; if (!s.b.length || !d) return false;
   const quica = (b, nx, ny, v) => { if (v < -260) { b.qx -= nx * v * .3; b.qy -= ny * v * .3; } };
+  /* em ordem da esquerda para a direita, só os vizinhos se conferem: com 200 presentes continua leve */
+  const ord = s.ord = s.b.slice(); let maior = 0; for (const b of ord) maior = Math.max(maior, b.r);
   for (let k = 0; k < n; k++) {
     for (const b of s.b) { b.ax = b.x; b.ay = b.y; b.qx = b.qy = b.toca = 0; if (b.dorme) continue; b.vy += 2300 * d; b.x += b.vx * d; b.y += b.vy * d; }
+    for (let i = 1; i < ord.length; i++) { const b = ord[i]; let j = i - 1; while (j >= 0 && ord[j].x > b.x) { ord[j + 1] = ord[j]; j--; } ord[j + 1] = b; }
     for (let vez = 0; vez < 3; vez++) {
-      for (let i = 0; i < s.b.length; i++) { const a = s.b[i]; for (let j = i + 1; j < s.b.length; j++) { const b = s.b[j]; if (a.dorme && b.dorme) continue; const dx = b.x - a.x, dy = b.y - a.y, r = a.r + b.r, q = dx * dx + dy * dy; if (q >= r * r || !q) continue; const c = Math.sqrt(q), nx = dx / c, ny = dy / c, e = r - c, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, pa = a.dorme ? 0 : b.dorme ? 1 : .5; if (vez === 0) { quica(a, -nx, -ny, v / 2); quica(b, nx, ny, v / 2); if (v < -200 || e > 3) a.dorme = b.dorme = a.calma = b.calma = 0; } a.x -= nx * e * pa; a.y -= ny * e * pa; b.x += nx * e * (1 - pa); b.y += ny * e * (1 - pa); a.toca = b.toca = 1; } }
-      for (const b of s.b) { if (b.dorme) continue; if (b.y < s.topo - 10) { const m = s.f.boca - b.r * .7; b.x = lim(b.x, X - m, X + m); continue; } for (const [x, y, dx, dy, c, nx, ny] of s.paredes) { const t = lim((b.x - x) * dx + (b.y - y) * dy, 0, c), qx = b.x - x - dx * t, qy = b.y - y - dy * t, lado = qx * nx + qy * ny, dist = Math.hypot(qx, qy); if (dist >= b.r && lado >= 0 || lado < -b.r * 2 || (lado < 0 && (t <= 0 || t >= c))) continue; const e = b.r - (lado < 0 ? -dist : dist); if (vez === 0) quica(b, nx, ny, b.vx * nx + b.vy * ny); b.x += nx * e; b.y += ny * e; b.toca = 1; } }
+      for (let i = 0; i < ord.length; i++) { const a = ord[i]; for (let j = i + 1; j < ord.length; j++) { const b = ord[j]; if (b.x - a.x > a.r + maior) break; if (a.dorme && b.dorme) continue; const dx = b.x - a.x, dy = b.y - a.y, r = a.r + b.r, q = dx * dx + dy * dy; if (q >= r * r || !q) continue; const c = Math.sqrt(q), nx = dx / c, ny = dy / c, e = r - c, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, pa = a.dorme ? 0 : b.dorme ? 1 : .5; if (vez === 0) { quica(a, -nx, -ny, v / 2); quica(b, nx, ny, v / 2); if (v < -200 || e > 3) a.dorme = b.dorme = a.calma = b.calma = 0; } a.x -= nx * e * pa; a.y -= ny * e * pa; b.x += nx * e * (1 - pa); b.y += ny * e * (1 - pa); a.toca = b.toca = 1; } }
+      for (const b of s.b) { if (b.dorme) continue; if (s.junta && b.y < s.topo) b.fora = Math.abs(b.x - X) > s.f.perfil[0][0]; if (b.y < s.topo - 10 && !(s.junta && b.tocou)) { const m = s.f.boca - b.r * .7; b.x = lim(b.x, X - m, X + m); if (b.toca) b.tocou = 1; continue; } b.tocou = 1; const sg = b.fora ? -1 : 1; if (b.fora) { if (b.y + b.r > s.f.base + 8) { if (vez === 0) quica(b, 0, -1, -b.vy); b.y = s.f.base + 8 - b.r; b.toca = 1; } const l = b.x < X ? -1 : 1, d = (s.rampa.x - Math.abs(b.x - X)) * s.rampa.c - (s.f.base - b.y) * s.rampa.s; if (d < b.r) { b.x -= l * (b.r - d) * s.rampa.c; b.y += (b.r - d) * s.rampa.s; b.toca = 1; } } for (const [x, y, dx, dy, c, nx, ny] of s.paredes) { const t = lim((b.x - x) * dx + (b.y - y) * dy, 0, c), qx = b.x - x - dx * t, qy = b.y - y - dy * t, lado = (qx * nx + qy * ny) * sg, dist = Math.hypot(qx, qy); if (dist >= b.r && lado >= 0 || lado < -b.r * 2 || (lado < 0 && (t <= 0 || t >= c))) continue; const e = b.r - (lado < 0 ? -dist : dist), ponta = dist > .01 && lado >= 0 && (t <= 0 || t >= c), ux = ponta ? qx / dist : nx * sg, uy = ponta ? qy / dist : ny * sg; if (vez === 0) quica(b, ux, uy, b.vx * ux + b.vy * uy); b.x += ux * e; b.y += uy * e; b.toca = 1; } }
     }
     for (const b of s.b) { if (b.dorme) continue; const f = b.toca ? .985 : 1; b.vx = lim((b.x - b.ax) / d, -1500, 1500) * f + b.qx; b.vy = lim((b.y - b.ay) / d, -900, 1800) * f + b.qy; b.va = b.toca ? passa(b.va, b.vx / b.r * .8, .25) : b.va; b.a += b.va * d; }
   }
@@ -72,51 +76,85 @@ function mexer(s, dt) { // posição primeiro, velocidade depois: a pilha assent
   return vivo;
 }
 const usado = s => s.b.reduce((t, b) => t + b.r * b.r * 3.1416, 0) / s.area;
-function solta(n, c, s, im, moedas) {
-  const base = Math.sqrt(s.area * .8 / (c.o.cabe * 3.1416)), r = Math.min(base * (1 + (nivel(moedas) - 1) * .07), s.f.boca * .8); s.b.push({ im, r, x: X + R(-1, 1) * (s.f.boca - r) * .7, y: -r - R(0, 40), px: 0, py: 0, vx: R(-60, 60), vy: 260, a: R(-.5, .5), va: R(-4, 4) }); s.total++; txt(n, '.quantos', num(s.total));
+/* o chão de cada lado do pote: uma rampa invisível dá ao monte a forma de monte */
+function chao(s, l) { const f = s.f, x0 = X + l - 8, x1 = f.perfil[0][0] + 72, q = Math.hypot(x0 - x1, f.base - s.topo); s.rampa = { x: x0, c: (f.base - s.topo) / q, s: (x0 - x1) / q }; let a = 0; for (let y = s.topo + 30; y < f.base; y += 4) a += Math.max(0, x0 - (x0 - x1) * (f.base - y) / (f.base - s.topo) - larguraEm(f, y)) * 8; s.cabeTudo = s.area * .78 + a * .84; }
+const encolhe = (s, k) => { s.esc *= k; for (const b of s.b) { b.r *= k; b.dorme = b.calma = 0; } };
+const raio = (s, o, moedas) => Math.min(Math.sqrt(s.area * .8 / (o.cabe * 3.1416)) * (1 + (nivel(moedas) - 1) * .07), s.f.boca * .8) * s.esc;
+function solta(n, c, s, { im, moedas, vale = 1 }) {
+  const r = raio(s, c.o, moedas); s.b.push({ im, r, x: X + R(-1, 1) * Math.max(0, s.f.boca - r) * .7, y: -r - R(0, 40), px: 0, py: 0, vx: R(-60, 60), vy: 260, a: R(-.5, .5), va: R(-4, 4) }); s.total += vale; txt(n, '.quantos', num(s.total));
 }
+/* ao abrir, o pote já vem com o que a live ganhou até ali, assentado. Se o OBS recarregar a página, nada se perde */
+async function lembrar(n, c) {
+  const s = n._s, l = Object.values(c.estado.por_presente || {}).filter(x => x.quantidade > 0), tudo = l.reduce((t, x) => t + x.quantidade, 0); if (!tudo) return; const cabem = Math.min(tudo, 130), fila = []; for (const x of l) { const im = await buscar(x.imagem) || caixaPresente, q = Math.max(1, Math.round(x.quantidade / tudo * cabem)); for (let i = 0; i < q; i++) fila.push({ im, moedas: x.moedas || 0, o: Math.random() }); }
+  if (n._t.fim) return; fila.sort((a, b) => a.o - b.o); const calmo = n.querySelector('.quantos'), ja = s.total; for (let k = 0; fila.length || k > 0; ) { if (fila.length) { solta(n, c, s, fila.pop()); k = 110; } mexer(s, .02); if (!fila.length) k--; if (s.quando !== 'festa' && peso(s) > s.cabeTudo) encolhe(s, .99); } for (const b of s.b) b.caiu = 1; s.total = ja + tudo; txt(calmo.parentNode, '.quantos', num(s.total)); n._t.rodar();
+}
+const peso = s => s.b.reduce((t, b) => t + b.r * b.r * 3.1416, 0);
+/* a festa: tudo flutua, sai em espiral, roda em volta do pote, e volta como uma luz que mostra a conta */
+const SOBE = 1, RODA = 3.6, LUZ = 4.5, FIM = 8.2;
 function festa(n, c, s) {
-  s.festa = .0001; s.cheios++; const T = n._t; n.classList.add('encheu'); txt(n, '.tit', c.o.cheio); if (c.o.som && c.toca) { Som.saida.volume = c.toca / 140; Som.subida(.7, 3); } T.rodar();
+  s.festa = .0001; s.cheios++; const T = n._t; n.classList.add('encheu'); txt(n, '.tit', c.o.cheio); if (c.o.som && c.toca) { Som.saida.volume = c.toca / 140; Som.subida(LUZ, 5); } T.rodar();
+}
+function volta(n, c, s, f, dt, MX, k) {
+  const T = n._t;
+  if (f >= SOBE && !s.anel) { s.agita = 0; s.anel = s.b.sort((a, b) => a.y - b.y).map((b, i, l) => ({ im: b.im, r: Math.max(17, b.r), x: b.x, y: b.y, a: b.a, t0: SOBE + i / l.length * 1.1, fase: i / l.length * 6.2832 * Math.ceil(l.length / 26), R: 206 + (i % 3) * 17 })); s.b = []; }
+  if (f >= LUZ && !s.foi) { s.foi = 1; s.anel = []; const y = M + 330; T.anel(MX + X, y, 330, k[0], 14, 1.1); T.anel(MX + X, y, 250, '#ffffff', 5, .9, .1); T.papeis(MX + X, M + s.topo, 46, k, 760, .5); const e = n.querySelector('.conta-f'); e.hidden = false; const v = s.total, b = e.firstChild, t0 = performance.now(); clearInterval(s.iv); s.iv = setInterval(() => { const q = Math.min(1, (performance.now() - t0) / 900); b.textContent = num(Math.round(v * (1 - (1 - q) ** 3))); if (q === 1) clearInterval(s.iv); }, 40); if (c.o.som && c.toca) Som.impacto(4); }
+  if (s.foi && f < FIM - 2 && Math.random() < dt * 9) T.por({ x: MX + X + R(-150, 150), y: M + R(250, 470), vy: -R(40, 110), cor: k[Math.random() * 2 | 0], luz: 1, r: R(6, 15), v: R(.7, 1.3), encolhe: 1 });
+  if (f > FIM - .6) n.querySelector('.conta-f').classList.add('sai');
+  if (f > FIM) { Object.assign(s, { festa: 0, foi: 0, anel: null, total: 0, esc: 1 }); n.classList.remove('encheu'); const e = n.querySelector('.conta-f'); e.hidden = true; e.classList.remove('sai'); txt(n, '.tit', c.o.titulo); txt(n, '.quantos', '0'); }
+}
+/* onde cada presente está na volta; z diz se passa na frente do pote ou atrás */
+function orbita(v, f) {
+  const p = vai(f, v.t0, v.t0 + 1.15), e = p * p * (3 - 2 * p), giro = v.fase + Math.max(0, f - SOBE) * 2.1 + Math.max(0, f - RODA) ** 2 * 7, fecha = 1 - vai(f, RODA, LUZ) ** 2, Q = v.R * fecha, ox = X + Math.cos(giro) * Q, z = Math.sin(giro), oy = passa(330, 300, fecha) + z * Q * .3;
+  const mx = X + (v.x - X) * .3, my = -30, u = 1 - e, x = u * u * v.x + 2 * u * e * mx + e * e * ox, y = u * u * v.y + 2 * u * e * my + e * e * oy; return [x, y, e < .55 ? -.01 : z, (1 + z * .24 * e) * passa(.35, 1, fecha), p <= 0];
+}
+const pinta = (g, im, x, y, r, a) => { const q = r * 2.36 / Math.max(im.width, im.height); g.save(); g.translate(x, y); g.rotate(a); g.drawImage(im, -im.width * q / 2, -im.height * q / 2, im.width * q, im.height * q); g.restore(); };
+const sombra = (g, s) => { if (!s.junta || !s.b.some(b => b.fora)) return; g.save(); g.globalAlpha = .3; g.fillStyle = '#000'; g.beginPath(); g.ellipse(X, s.f.base + 9, X + LADO - 20, 9, 0, 0, 7); g.fill(); g.restore(); };
+/* atrás, dentro e, por cima do vidro, o que transbordou */
+function cena(g, s, f) {
+  sombra(g, s); const l = (s.anel || []).map((v, i) => [v, ...orbita(v, f), i]); for (const [v, x, y, z, k, dentro] of l) if (z < 0 && !dentro) pinta(g, v.im, x, y, v.r * k, v.a);
+  g.drawImage(s.v[0], 0, 0); for (const b of s.b) if (!b.fora) pinta(g, b.im, b.x, b.y, b.r, b.a); for (const [v, x, y, z, k, dentro] of l) if (dentro) pinta(g, v.im, x, y, v.r, v.a);
+  if (f > RODA) { const q = vai(f, RODA, LUZ) * (1 - vai(f, FIM - 1, FIM)); g.save(); traca(g, s.f, 2); g.clip(); g.globalCompositeOperation = 'lighter'; const d = g.createRadialGradient(X, 330, 0, X, 330, 270); d.addColorStop(0, hexa(s.luz, .95 * q)); d.addColorStop(.45, hexa(s.luz, .5 * q)); d.addColorStop(1, hexa(s.luz, 0)); g.fillStyle = d; g.fillRect(0, 0, W, A); g.restore(); }
+  g.drawImage(s.v[1], 0, 0); for (const b of s.b) if (b.fora) pinta(g, b.im, b.x, b.y, b.r, b.a); for (const [v, x, y, z, k] of l) if (z >= 0) pinta(g, v.im, x, y, v.r * k, v.a);
 }
 function quadro(n, c, g, dt) {
-  const s = n._s, T = n._t, k = [c.o.cor, c.o.cor2, '#ffffff']; s.t += dt; s.atraso -= dt;
-  if (!s.festa && s.espera.length && s.atraso <= 0) { const e = s.espera.shift(); solta(n, c, s, e.im, e.moedas); s.atraso = s.espera.length > 12 ? .06 : .13; }
-  let vivo = mexer(s, dt) || s.espera.length > 0; if (s.pulso > .01) { s.pulso *= Math.exp(-dt * 6); vivo = true; }
-  for (const b of s.b) if (!b.caiu && b.y > s.topo + 40 && Math.abs(b.vy) < 140) { b.caiu = 1; s.pulso = Math.min(1, s.pulso + .4); T.estouro(M + b.x, M + b.y + b.r * .6, 5, k, 220); }
-  if (!s.festa && (usado(s) >= .74 && !s.b.some(b => b.idade < .7) || s.b.some(b => b.idade > 1.6 && b.y < s.topo + 34))) festa(n, c, s);
-  let tr = 0; if (s.festa) {
-    s.festa += dt; const f = s.festa; vivo = true; tr = f < .85 ? ent(f / .85) * 11 : 0; s.agita = f < .85; if (f < .85) for (const b of s.b) if (Math.random() < .1) { b.dorme = 0; b.vy -= R(0, 260) * f; b.vx += R(-120, 120) * f; }
-    if (f >= .85 && !s.foi) { s.foi = 1; s.agita = 0; const y = M + s.topo, X = M + 240; T.cx = X; T.cy = y; T.corClarao = k[0]; T.clarao = .8; T.treme = 15; for (const b of s.b) { const a = -1.5708 + R(-.62, .62), v = R(700, 1500); T.por({ x: M + b.x, y: Math.min(M + b.y, y + 60), vx: Math.cos(a) * v, vy: Math.sin(a) * v, im: b.im, r: b.r, gira: R(-7, 7), g: 1700, v: R(1.3, 2.1), t: -R(.35) }); } s.b = []; T.papeis(X, y, 60, k, 900, .9); T.moedas(X, y, 26, 1000); T.anel(X, y, 330, k[0], 20, .8, 0, .5); T.anel(X, y, 230, '#ffffff', 9, .7, .12, .5); if (c.o.som && c.toca) Som.impacto(4); }
-    if (f > 4.6) { s.festa = 0; s.foi = 0; s.total = 0; n.classList.remove('encheu'); txt(n, '.tit', c.o.titulo); txt(n, '.quantos', '0'); }
+  const s = n._s, T = n._t, k = [c.o.cor, c.o.cor2, '#ffffff'], MX = M + n._l; s.t += dt; s.atraso -= dt; s.luz = k[0];
+  if (!s.festa && s.espera.length && s.atraso <= 0) { solta(n, c, s, s.espera.shift()); s.atraso = s.espera.length > 12 ? .06 : .13; }
+  if (!s.festa && s.quando !== 'festa') {
+    if (peso(s) > s.cabeTudo || s.quando === 'dentro' && s.b.some(b => b.idade > 1.4 && b.y < s.topo + 26)) encolhe(s, 1 - dt * .16);
+    if (s.b.length > TETO) { const b = s.b.find(b => !b.some); if (b) b.some = 1; } for (const b of s.b) if (b.some) b.r *= Math.exp(-dt * 9); if (s.b.some(b => b.some && b.r < 3)) { s.b = s.b.filter(b => !b.some || b.r >= 3); for (const b of s.b) b.dorme = b.calma = 0; }
   }
-  g.save(); g.translate(M, M); g.save(); g.translate(X + R(-1, 1) * tr, 520); g.rotate(R(-1, 1) * tr * .0016 + Math.sin(s.t * 40) * s.pulso * .003); g.translate(-X, -520); if (s.brilha) T.brilho(X, 330, 300, k[0], s.brilha);
-  g.drawImage(s.v[0], 0, 0); for (const b of s.b) { const im = b.im, q = b.r * 2.36 / Math.max(im.width, im.height); g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.drawImage(im, -im.width * q / 2, -im.height * q / 2, im.width * q, im.height * q); g.restore(); } g.drawImage(s.v[1], 0, 0); g.restore(); if (s.festa) T.brilho(X, s.topo + 30, 240, k[0], lim(s.festa) * (1 - vai(s.festa, 3.4, 4.6)) * .45); g.restore();
+  let vivo = mexer(s, dt) || s.espera.length > 0; if (s.pulso > .01) { s.pulso *= Math.exp(-dt * 6); vivo = true; }
+  for (const b of s.b) if (!b.caiu && b.y > s.topo - 60 && b.tocou && Math.abs(b.vy) < 140) { b.caiu = 1; s.pulso = Math.min(1, s.pulso + .4); T.estouro(MX + b.x, M + b.y + b.r * .6, 5, k, 220); }
+  if (s.quando === 'festa' && !s.festa && (usado(s) >= .74 && !s.b.some(b => b.idade < .7) || s.b.some(b => b.idade > 1.6 && b.y < s.topo + 34))) festa(n, c, s);
+  let tr = 0; if (s.festa) { s.festa += dt; const f = s.festa; vivo = true; tr = f < SOBE ? ent(f / SOBE) * 7 : 0; s.agita = f < SOBE; if (f < SOBE) for (const b of s.b) { b.dorme = 0; b.vy -= dt * 2300 * lim(f * 1.35) * (1 + R(-.2, .25)); b.vx += R(-60, 60) * f; } volta(n, c, s, f, dt, MX, k); }
+  g.save(); g.translate(MX, M); g.save(); g.translate(X + R(-1, 1) * tr, 520); g.rotate(R(-1, 1) * tr * .0016 + Math.sin(s.t * 40) * s.pulso * .003); g.translate(-X, -520); if (s.brilha) T.brilho(X, 330, 300, k[0], s.brilha);
+  cena(g, s, s.festa || 0); g.restore(); if (s.festa) T.brilho(X, 330, 330, k[0], lim(s.festa / LUZ) * (1 - vai(s.festa, FIM - 1.4, FIM)) * .5); g.restore();
   if (!vivo && !T.p.length && !T.aneis.length && T.clarao < .01) { s.parado = 1; return false; } s.parado = 0; return true;
 }
 const ent = x => x * x;
 /* quando para, o último quadro fica na tela: o motor de partículas apagaria */
-function parar(n, c) { const T = n._t, s = n._s; if (!s.parado) return; const g = T.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W + 2 * M, A + 2 * M); g.setTransform(1, 0, 0, 1, M, M); g.drawImage(s.v[0], 0, 0); for (const b of s.b) { const im = b.im, q = b.r * 2.36 / Math.max(im.width, im.height); g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.drawImage(im, -im.width * q / 2, -im.height * q / 2, im.width * q, im.height * q); g.restore(); } g.drawImage(s.v[1], 0, 0); }
+function parar(n) { const T = n._t, s = n._s; if (!s.parado) return; const g = T.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, T.w, T.a); g.setTransform(1, 0, 0, 1, M + n._l, M); cena(g, s, 0); }
 
 export default {
-  nome: 'Pote de presentes', grupo: 'Presentes', tamanho: [W, A], usa: ['evento', 'toca'], resumo: 'Cada presente cai, bate no vidro e se acomoda. Quando enche, estoura em festa e recomeça.',
+  nome: 'Pote de presentes', grupo: 'Presentes', tamanho: ({ o }) => [W + (o.quando === 'junta' ? 2 * LADO : 0), A], usa: ['evento', 'por_presente', 'toca'], resumo: 'Os presentes da live caem, rolam e vão se acumulando. Quando enche, transborda e o monte cresce em volta.',
   estilos: estilos(), opcoes: [
-    { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'cheio', nome: 'Texto quando enche', tipo: 'texto', padrao: 'Pote cheio!' },
-    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som quando enche', tipo: 'liga', padrao: true },
+    { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'quando', nome: 'Quando encher', tipo: 'escolha', itens: [['junta', 'Transbordar e continuar juntando em volta'], ['dentro', 'Continuar juntando só dentro do pote'], ['festa', 'Festejar e começar de novo']], padrao: 'junta', refaz: true }, { id: 'lembra', nome: 'Ao abrir, já mostrar os presentes desta live', tipo: 'liga', padrao: true }, { id: 'cheio', nome: 'Texto da festa', tipo: 'texto', padrao: 'Pote cheio!' },
+    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som da festa', tipo: 'liga', padrao: true },
   ],
   testes: ['Soltar um presente', 'Soltar 10', 'Encher o pote'],
-  testar(n, c, i, sorteia) { const m = i === 2 ? Math.ceil(c.o.cabe * 1.25) - n._s.b.length : i ? 10 : 1; for (let k = 0; k < Math.max(1, m); k++) this.evento(n, c, { ...sorteia(), id: 'teste' + Math.random(), quantidade: 1 }); },
+  testar(n, c, i, sorteia) { const m = i === 2 ? n._s.quando === 'festa' ? Math.ceil(c.o.cabe * 1.25) - n._s.b.length : 50 : i ? 10 : 1; for (let k = 0; k < Math.max(1, m); k++) this.evento(n, c, { ...sorteia(), id: 'teste' + Math.random(), quantidade: 1 }); },
   criar(c) {
-    const n = h('div.pote', null, h('div.rotulo.caixa', null, h('span.tit.corta'), h('b.quantos', null, '0'))), t = n._t = new Tela(W + 2 * M, A + 2 * M, (g, dt) => quadro(n, c, g, dt)); n._s = { b: [], espera: [], atraso: 0, pulso: 0, t: 0, total: 0, cheios: 0, festa: 0 }; n._vistos = new Map(); n.prepend(t.el); t.borda = 70; t.calmo = 0;
-    const passo = t.passo.bind(t); t.passo = dt => { const segue = passo(dt); if (!segue) parar(n, c); return segue; }; return n;
+    const n = h('div.pote', null, h('div.rotulo.caixa', null, h('span.tit.corta'), h('b.quantos', null, '0')), h('div.conta-f', { hidden: true }, h('b', null, '0'), h('span', null, 'presentes'))), l = n._l = c.o.quando === 'junta' ? LADO : 0, t = n._t = new Tela(W + 2 * l + 2 * M, A + 2 * M, (g, dt) => quadro(n, c, g, dt)); n._s = { b: [], espera: [], atraso: 0, pulso: 0, t: 0, total: 0, cheios: 0, festa: 0, esc: 1, quando: c.o.quando, junta: c.o.quando === 'junta' }; n.style.width = W + 2 * l + 'px'; t.el.style.width = t.w + 'px'; n._vistos = new Map(); n.prepend(t.el); t.borda = 70; t.calmo = 0;
+    const passo = t.passo.bind(t); t.passo = dt => { const segue = passo(dt); if (!segue) parar(n); return segue; }; return n;
   },
   pintar(n, c) {
     const { o } = c, s = n._s, f = FORMAS[o.forma] || FORMAS.pote, k = [c.estilo, o.forma, o.cor, o.cor2, o.fundo, o.texto].join(); if (!s.festa) txt(n, '.tit', o.titulo); n.querySelector('.quantos').hidden = !o.conta;
     if (s.k !== k) { if (s.forma !== o.forma) { for (const b of s.b) { b.y = Math.min(b.y, 300) - 260; b.x = X + (b.x - X) * .3; b.dorme = 0; } } Object.assign(s, { k, forma: o.forma, f, v: vidros(c.estilo, FORMAS[o.forma] ? o.forma : 'pote', o), paredes: paredes(f), topo: f.perfil[0][1], area: area(f), brilha: { neon: .4, magma: .42, vidro: .2, holo: .22 }[c.estilo] || 0 }); }
-    if (s.cabe && s.cabe !== o.cabe) { const q = Math.sqrt(s.cabe / o.cabe); for (const b of s.b) { b.r *= q; b.dorme = b.calma = 0; } } s.cabe = o.cabe; n._t.rodar();
+    if (s.cabe && s.cabe !== o.cabe) { const q = Math.sqrt(s.cabe / o.cabe); for (const b of s.b) { b.r *= q; b.dorme = b.calma = 0; } } s.cabe = o.cabe; chao(s, n._l); if (s.quando === 'dentro') s.cabeTudo = s.area * .74; const pp = Object.keys(c.estado.por_presente || {}).length; if (!s.leu && c.estado.por_presente) { s.leu = 1; if (o.lembra && s.quando !== 'festa' && pp) lembrar(n, c); } /* só a primeira lista: depois, o mesmo presente chega também em evento() */ if (s.tinha && !pp && Date.now() - (s.prova || 0) > 20000) { /* live nova; o fim de um teste não esvazia */ s.b = []; s.total = 0; s.esc = 1; txt(n, '.quantos', '0'); } s.tinha = pp; n._t.rodar();
   },
   async evento(n, c, e) {
-    if (e.tipo !== 'presente') return; const ja = n._vistos.get(e.id) || 0, q = Math.max(0, (e.quantidade || 1) - ja); if (!q) return; if (n._vistos.size > 60) n._vistos.clear(); n._vistos.set(e.id, e.quantidade || 1);
-    const im = await buscar(e.imagem) || caixaPresente, s = n._s; if (n._t.fim) return; const cada = (e.moedas || 0) / Math.max(1, e.quantidade); for (let i = 0; i < Math.min(q, 60 - s.espera.length); i++) s.espera.push({ im, moedas: cada }); n._t.rodar();
+    if (e.tipo !== 'presente') return; const ja = n._vistos.get(e.id) || 0, q = Math.max(0, (e.quantidade || 1) - ja); if (!q) return; if (e.teste || String(e.id).startsWith('teste')) n._s.prova = Date.now(); if (n._vistos.size > 60) n._vistos.clear(); n._vistos.set(e.id, e.quantidade || 1);
+    const im = await buscar(e.imagem) || caixaPresente, s = n._s; if (n._t.fim) return; const cada = (e.moedas || 0) / Math.max(1, e.quantidade); const cai = Math.max(1, Math.min(q, 60 - s.espera.length)); for (let i = 0; i < cai; i++) s.espera.push({ im, moedas: cada, vale: i < cai - 1 ? 1 : q - cai + 1 }); n._t.rodar();
   },
-  largar(n) { n._t.largar(); },
+  largar(n) { clearInterval(n._s.iv); n._t.largar(); },
 };

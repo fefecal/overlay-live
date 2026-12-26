@@ -413,8 +413,8 @@ async fn vozes_detalhes(State(c): State<Contexto>) -> Response {
 }
 
 async fn instaladas(c: &Contexto) -> Result<Vec<voz::Instalada>, String> {
-    let ia = c.voz.ia.clone();
-    let vozes = tokio::task::spawn_blocking(move || voz::listar(&ia)).await;
+    let fora = c.voz.fora.clone();
+    let vozes = tokio::task::spawn_blocking(move || voz::listar(&fora)).await;
     vozes.map_err(|e| e.to_string())?
 }
 
@@ -447,8 +447,8 @@ async fn ouvir(State(c): State<Contexto>, Json(prova): Json<Prova>) -> Response 
         tom: prova.tom,
         ..Default::default()
     };
-    let ia = c.voz.ia.clone();
-    let feito = tokio::task::spawn_blocking(move || voz::sintetizar(&ia, &texto, &jeito)).await;
+    let fora = c.voz.fora.clone();
+    let feito = tokio::task::spawn_blocking(move || voz::sintetizar(&fora, &texto, &jeito)).await;
     match feito.map_err(|e| e.to_string()).and_then(|f| f) {
         Ok(audio) => ([(header::CONTENT_TYPE, "audio/wav")], audio).into_response(),
         Err(erro) => recusar(&erro),
@@ -475,6 +475,8 @@ async fn abrir(Json(dados): Json<Value>) -> Response {
             abrir_fora("https://console.cloud.google.com/apis/credentials".as_ref())
         }
         Some("voicemod_chave") => abrir_fora("https://voicemod.typeform.com/to/Zh5ZHRED".as_ref()),
+        Some("eleven_conta") => abrir_fora("https://elevenlabs.io/".as_ref()),
+        Some("eleven_chave") => abrir_fora("https://elevenlabs.io/app/settings/api-keys".as_ref()),
         Some("google_console") => abrir_fora("https://console.cloud.google.com/".as_ref()),
         _ => recusar("site desconhecido"),
     }

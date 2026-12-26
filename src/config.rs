@@ -50,6 +50,7 @@ pub struct Config {
     pub jogos: Jogos,
     pub minecraft: Minecraft,
     pub voicemod: Voicemod,
+    pub elevenlabs: Elevenlabs,
     pub tikfinity: Tikfinity,
 }
 
@@ -90,6 +91,7 @@ impl Default for Config {
             jogos: Jogos::default(),
             minecraft: Minecraft::default(),
             voicemod: Voicemod::default(),
+            elevenlabs: Elevenlabs::default(),
             tikfinity: Tikfinity::default(),
         }
     }
@@ -261,6 +263,15 @@ impl Config {
                     antes
                 };
                 self.voicemod = novo;
+                Ok(())
+            }
+            "elevenlabs" => {
+                let guardada = valor.get("chave").is_none();
+                let guardada = guardada.then(|| self.elevenlabs.chave.clone());
+                let mut novo = Elevenlabs::default();
+                ler(&mut novo, valor)?;
+                novo.chave = guardada.unwrap_or_else(|| novo.chave.trim().to_owned());
+                self.elevenlabs = novo;
                 Ok(())
             }
             "obs" => {
@@ -954,6 +965,9 @@ pub struct Voz {
     pub acelera: bool,
     /// Cada pessoa com uma das vozes instaladas, sempre a mesma.
     pub sortear: bool,
+    pub risada: Risada,
+    /// "(sussurro)" e parecidos mudam o jeito, nas vozes que obedecem.
+    pub jeitos: bool,
     pub filtros: Filtros,
     pub bloqueio: Bloqueio,
     pub trocas: Vec<Troca>,
@@ -979,6 +993,8 @@ impl Default for Voz {
             max_fila: 6,
             acelera: true,
             sortear: false,
+            risada: Risada::default(),
+            jeitos: true,
             filtros: Filtros::default(),
             bloqueio: Bloqueio::default(),
             trocas: Vec::new(),
@@ -986,6 +1002,18 @@ impl Default for Voz {
             agradecer: Agradecer::default(),
         }
     }
+}
+
+/// Quando um comentário faz a voz rir.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Risada {
+    Nunca,
+    /// Quem escreve "(risada)".
+    #[default]
+    Pedida,
+    /// Também "kkkk", "hahaha" e "rsrs".
+    Letras,
 }
 
 /// O que sai do comentário antes de ler. Ligado tira.
@@ -2329,6 +2357,17 @@ pub struct Voicemod {
     pub ligado: bool,
     /// Fica só no arquivo da configuração.
     pub chave: String,
+}
+
+/// A conta da pessoa na ElevenLabs. Não muda com o perfil.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Elevenlabs {
+    pub ligado: bool,
+    /// Fica só no arquivo da configuração.
+    pub chave: String,
+    /// Usa o modelo que gasta menos, em vez do que mais se expressa.
+    pub economico: bool,
 }
 
 /// Atender os programas feitos para o TikFinity. Não muda com o perfil, e começa

@@ -14,6 +14,7 @@ use crate::config::{
     Acao, AoBater, Config, FimDeJogo, Gatilho, Quem, Regra, Tela, TipoMeta, VozDePessoa,
 };
 use crate::correio::{Carta, De};
+use crate::eleven;
 use crate::evento::{Evento, Tipo, nome_do_presente};
 use crate::falas::{Fala, Falas, Jeito, limpar_nome, limpar_texto};
 use crate::musica;
@@ -115,9 +116,10 @@ pub enum Parte {
     VozIa,
     Voicemod,
     Tikfinity,
+    Eleven,
 }
 
-pub const PARTES: [(Parte, &str); 34] = [
+pub const PARTES: [(Parte, &str); 35] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -152,6 +154,7 @@ pub const PARTES: [(Parte, &str); 34] = [
     (Parte::VozIa, "voz_ia"),
     (Parte::Voicemod, "voicemod"),
     (Parte::Tikfinity, "tikfinity"),
+    (Parte::Eleven, "elevenlabs"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -265,6 +268,7 @@ pub struct Motor {
     voz_ia: vozia::Situacao,
     voicemod: voicemod::Situacao,
     tikfinity: tikfinity::Situacao,
+    eleven: eleven::Situacao,
     sujas: u64,
     saidas: Vec<Saida>,
     /// O que precisa ir para o disco.
@@ -348,6 +352,11 @@ impl Motor {
         config["voicemod"] = json!({
             "ligado": voicemod.ligado, "tem_chave": !voicemod.chave.is_empty(),
         });
+        let eleven = &self.config.elevenlabs;
+        config["elevenlabs"] = json!({
+            "ligado": eleven.ligado, "tem_chave": !eleven.chave.is_empty(),
+            "economico": eleven.economico,
+        });
         let contas = &self.config.contas;
         config["contas"] = json!({
             "spotify": {
@@ -426,6 +435,7 @@ impl Motor {
             Parte::VozIa => json!(self.voz_ia),
             Parte::Voicemod => json!(self.voicemod),
             Parte::Tikfinity => json!(self.tikfinity),
+            Parte::Eleven => json!(self.eleven),
             Parte::Agradecer => json!(self.sessao.agradecer),
             Parte::PorPresente => json!(self.sessao.por_presente),
             Parte::Sequencia => json!(self.sessao.sequencia),
@@ -606,6 +616,11 @@ impl Motor {
     pub fn voz_ia_mudou(&mut self, situacao: vozia::Situacao) {
         self.voz_ia = situacao;
         self.sujar(Parte::VozIa);
+    }
+
+    pub fn eleven_mudou(&mut self, situacao: eleven::Situacao) {
+        self.eleven = situacao;
+        self.sujar(Parte::Eleven);
     }
 
     pub fn publico(&mut self, quantos: u64, agora: u64) {

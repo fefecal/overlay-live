@@ -5,8 +5,10 @@ mod alertas;
 mod config;
 mod correio;
 mod disco;
+mod eleven;
 mod evento;
 mod falas;
+mod jeitos;
 mod minecraft;
 mod mods;
 mod motor;
@@ -14,6 +16,7 @@ mod musica;
 mod nucleo;
 mod obs;
 mod periodos;
+mod risada;
 mod servidor;
 mod sessao;
 mod teclado;
@@ -92,7 +95,13 @@ async fn ligar(
     let pasta = disco::pasta_padrao();
     let disco = Disco::novo(pasta.clone())?;
     let usuario = disco.config().usuario;
-    let voz = voz::Voz::nova(comandos.clone(), vozia::Ia::nova(pasta.join("vozes-ia")))?;
+    let voz = voz::Voz::nova(
+        comandos.clone(),
+        voz::DeFora {
+            ia: vozia::Ia::nova(pasta.join("vozes-ia")),
+            eleven: eleven::Eleven::nova(),
+        },
+    )?;
     ouvinte.set_nonblocking(true)?;
     let ouvinte = tokio::net::TcpListener::from_std(ouvinte)?;
     let contexto = servidor::Contexto {

@@ -122,7 +122,13 @@ export const Voz = {
   parar() { vezDeOuvir++; const fim = ouvindo; calarFala(); fim?.(); },
   get falas() { return Live.estado.falas || { falando: null, espera: [], recusadas: [], erro: '', muda: false }; },
   get ia() { return Live.estado.voz_ia; }, acaoIa: oque => acao('voz_ia_' + oque),
-  escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia'].includes(m.n))) f(Voz.falas); }),
+  /* a conta da ElevenLabs: a chave nunca volta */
+  eleven: {
+    ler: () => ({ ...config.elevenlabs }), get agora() { return Live.estado.elevenlabs || { estado: 'desligado', mensagem: '', vozes: 0, usadas: 0, limite: 0 }; }, atualizar: () => acao('eleven_atualizar'),
+    gravar({ chave, ...v }) { const { tem_chave, ...c } = { ...config.elevenlabs, ...v }; config.elevenlabs = { ...c, tem_chave: chave === undefined ? tem_chave : !!chave }; return pedir('config/elevenlabs', { ...c, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
+  },
+  abrirSite: site => pedir('abrir', { site }),
+  escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs'].includes(m.n))) f(Voz.falas); }),
   acao: (nome, dados) => acao(nome, dados),
   /* quem apareceu há pouco, do mais recente para o mais antigo */
   gente() { const m = new Map(); for (const e of [...Live.historico].reverse()) if (e.usuario && !m.has(e.usuario)) m.set(e.usuario, { usuario: e.usuario, nome: e.nome, foto: e.foto }); return [...m.values()]; },
@@ -225,7 +231,7 @@ export const Dinamicas = {
   ler: secao => structuredClone(config[secao]), gravar(secao, v) { gravar(secao, v); dinamicasNasPrevias(); },
   agora: parte => Live.estado[parte], escutar: (nomes, f) => partes([nomes].flat(), f),
   /* nestas a própria página mostra o erro, ao lado do campo */
-  acao: (nome, dados) => ['spotify_conectar', 'spotify_sair', 'youtube_chave', 'musica_link', 'minecraft_testar', 'voicemod_fazer', 'voz_ia_apagar'].includes(nome) ? acao(nome, dados) : acao(nome, dados).catch(falhou), abrirSite: site => abrirSite(site),
+  acao: (nome, dados) => ['spotify_conectar', 'spotify_sair', 'youtube_chave', 'musica_link', 'minecraft_testar', 'voicemod_fazer', 'voz_ia_apagar', 'eleven_atualizar'].includes(nome) ? acao(nome, dados) : acao(nome, dados).catch(falhou), abrirSite: site => abrirSite(site),
   pessoas: ({ busca = '', ordem = 'pontos', pagina = 0 } = {}) => pedir('pessoas?' + new URLSearchParams({ busca, ordem, pagina }), undefined, 'GET'),
   extrato: usuario => pedir('pessoas/extrato?' + new URLSearchParams({ usuario }), undefined, 'GET'),
   provar: (oque, como, quantos) => oque === 'jogo' && provarJogo(como, quantos),

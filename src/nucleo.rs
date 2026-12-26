@@ -15,6 +15,7 @@ use crate::acervo::{self, Passes, Volta};
 use crate::config::{self, Camada, Config, Gatilho, Overlay};
 use crate::correio::{self, De};
 use crate::disco::Disco;
+use crate::eleven;
 use crate::evento::Evento;
 use crate::minecraft;
 use crate::motor::acoes;
@@ -80,6 +81,7 @@ pub enum Comando {
     /// As vozes de IA estão descendo, prontas ou falharam.
     VozIa(vozia::Situacao),
     Voicemod(voicemod::Situacao),
+    Eleven(eleven::Situacao),
     /// De quem fala com o app pensando que ele é o TikFinity.
     Tikfinity(tikfinity::Recado),
     /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
@@ -126,6 +128,8 @@ struct Nucleo {
     atalhos: Vec<Atalho>,
     obs: Option<Ligacao<config::Obs, obs::Pedido>>,
     voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
+    /// Lendo a conta da ElevenLabs.
+    eleven: Option<AbortHandle>,
     /// Atendendo os programas feitos para o TikFinity.
     tikfinity: Option<Atendimento>,
     musica: Option<std::sync::mpsc::Sender<musica::Pedido>>,
@@ -207,6 +211,7 @@ pub async fn rodar(
         atalhos: Vec::new(),
         obs: None,
         voicemod: None,
+        eleven: None,
         tikfinity: None,
         musica: None,
         passes: Passes::default(),
@@ -218,12 +223,13 @@ pub async fn rodar(
     n.registrar_atalhos();
     n.ligar_obs(false);
     n.ligar_voicemod(false);
+    n.ligar_eleven();
     n.ligar_tikfinity();
     n.ligar_musica();
     n.motor.fuso = crate::uso::fuso();
     n.motor.abriu(agora());
     n.motor.conferir_minecraft();
-    n.motor.voz_ia_mudou(n.voz.ia.situacao());
+    n.motor.voz_ia_mudou(n.voz.fora.ia.situacao());
     n.cumprir();
     let inicio = Instant::now();
     let hora_inicio = agora();
@@ -357,6 +363,7 @@ impl Nucleo {
                     self.motor.voicemod_mudou(situacao);
                 }
             }
+            Comando::Eleven(situacao) => self.motor.eleven_mudou(situacao),
             Comando::Tikfinity(recado) => self.do_tikfinity(recado, hora),
             // Pode chegar uma última depois de desligar.
             Comando::Musica(situacao) => {
@@ -440,6 +447,9 @@ impl Nucleo {
                 if secao == "voicemod" {
                     self.ligar_voicemod(!self.motor.voicemod_ligado());
                 }
+                if secao == "elevenlabs" {
+                    self.ligar_eleven();
+                }
                 if secao == "tikfinity" {
                     self.ligar_tikfinity();
                 }
@@ -466,6 +476,7 @@ impl Nucleo {
                     None => self.ligar_voicemod(true),
                 }
             }
+            Pedido::Acao(nome, _) if nome == "eleven_atualizar" => self.ligar_eleven(),
             Pedido::Acao(nome, _) if nome == "tikfinity_testar" => {
                 let ouvindo = self.alguem_ouve();
                 let atendimento = self.tikfinity.as_mut().filter(|_| ouvindo);
@@ -675,7 +686,7 @@ impl Nucleo {
             }
             baixando.abort();
         }
-        let ia = self.voz.ia.clone();
+        let ia = self.voz.fora.ia.clone();
         let situacao = match pedido {
             vozia::Pedido::Baixar => {
                 let tarefa = tokio::spawn(ia.baixar(self.comandos.clone()));
@@ -862,6 +873,23 @@ impl Nucleo {
             }
         });
         self.motor.voicemod_mudou(Default::default());
+    }
+
+    fn ligar_eleven(&mut self) {
+        if let Some(antes) = self.eleven.take() {
+            antes.abort();
+        }
+        let config = self.motor.config.elevenlabs.clone();
+        let eleven = self.voz.fora.eleven.clone();
+        let mut situacao = eleven::Situacao::default();
+        if config.ligado {
+            situacao.estado = eleven::Estado::Conectando;
+            let tarefa = tokio::spawn(eleven.ligar(config, self.comandos.clone()));
+            self.eleven = Some(tarefa.abort_handle());
+        } else {
+            eleven.desligar();
+        }
+        self.motor.eleven_mudou(situacao);
     }
 
     /// Manda ao Windows as teclas de atalho, se alguma mudou.
