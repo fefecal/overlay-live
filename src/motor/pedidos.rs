@@ -321,6 +321,13 @@ impl Motor {
             return Err("escreva o nome da música".into());
         }
         let config = &self.config.musica;
+        let liberadas = &self.config.voz.bloqueio.liberadas;
+        if config.sem_explicita
+            && !texto.starts_with("https://")
+            && crate::proibidas::achar(&texto, liberadas).is_some()
+        {
+            return Err("esse pedido tem palavra proibida".into());
+        }
         let pedidos = &self.comunidade.toca.pedidos;
         if pedidos.len() >= config.max_fila.clamp(1, 200) as usize {
             return Err("a fila de músicas está cheia".into());
@@ -440,6 +447,12 @@ impl Motor {
         match volta {
             Volta::Achou(id, achado) => {
                 let max = self.config.musica.max_minutos;
+                let limpa = self.config.musica.sem_explicita;
+                let liberadas = self.config.voz.bloqueio.liberadas.clone();
+                let impropria = |a: &Achada| {
+                    let nome = format!("{} {}", a.titulo, a.artista);
+                    limpa && (a.explicita || crate::proibidas::achar(&nome, &liberadas).is_some())
+                };
                 let Ok(p) = self.pedido_da_fila(&id) else {
                     return;
                 };
@@ -450,6 +463,10 @@ impl Motor {
                     Ok(Some(a)) if max > 0 && a.duracao > max * 60 => {
                         p.achada = Some(a);
                         (Passo::NaoAchei, format!("passa de {max} minutos"))
+                    }
+                    // Sem guardar o que achou: o nome não pode ir parar na tela.
+                    Ok(Some(a)) if impropria(&a) => {
+                        (Passo::NaoAchei, "música explícita: não entrou".into())
                     }
                     Ok(Some(a)) => {
                         p.achada = Some(a);

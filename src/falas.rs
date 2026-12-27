@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::config::{self, ModoBloqueio, Risada};
 use crate::evento::{Evento, Tipo};
 use crate::jeitos;
+use crate::proibidas;
 use crate::risada;
 
 const MAX_AGRADECIMENTOS: usize = 12;
@@ -253,6 +254,16 @@ pub fn limpar_texto(texto: &str, voz: &config::Voz) -> Result<String, &'static s
         }
         limpo = sem;
     }
+    let liberadas = &voz.bloqueio.liberadas;
+    if voz.bloqueio.lista_pronta && proibidas::achar(&limpo, liberadas).is_some() {
+        if voz.bloqueio.modo == ModoBloqueio::Pular {
+            return Err("tem palavra bloqueada");
+        }
+        limpo = proibidas::tirar(&limpo, liberadas);
+        if !limpo.chars().any(char::is_alphanumeric) {
+            return Err("tem palavra bloqueada");
+        }
+    }
     let curto = cortar(&limpo, voz.max_letras.clamp(10, 400));
     Ok(pronuncia(curto, voz))
 }
@@ -269,9 +280,21 @@ fn cortar(texto: &str, max: usize) -> &str {
     }
 }
 
+/// Diz se não pode aparecer na tela da live.
+pub fn improprio(texto: &str, voz: &config::Voz) -> bool {
+    let b = &voz.bloqueio;
+    let dela = b.palavras.iter().map(|p| (p, "")).collect();
+    (b.lista_pronta && proibidas::achar(texto, &b.liberadas).is_some())
+        || trocar_palavras(texto, dela).is_some()
+}
+
 /// Nome de quem falou, sem enfeites que a voz soletraria.
 pub fn limpar_nome(nome: &str, voz: &config::Voz) -> String {
     let limpo = sem_emojis(nome);
+    let b = &voz.bloqueio;
+    if b.lista_pronta && proibidas::achar(&limpo, &b.liberadas).is_some() {
+        return "Alguém".into();
+    }
     let limpo = limpo.trim_matches(|c: char| !c.is_alphanumeric());
     if limpo.is_empty() {
         return "Alguém".into();

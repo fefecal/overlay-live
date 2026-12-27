@@ -31,6 +31,8 @@ pub struct Achada {
     pub duracao: u32,
     /// `spotify:track:…` ou o número do vídeo.
     pub endereco: String,
+    /// O Spotify marca assim; no YouTube, é vídeo só para maiores.
+    pub explicita: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -284,6 +286,7 @@ fn do_spotify(v: &Value) -> Option<Achada> {
         capa: foto(capa.and_then(|c| c["url"].as_str())),
         duracao: u32::try_from(v["duration_ms"].as_u64().unwrap_or(0) / 1_000).unwrap_or(0),
         endereco: endereco.to_owned(),
+        explicita: v["explicit"] == json!(true),
     })
 }
 
@@ -468,6 +471,7 @@ async fn procurar_no_youtube(chave: &str, texto: &str) -> Result<Option<Achada>,
         capa: foto(v["snippet"]["thumbnails"]["medium"]["url"].as_str()),
         duracao: duracao(v["contentDetails"]["duration"].as_str().unwrap_or_default()),
         endereco: numero,
+        explicita: v["contentDetails"]["contentRating"]["ytRating"] == json!("ytAgeRestricted"),
     }))
 }
 
@@ -498,6 +502,7 @@ async fn pelo_link(numero: &str) -> Result<Option<Achada>, String> {
         capa: foto(v["thumbnail_url"].as_str()),
         duracao: 0,
         endereco: numero.to_owned(),
+        explicita: false,
     }))
 }
 

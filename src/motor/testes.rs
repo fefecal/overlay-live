@@ -2243,3 +2243,38 @@ fn programas_sabem_se_a_live_esta_no_ar() {
     m.live_acabou(0);
     assert_eq!(m.ao_vivo(), Some(false));
 }
+
+#[test]
+fn musica_explicita_nao_entra_e_chat_improprio_sai_dos_overlays() {
+    use crate::acervo::{Achada, Volta};
+    let mut m = comunidade();
+    let cliente = "0123456789abcdef0123456789abcdef";
+    m.acao("spotify_conectar", &json!({"cliente": cliente}), 0)
+        .unwrap();
+    m.entrou_no_spotify(cliente.into(), Ok("segredo".into()));
+    diz(&mut m, "ana", "!pedir nome normal", 1);
+    let id = m.parte_musica()["fila"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let pesada = Achada {
+        explicita: true,
+        ..achada("Faixa Pesada", 200)
+    };
+    m.encomenda_voltou(Volta::Achou(id, Ok(Some(pesada))), 0);
+    let parte = m.parte_musica();
+    assert_eq!(parte["fila"][0]["motivo"], "música explícita: não entrou");
+    assert!(!parte.to_string().contains("Faixa Pesada"));
+    assert!(
+        m.acao("musica_pedir", &json!({"texto": "porra de musica"}), 0)
+            .is_err()
+    );
+
+    m.saidas();
+    m.evento(de(Tipo::Comentario, "bia", "que p0rra"), 200_000);
+    let marcado = m.saidas().into_iter().any(|s| match s {
+        Saida::Todos(_, t) => t.contains("\"oculto\":true"),
+        _ => false,
+    });
+    assert!(marcado);
+}

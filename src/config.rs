@@ -1041,11 +1041,26 @@ impl Default for Filtros {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bloqueio {
+    /// As do app, somadas às dela.
+    pub lista_pronta: bool,
+    /// Da lista do app, o que a pessoa deixa passar.
+    pub liberadas: Vec<String>,
     pub palavras: Vec<String>,
     pub modo: ModoBloqueio,
+}
+
+impl Default for Bloqueio {
+    fn default() -> Self {
+        Self {
+            lista_pronta: true,
+            liberadas: Vec::new(),
+            palavras: Vec::new(),
+            modo: ModoBloqueio::default(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1869,6 +1884,8 @@ pub enum Responde {
 #[serde(default)]
 pub struct Musica {
     pub ligado: bool,
+    /// Recusa música marcada como explícita ou com palavra da lista no nome.
+    pub sem_explicita: bool,
     /// Pedido espera a pessoa deixar.
     pub aprovar: bool,
     pub max_fila: u32,
@@ -2150,6 +2167,7 @@ impl Default for Musica {
     fn default() -> Self {
         Self {
             ligado: false,
+            sem_explicita: true,
             aprovar: false,
             max_fila: 30,
             max_pessoa: 2,

@@ -16,6 +16,7 @@ mod musica;
 mod nucleo;
 mod obs;
 mod periodos;
+mod proibidas;
 mod risada;
 mod servidor;
 mod sessao;

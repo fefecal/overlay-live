@@ -136,7 +136,7 @@ function metaEm(q, onde) {
   const m = metaDaProva(q), valor = Math.round(m.de + (m.alvo - m.de) * onde);
   return q.id ? ['metas', (estado.metas || []).map(x => x.id === q.id ? { ...x, valor, batida: false } : x)] : ['numeros', { ...estado.numeros, [q.conta]: valor }];
 }
-const guardar = e => { conversa.push(e); if (conversa.length > 30) conversa.shift(); };
+const guardar = e => { if (e.oculto) return; conversa.push(e); if (conversa.length > 30) conversa.shift(); };
 
 function ligar() {
   ws = new WebSocket(`ws://${location.host}/ws?link=${encodeURIComponent(link)}&quer=${pedido}`);

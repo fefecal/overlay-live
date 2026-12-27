@@ -17,7 +17,7 @@ use crate::config::{
 use crate::correio::{Carta, De};
 use crate::eleven;
 use crate::evento::{Evento, Tipo, nome_do_presente};
-use crate::falas::{DoBotao, Fala, Falas, Jeito, limpar_nome, limpar_texto};
+use crate::falas::{DoBotao, Fala, Falas, Jeito, improprio, limpar_nome, limpar_texto};
 use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
@@ -333,7 +333,8 @@ impl Motor {
         }
         // Sempre por último: é o sinal de que a página já tem tudo.
         let serve = |e: &&Evento| quer & assunto_do_evento(e.tipo) != 0;
-        let historico: Vec<_> = self.historico.iter().filter(serve).collect();
+        let historico = self.historico.iter().filter(serve);
+        let historico: Vec<_> = historico.map(|e| self.para_pagina(e)).collect();
         tudo.push(json!({"t": "historico", "v": historico}).to_string());
         tudo
     }
@@ -1249,12 +1250,22 @@ impl Motor {
     }
 
     /// Manda o evento às páginas e guarda no histórico do painel.
+    /// O painel mostra tudo; os overlays pulam o que vem marcado.
+    fn para_pagina(&self, e: &Evento) -> serde_json::Value {
+        let mut v = serde_json::to_value(e).unwrap_or_default();
+        let voz = &self.config.voz;
+        if e.tipo == Tipo::Comentario && improprio(&format!("{} {}", e.nome, e.texto), voz) {
+            v["oculto"] = true.into();
+        }
+        v
+    }
+
     fn publicar(&mut self, e: &Evento) {
         // Entradas são muitas e nenhuma página mostra: só servem às regras.
         if e.tipo == Tipo::Entrar {
             return;
         }
-        let mensagem = json!({"t": "evento", "v": e}).to_string();
+        let mensagem = json!({"t": "evento", "v": self.para_pagina(e)}).to_string();
         let assunto = assunto_do_evento(e.tipo);
         self.saidas.push(Saida::Todos(assunto, mensagem));
         if e.teste {
