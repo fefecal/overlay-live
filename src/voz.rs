@@ -18,6 +18,9 @@ use crate::vozia::Ia;
 const MAX_PRONTAS: usize = 4;
 /// O motor pede uma fala por vez; sobra lugar para as que foram puladas.
 const MAX_ESPERA: usize = 6;
+/// Frases dos botões da mesa de sons, que se repetem: guardadas, saem na hora
+/// e não gastam a conta outra vez.
+const MAX_GUARDADAS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Instalada {
@@ -58,13 +61,14 @@ impl Voz {
             .name("voz".into())
             .stack_size(512 * 1024)
             .spawn(move || {
+                let mut guardadas = VecDeque::new();
                 while let Ok(fala) = chegando.recv() {
-                    let feito = sintetizar(&fora, &fala.texto, &fala.jeito);
+                    let feito = da_vez(&fora, &fala, &mut guardadas);
                     let Some(voz) = fraca.upgrade() else { return };
                     let aviso = match feito {
                         Ok(audio) => {
                             let ms = duracao_ms(&audio);
-                            voz.guardar(fala.id, audio.into());
+                            voz.guardar(fala.id, audio);
                             Comando::Falou(fala.id, ms)
                         }
                         Err(erro) => Comando::NaoFalou(fala.id, erro),
@@ -99,10 +103,36 @@ impl Voz {
     }
 }
 
+type Guardada = (String, Jeito, Bytes);
+
+fn da_vez(fora: &DeFora, fala: &Fala, guardadas: &mut VecDeque<Guardada>) -> Result<Bytes, String> {
+    let mesma = |g: &&Guardada| g.0 == fala.texto && g.1 == fala.jeito;
+    if fala.do_botao.is_some()
+        && let Some(guardada) = guardadas.iter().find(mesma)
+    {
+        return Ok(guardada.2.clone());
+    }
+    let (audio, reserva) = com_reserva(fora, &fala.texto, &fala.jeito)?;
+    let audio = Bytes::from(audio);
+    // A de reserva não fica: a voz escolhida pode voltar.
+    if fala.do_botao.is_some() && !reserva {
+        guardadas.truncate(MAX_GUARDADAS - 1);
+        guardadas.push_front((fala.texto.clone(), fala.jeito.clone(), audio.clone()));
+    }
+    Ok(audio)
+}
+
 pub fn sintetizar(fora: &DeFora, texto: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
+    com_reserva(fora, texto, jeito).map(|(audio, _)| audio)
+}
+
+/// O áudio, e se ele saiu numa voz que não é a pedida.
+fn com_reserva(fora: &DeFora, texto: &str, jeito: &Jeito) -> Result<(Vec<u8>, bool), String> {
     let instaladas = listar(fora)?;
     let voz = escolher(&instaladas, jeito).ok_or("O Windows não tem nenhuma voz instalada.")?;
-    com_risada(fora, texto, voz, jeito).or_else(|erro| {
+    let outra = !jeito.voz.is_empty() && voz.nome != jeito.voz;
+    let feito = com_risada(fora, texto, voz, jeito).map(|audio| (audio, outra));
+    feito.or_else(|erro| {
         // A live não fica muda porque uma voz falhou: tenta a de IA e, por
         // último, a do Windows.
         let resta = |v: &&Instalada| !v.conta && (voz.conta && v.ia || !v.ia);
@@ -120,7 +150,8 @@ pub fn sintetizar(fora: &DeFora, texto: &str, jeito: &Jeito) -> Result<Vec<u8>, 
         ];
         let mut outras = outras.into_iter().flatten();
         let feito = |v| (v != voz).then(|| com_risada(fora, texto, v, jeito).ok())?;
-        outras.find_map(feito).ok_or(erro)
+        let audio = outras.find_map(feito).ok_or(erro)?;
+        Ok((audio, true))
     })
 }
 

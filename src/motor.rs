@@ -11,12 +11,13 @@ use self::contas::{Clube, Membro, publico};
 use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
 use crate::alertas::{Alerta, Fila, nivel};
 use crate::config::{
-    Acao, AoBater, Config, FimDeJogo, Gatilho, Quem, Regra, Tela, TipoMeta, VozDePessoa,
+    Acao, AoBater, BotaoDeSom, Config, FimDeJogo, Gatilho, NoVoicemod, Quem, Regra, Tela,
+    TipoDeBotao, TipoMeta, VozDePessoa,
 };
 use crate::correio::{Carta, De};
 use crate::eleven;
 use crate::evento::{Evento, Tipo, nome_do_presente};
-use crate::falas::{Fala, Falas, Jeito, limpar_nome, limpar_texto};
+use crate::falas::{DoBotao, Fala, Falas, Jeito, limpar_nome, limpar_texto};
 use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
@@ -35,6 +36,8 @@ const COMBO_MS: u64 = 8_000;
 const CURTIDAS_MS: u64 = 5_000;
 const HISTORICO: usize = 60;
 const MAX_VISTOS: usize = 4_000;
+/// Letras da frase de um botão da mesa de sons.
+const MAX_FRASE: usize = 300;
 
 /// Pedidos do motor para quem fala com o mundo.
 #[derive(Debug, PartialEq)]
@@ -1483,9 +1486,57 @@ impl Motor {
             imagem: e.imagem.clone(),
             texto,
             jeito,
+            do_botao: None,
         };
         self.falas.por(fala, voz.max_fila.clamp(1, 30));
         self.proxima_fala(agora);
+    }
+
+    /// O painel mostra que o botão da mesa de sons tocou.
+    fn acender(&mut self, botao: &str) {
+        let aviso = json!({"t": "mesa", "v": botao});
+        self.saidas.push(Saida::Painel(aviso.to_string()));
+    }
+
+    /// A frase de um botão da mesa de sons.
+    fn falar_o_botao(&mut self, botao: BotaoDeSom, agora: u64) -> Result<(), String> {
+        let voz = &self.config.voz;
+        let texto: String = botao.texto.chars().take(MAX_FRASE).collect();
+        if texto.trim().is_empty() {
+            return Err("escreva a frase deste botão".into());
+        }
+        if !voz.ligada {
+            return Err("a voz está desligada em Voz do chat".into());
+        }
+        if self.muda {
+            return Err("o som está calado: tire o Calar tudo".into());
+        }
+        let fala = Fala {
+            id: 0,
+            tipo: Tipo::Aviso,
+            usuario: String::new(),
+            nome: String::new(),
+            foto: None,
+            imagem: None,
+            texto,
+            jeito: Jeito {
+                voz: [botao.voz, voz.voz.clone()]
+                    .into_iter()
+                    .find(|v| !v.is_empty())
+                    .unwrap_or_default(),
+                velocidade: voz.velocidade,
+                tom: voz.tom,
+                efeito: voz.efeito.clone(),
+                sorteio: None,
+            },
+            do_botao: Some(DoBotao {
+                id: botao.id,
+                volume: botao.volume,
+            }),
+        };
+        self.falas.por(fala, voz.max_fila.clamp(1, 30));
+        self.proxima_fala(agora);
+        Ok(())
     }
 
     fn proxima_fala(&mut self, agora: u64) {
@@ -1494,10 +1545,14 @@ impl Motor {
         self.sujar_falas();
     }
 
-    /// O áudio ficou pronto; devolve o efeito se ainda é para tocar.
-    pub fn fala_pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<String> {
+    /// O áudio ficou pronto; devolve o efeito e o volume se ainda é para tocar.
+    pub fn fala_pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<(String, Option<u8>)> {
         self.sujar_falas();
-        self.falas.pronta(id, ms, agora)
+        let (efeito, botao) = self.falas.pronta(id, ms, agora)?;
+        if let Some(botao) = &botao {
+            self.acender(&botao.id);
+        }
+        Some((efeito, botao.map(|b| b.volume)))
     }
 
     pub fn fala_falhou(&mut self, id: u64, erro: String, agora: u64) {
@@ -1771,10 +1826,20 @@ impl Motor {
                 let mesa = &self.config.biblioteca.mesa;
                 let botao = mesa.iter().find(|b| dados["id"] == b.id.as_str());
                 let botao = botao.ok_or("esse botão não existe mais")?;
-                let (som, volume) = (botao.som.clone(), botao.volume);
-                let aviso = json!({"t": "mesa", "v": botao.id});
-                self.saidas.push(Saida::Painel(aviso.to_string()));
-                self.tocar(&som, self.volume_do_som(&som, volume), None);
+                let botao = botao.clone();
+                match botao.tipo {
+                    TipoDeBotao::Som => {
+                        self.acender(&botao.id);
+                        let volume = self.volume_do_som(&botao.som, botao.volume);
+                        self.tocar(&botao.som, volume, None);
+                    }
+                    TipoDeBotao::Voicemod => {
+                        self.no_voicemod(NoVoicemod::Som, &botao.qual, 0.0, agora)?;
+                        self.acender(&botao.id);
+                    }
+                    // Este acende quando o áudio fica pronto.
+                    TipoDeBotao::Fala => self.falar_o_botao(botao, agora)?,
+                }
             }
             "som" => {
                 let som = dados["som"].as_str().unwrap_or_default();
@@ -1784,6 +1849,11 @@ impl Motor {
             "parar_sons" => {
                 let parar = r#"{"t":"parar_sons"}"#.to_owned();
                 self.saidas.push(Saida::Todos(AUDIO, parar));
+                self.parar_o_voicemod();
+                if self.falas.parar_botoes() {
+                    self.saidas.push(Saida::CalarFala);
+                }
+                self.proxima_fala(agora);
             }
             "zerar_sessao" => {
                 self.guardar_live();

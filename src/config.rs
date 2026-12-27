@@ -2277,13 +2277,31 @@ pub struct Biblioteca {
     pub mesa: Vec<BotaoDeSom>,
 }
 
-/// Botão que toca um som na live, com ou sem tecla de atalho.
+/// O que o botão da mesa faz.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoDeBotao {
+    #[default]
+    Som,
+    /// Um som do Voicemod aberto no computador.
+    Voicemod,
+    /// Uma frase para a voz falar.
+    Fala,
+}
+
+/// Botão da mesa de sons, com ou sem tecla de atalho.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BotaoDeSom {
     pub id: String,
     pub nome: String,
+    pub tipo: TipoDeBotao,
     pub som: String,
+    /// O `id` do som no Voicemod, que decide o volume dele.
+    pub qual: String,
+    pub texto: String,
+    /// Voz da frase; vazia usa a de "Voz do chat".
+    pub voz: String,
     pub volume: u8,
     pub cor: String,
     /// Como `ctrl+1`; vazio fica sem.
@@ -2295,7 +2313,11 @@ impl Default for BotaoDeSom {
         Self {
             id: String::new(),
             nome: String::new(),
+            tipo: TipoDeBotao::default(),
             som: String::new(),
+            qual: String::new(),
+            texto: String::new(),
+            voz: String::new(),
             volume: 80,
             cor: String::new(),
             tecla: String::new(),

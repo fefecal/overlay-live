@@ -44,6 +44,15 @@ pub struct Fala {
     pub texto: String,
     #[serde(skip)]
     pub jeito: Jeito,
+    #[serde(skip)]
+    pub do_botao: Option<DoBotao>,
+}
+
+/// O botão da mesa de sons que pediu a fala, com o volume dele.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DoBotao {
+    pub id: String,
+    pub volume: u8,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -130,14 +139,15 @@ impl Falas {
         Some(fala)
     }
 
-    /// O áudio ficou pronto. Devolve o efeito, se essa fala ainda é a da vez.
-    pub fn pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<String> {
-        let efeito = self.da_vez(id)?.jeito.efeito.clone();
+    /// O áudio ficou pronto. Devolve o efeito e o botão que a pediu, se essa fala ainda é a da vez.
+    pub fn pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<(String, Option<DoBotao>)> {
+        let fala = self.da_vez(id)?;
+        let (efeito, botao) = (fala.jeito.efeito.clone(), fala.do_botao.clone());
         let dura = duracao(ms, &efeito);
         self.tocando = Some((agora, dura));
         self.fim = agora + dura + RESPIRO_MS;
         self.erro.clear();
-        Some(efeito)
+        Some((efeito, botao))
     }
 
     pub fn falhou(&mut self, id: u64, erro: String) {
@@ -160,6 +170,16 @@ impl Falas {
         }
         self.espera.retain(|f| Some(f.id) != id);
         false
+    }
+
+    /// Tira as frases da mesa de sons; `true` se uma estava tocando.
+    pub fn parar_botoes(&mut self) -> bool {
+        self.espera.retain(|f| f.do_botao.is_none());
+        let tocava = self.falando.as_ref().is_some_and(|f| f.do_botao.is_some());
+        if tocava {
+            self.falando = None;
+        }
+        tocava
     }
 
     pub fn limpar(&mut self) {
@@ -371,6 +391,7 @@ mod testes {
                 velocidade: 1.0,
                 ..Default::default()
             },
+            do_botao: None,
         }
     }
 
@@ -385,7 +406,7 @@ mod testes {
         assert_eq!(um.texto, "um");
         f.por(fala(Tipo::Presente, "obrigado"), 2);
         assert!(f.avancar(true, 100).is_none());
-        assert_eq!(f.pronta(um.id, 1_000, 200), Some(String::new()));
+        assert_eq!(f.pronta(um.id, 1_000, 200), Some((String::new(), None)));
         assert_eq!(f.proximo(), Some(1_450));
         assert_eq!(f.avancar(true, 1_450).unwrap().texto, "obrigado");
         // O áudio de uma fala pulada não toca mais.

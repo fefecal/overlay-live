@@ -340,9 +340,9 @@ impl Nucleo {
                 let _ = resposta.send(self.pedido(pedido, hora));
             }
             Comando::Falou(numero, ms) => {
-                if let Some(efeito) = self.motor.fala_pronta(numero, ms, hora) {
+                if let Some((efeito, volume)) = self.motor.fala_pronta(numero, ms, hora) {
                     let url = format!("/voz/{numero}.wav");
-                    let volume = self.motor.config.voz.volume;
+                    let volume = volume.unwrap_or(self.motor.config.voz.volume);
                     let v = json!({"url": url, "volume": volume, "efeito": efeito});
                     self.para_audio(&json!({"t": "voz", "v": v}).to_string());
                 }

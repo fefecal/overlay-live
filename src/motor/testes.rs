@@ -497,7 +497,7 @@ fn voz_so_le_quem_pode_e_uma_fala_por_vez() {
     m.evento(leo, 0);
     // A da Bia espera a da Ana terminar, e usa a voz dela.
     assert!(falas(&mut m).is_empty());
-    assert_eq!(m.fala_pronta(1, 2_000, 1_000), Some(String::new()));
+    assert_eq!(m.fala_pronta(1, 2_000, 1_000), Some((String::new(), None)));
     assert_eq!(m.proximo(), Some(3_250));
     m.tique(3_250);
     let bia = m.saidas().into_iter().find_map(|s| match s {
@@ -550,6 +550,54 @@ fn mesa_de_sons_toca_e_avisa_o_painel() {
     assert_eq!(som["v"]["volume"], 20);
     assert_eq!(som["v"]["modo"], "junto");
     assert!(m.acao("mesa", &json!({"id": "outro"}), 0).is_err());
+}
+
+#[test]
+fn botao_da_mesa_fala_e_toca_no_voicemod() {
+    use crate::voicemod::{Estado, Item, Pedido, Situacao};
+    let mut m = motor();
+    let mesa = json!({"mesa": [
+        {"id": "f", "tipo": "fala", "texto": "Bora", "voz": "IA Clara", "volume": 40},
+        {"id": "v", "tipo": "voicemod", "qual": "buzina"},
+        {"id": "vazio", "tipo": "fala"}]});
+    m.config.trocar("biblioteca", mesa).unwrap();
+    m.acao("mesa", &json!({"id": "f"}), 0).unwrap();
+    let saidas = m.saidas();
+    let acendeu = Saida::Painel(r#"{"t":"mesa","v":"f"}"#.into());
+    assert!(!saidas.contains(&acendeu));
+    let Some(Saida::Falar(fala)) = saidas.iter().find(|s| matches!(s, Saida::Falar(_))) else {
+        panic!("{saidas:?}")
+    };
+    assert_eq!(
+        (fala.texto.as_str(), fala.jeito.voz.as_str()),
+        ("Bora", "IA Clara")
+    );
+    let (_, volume) = m.fala_pronta(fala.id, 900, 10).unwrap();
+    assert_eq!(volume, Some(40));
+    assert!(m.saidas().contains(&acendeu));
+    m.acao("parar_sons", &Value::Null, 20).unwrap();
+    assert!(m.saidas().contains(&Saida::CalarFala));
+    assert!(m.acao("mesa", &json!({"id": "vazio"}), 30).is_err());
+
+    // Sem o Voicemod, o botão diz por quê e não acende.
+    assert!(m.acao("mesa", &json!({"id": "v"}), 40).is_err());
+    assert!(!m.saidas().iter().any(|s| matches!(s, Saida::Painel(_))));
+    m.voicemod_mudou(Situacao {
+        estado: Estado::Ligado,
+        sons: vec![Item {
+            id: "buzina".into(),
+            pode: true,
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    m.acao("mesa", &json!({"id": "v"}), 50).unwrap();
+    assert!(
+        m.saidas()
+            .contains(&Saida::Voicemod(Pedido::Som("buzina".into())))
+    );
+    m.config.voz.ligada = false;
+    assert!(m.acao("mesa", &json!({"id": "f"}), 60).is_err());
 }
 
 #[test]
