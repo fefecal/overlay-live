@@ -2278,3 +2278,21 @@ fn musica_explicita_nao_entra_e_chat_improprio_sai_dos_overlays() {
     });
     assert!(marcado);
 }
+
+#[test]
+fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
+    for (ligada, quantos) in [(false, 0), (true, 2)] {
+        let mut m = comunidade();
+        let alertas = json!({"ativo": true,
+            "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},
+            "combo": {"ligado": true, "marcos": [100, 1000], "curtidas": ligada}});
+        m.config.trocar("alertas", alertas).unwrap();
+        let mut e = de(Tipo::Curtidas, "ana", "");
+        e.quantidade = 1000;
+        e.teste = true;
+        m.evento(e, 100_000);
+        let atual = m.fila.atual.as_ref().expect("o marco aparece");
+        assert_eq!(atual.quantidade, 1000);
+        assert_eq!(atual.opcoes["marcos"].as_array().unwrap().len(), quantos);
+    }
+}

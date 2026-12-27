@@ -882,7 +882,23 @@ impl Motor {
             return;
         }
         let combo = &self.config.alertas.combo;
-        let marcos: &[f64] = if combo.ligado { &combo.marcos } else { &[] };
+        // Só presente faz combo. Nos outros, a cena só entra se a pessoa pediu
+        // e a conta é exatamente a que a cena mostra.
+        let mut quantidade = e.quantidade;
+        let marcos: &[f64] = match e.tipo {
+            Tipo::Presente if combo.presentes && combo.ligado => &combo.marcos,
+            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000) => {
+                &[100.0, 1_000.0]
+            }
+            Tipo::Seguir if combo.seguidores => match self.sessao.numeros.seguidores {
+                n @ (100 | 1_000) if !e.teste => {
+                    quantidade = n as u32;
+                    &[100.0, 1_000.0]
+                }
+                _ => &[],
+            },
+            _ => &[],
+        };
         let alerta = Alerta {
             id: id.to_owned(),
             combo: e.id.clone(),
@@ -900,7 +916,7 @@ impl Motor {
             foto: e.foto.clone(),
             presente: e.presente.clone(),
             imagem: e.imagem.clone(),
-            quantidade: e.quantidade,
+            quantidade,
             moedas: e.moedas,
             texto: self.preencher(&tela.texto, e),
             duracao: (tela.dura.clamp(1.0, 60.0) * 1_000.0) as u64,
@@ -1382,7 +1398,17 @@ impl Motor {
             nivel: nivel(e.moedas),
             overlay: overlay.clone(),
             imagem_propria: imagem.clone(),
-            opcoes: opcoes.clone(),
+            opcoes: {
+                let mut opcoes = opcoes.clone();
+                if e.tipo != Tipo::Presente {
+                    // Sem isto a página usa os marcos de presente.
+                    if !opcoes.is_object() {
+                        opcoes = json!({});
+                    }
+                    opcoes["marcos"] = json!([]);
+                }
+                opcoes
+            },
             tipo: e.tipo,
             nome: e.nome.clone(),
             foto: e.foto.clone(),

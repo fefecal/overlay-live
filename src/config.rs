@@ -896,14 +896,32 @@ pub struct TelasDeEvento {
     pub curtidas: Tela,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Combo {
+    /// Quem ganha a cena de 100 e de 1.000: o combo de presente, o seguidor
+    /// de número 100 ou 1.000 da live e o marco de curtidas.
+    pub presentes: bool,
+    pub seguidores: bool,
+    pub curtidas: bool,
     /// Explosão extra em cada marco.
     pub ligado: bool,
     pub marcos: Vec<f64>,
     /// O som sobe um tom a cada presente.
     pub sobe: bool,
+}
+
+impl Default for Combo {
+    fn default() -> Self {
+        Self {
+            presentes: true,
+            seguidores: false,
+            curtidas: false,
+            ligado: false,
+            marcos: Vec::new(),
+            sobe: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

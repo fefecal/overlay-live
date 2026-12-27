@@ -369,13 +369,6 @@ pub fn painel() {
         .build(&janela);
     let pagina = match pagina {
         Ok(pagina) => pagina,
-        Err(_) if !crate::webview2::veio_junto() => {
-            aviso(
-                "Falta o arquivo WebView2Loader.dll ao lado do Overlay Live.exe.\n\
-                 Extraia o zip inteiro para uma pasta e abra o app de lá.",
-            );
-            return;
-        }
         Err(erro) => {
             aviso(&format!(
                 "O painel precisa do WebView2, que vem com o Windows 11 e com o Edge.\n\

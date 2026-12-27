@@ -1,34 +1,28 @@
-//! Carregador do WebView2, a `WebView2Loader.dll` da Microsoft que vem no zip.
+//! Carregador do WebView2 embutido, para o app ser um `.exe` só.
 //!
-//! Estas funções têm os mesmos nomes das dela e só a carregam quando o painel
-//! abre, da pasta do programa. O app não grava programa nenhum no disco para
-//! isso: antes a DLL ia dentro do `.exe`, o que parece coisa de vírus.
+//! Compilado com o mingw, o `wry` pediria a `WebView2Loader.dll` ao lado do
+//! programa. Estas funções têm os mesmos nomes e tomam o lugar dela: gravam a
+//! DLL na pasta do usuário e chamam a função de verdade, só quando o painel abre.
 
 use std::ffi::c_void;
-use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::core::{HRESULT, HSTRING, PCSTR, PCWSTR, s};
 
-const ARQUIVO: &str = "WebView2Loader.dll";
+const DLL: &[u8] = include_bytes!("../windows/WebView2Loader.dll");
 const NAO_ENCONTRADO: HRESULT = HRESULT(0x8007_0002_u32 as i32);
-
-fn caminho() -> Option<PathBuf> {
-    Some(std::env::current_exe().ok()?.with_file_name(ARQUIVO))
-}
-
-/// Quem abre o app de dentro do zip, sem extrair, fica sem ela.
-pub fn veio_junto() -> bool {
-    caminho().is_some_and(|arquivo| arquivo.is_file())
-}
 
 fn funcao(nome: PCSTR) -> Option<unsafe extern "system" fn() -> isize> {
     static MODULO: OnceLock<Option<usize>> = OnceLock::new();
     let modulo = MODULO.get_or_init(|| {
-        let arquivo = caminho()?;
-        // SAFETY: caminho completo, na pasta do próprio programa.
+        let arquivo = crate::janela::pasta_local().join("WebView2Loader.dll");
+        if std::fs::read(&arquivo).ok().as_deref() != Some(DLL) {
+            std::fs::create_dir_all(arquivo.parent()?).ok()?;
+            std::fs::write(&arquivo, DLL).ok()?;
+        }
+        // SAFETY: caminho completo para um arquivo que acabamos de conferir.
         let modulo = unsafe { LoadLibraryW(&HSTRING::from(arquivo.as_path())) }.ok()?;
         Some(modulo.0 as usize)
     });
