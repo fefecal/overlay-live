@@ -2296,3 +2296,33 @@ fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
         assert_eq!(atual.opcoes["marcos"].as_array().unwrap().len(), quantos);
     }
 }
+
+#[test]
+fn alerta_com_som_do_voicemod_toca_la_uma_vez() {
+    use crate::voicemod::{Estado, Item, Pedido, Situacao};
+    let mut m = motor();
+    let regras = json!([{"id": "r", "nome": "r", "ligada": true, "gatilho": {"tipo": "presente"},
+        "acoes": [{"tipo": "som", "som": "vm:buzina", "volume": 80}]}]);
+    m.config.trocar("regras", regras).unwrap();
+    let pedido = Saida::Voicemod(Pedido::Som("buzina".into()));
+    // Fechado: segue sem som e sem erro.
+    m.evento(presente("a", "Rose", 1, 1, true), 0);
+    assert!(!m.saidas().contains(&pedido));
+    m.voicemod_mudou(Situacao {
+        estado: Estado::Ligado,
+        sons: vec![Item {
+            id: "buzina".into(),
+            pode: true,
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    m.evento(presente("b", "Rose", 1, 1, true), 10_000);
+    let saidas = m.saidas();
+    assert_eq!(
+        saidas.iter().filter(|s| **s == pedido).count(),
+        1,
+        "{saidas:?}"
+    );
+    assert!(!saidas.iter().any(|s| matches!(s, Saida::Audio(_))));
+}

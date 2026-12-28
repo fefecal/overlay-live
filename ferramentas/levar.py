@@ -78,12 +78,14 @@ PECA = [
     ("if (m.t === 'alerta') mod.alerta?.(no, c, m.v);", "if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }"),
 ]
 
+# Conjuntos: fora do app até o visual ser aprovado (tirar daqui depois)
+FORA = ('conjuntos', 'conjunto.js', 'vigilia.*', 'clareira.*', 'almendra*', 'bellota*', 'OFL-almendra.txt', 'OFL-bellota*')
 shutil.rmtree(destino / 'overlays')
 for item in origem.iterdir():
-    if item.name in ('folha.html', 'peso.html', 'voz-exemplo.js', 'acoes-exemplo.js', 'metas-exemplo.js', 'conexoes-exemplo.js', 'jogos-exemplo.js', 'fonte.js', 'mimos.js', 'sons', 'sons.json'):
+    if item.name in ('folha.html', 'peso.html', 'voz-exemplo.js', 'acoes-exemplo.js', 'metas-exemplo.js', 'conexoes-exemplo.js', 'jogos-exemplo.js', 'fonte.js', 'mimos.js', 'sons', 'sons.json', *FORA):
         continue
     if item.is_dir():
-        shutil.copytree(item, destino / item.name, dirs_exist_ok=True)
+        shutil.copytree(item, destino / item.name, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*FORA))
     else:
         shutil.copyfile(item, destino / item.name)
 # Os sons já estão no app; do design entram só os que faltam

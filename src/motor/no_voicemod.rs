@@ -92,6 +92,13 @@ impl Motor {
         Ok(())
     }
 
+    /// Som de alerta ou regra. Com o Voicemod fechado, ou sem esse som, fica só em silêncio.
+    pub(super) fn tocar_no_voicemod(&mut self, id: &str) {
+        if self.voicemod_ligado() && conferir(&self.voicemod.sons, id, "esse som").is_ok() {
+            self.pedir_ao_voicemod(Pedido::Som(id.into()));
+        }
+    }
+
     fn pedir_ao_voicemod(&mut self, pedido: Pedido) {
         self.saidas.push(Saida::Voicemod(pedido));
     }

@@ -39,8 +39,9 @@ export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).m
 const contando = new Set(); let batida;
 const bater = () => { batida = contando.size && setTimeout(() => { contando.forEach(f => f()); bater(); }, 1000 - Date.now() % 1000); };
 
+const PARADA = new CSSStyleSheet(); PARADA.replaceSync(':host([data-parada]) *,:host([data-parada]) *::before,:host([data-parada]) *::after{animation-play-state:paused!important}');
 export function montar(overlay, mod, estado, conversa = []) {
-  const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); raiz.adoptedStyleSheets = mod.folhas;
+  const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); raiz.adoptedStyleSheets = estado.painel ? [...mod.folhas, PARADA] : mod.folhas;
   let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
   const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
   const pintar = () => { mod.pintar?.(no, c); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); };
@@ -61,6 +62,8 @@ export function montar(overlay, mod, estado, conversa = []) {
     },
     /* teste local: a peça mostra na hora o que faz, sem passar pela live. sorteia() devolve um presente de exemplo */
     testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
+    /* só nas prévias do painel: congela o desenho, as animações e a contagem */
+    parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
     tirar() { contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }

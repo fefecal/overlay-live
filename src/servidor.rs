@@ -168,6 +168,7 @@ async fn pagina(pedidos: HeaderMap, uri: axum::http::Uri) -> Response {
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
         Some("woff2") => "font/woff2",
+        Some("webp") => "image/webp",
         _ => "application/octet-stream",
     };
     let (politica, de_onde) = match caminho {

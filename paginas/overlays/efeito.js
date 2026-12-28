@@ -22,9 +22,9 @@ export default {
     if (m.imagem && e.imagem) { const im = new Image(); im.onload = () => { for (let i = 0; i < Math.min(14, 5 * q); i++) this.por(n, { x: 80 + R() * 920, y: 1140 + R() * 260, vx: R() * 4 - 2, vy: -17 - R() * 9, r: (54 + R() * 46) * t, im, v: 260, g: .22, gira: R() * .06 - .03 }); }; im.src = e.imagem; }
   },
   rodar(n) {
-    const g = n.getContext('2d'), eu = this; let antes = 0; n._r = 1;
+    const g = n.getContext('2d'), eu = this; let antes = 0; n._r = 1; n._tela = { parar: v => { n._parada = v; if (!v && !n._r) eu.rodar(n); } };
     const quadro = agora => {
-      if (n._fim) return; n._r = requestAnimationFrame(quadro); if (agora - antes < 30) return; antes = agora; const c = n._c, m = MODOS[c.estilo], R = Math.random; // 30 quadros bastam e poupam o PC
+      if (n._fim) return; if (n._parada) { n._r = 0; return; } n._r = requestAnimationFrame(quadro); if (agora - antes < 30) return; antes = agora; const c = n._c, m = MODOS[c.estilo], R = Math.random; // 30 quadros bastam e poupam o PC
       if (m.neva) while (n._p.length < 1.6 * c.o.quanto) n._p.push({ x: R() * 1080, y: n._cheio ? -10 : R() * 1080, vx: 0, vy: 1.4 + R() * 3, r: (2 + R() * 6) * c.o.tam / 100, cor: R() < .6 ? c.o.cor : c.o.cor2, v: 1e9, g: 0, bal: R() * 6 });
       if (m.brasa) while (n._p.length < 1.2 * c.o.quanto) n._p.push({ x: R() * 1080, y: n._cheio ? 1090 : R() * 1080, vx: R() - .5, vy: -1.5 - R() * 4, r: (1.5 + R() * 4) * c.o.tam / 100, cor: R() < .6 ? c.o.cor : c.o.cor2, v: 260, g: 0, bal: R() * 6 }); n._cheio = 1;
       g.clearRect(0, 0, 1080, 1080);

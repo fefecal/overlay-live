@@ -1462,6 +1462,13 @@ impl Motor {
     /// própria animação ignora este aviso.
     fn tocar(&mut self, som: &str, volume: u8, alerta: Option<&str>) {
         let volume = porcento(volume, self.volume_geral());
+        // "vm:id" é um som que está no Voicemod: quem toca é ele, com o volume de lá.
+        if let Some(id) = som.strip_prefix("vm:") {
+            if !self.limpa && volume > 0 {
+                self.tocar_no_voicemod(id);
+            }
+            return;
+        }
         if !self.limpa && volume > 0 && !som.is_empty() && !matches!(som, "nenhum" | "cena") {
             let mut som = json!({"som": som, "volume": volume, "alerta": alerta});
             if alerta.is_none() {

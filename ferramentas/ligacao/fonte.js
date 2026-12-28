@@ -310,8 +310,11 @@ export async function mudarSom(s) {
 }
 export function apagarSom(s) { const i = meusSons.indexOf(s); if (i >= 0) meusSons.splice(i, 1); prontos.delete(s.id); const b = bytesDoSom(s.id).then(async b => { await apagar('sons', s.id); return b; }); b.catch(falhou); apagados.set(s.id, b); }
 let ctx, atual, vez = 0; const prontos = new Map();
+/* sons do Voicemod usam o id "vm:" + o id de lá. O nome fica guardado, para a tela saber qual é com o Voicemod fechado. */
+export const nomeVm = id => { const s = Voicemod.agora.sons?.find(x => 'vm:' + x.id === id), g = ler('vm-nomes', {}); if (s && g[id] !== s.nome) guardar('vm-nomes', { ...g, [id]: s.nome }); return s?.nome || g[id] || ''; };
 export async function tocar(id, volume = 70, aoFim) {
-  pararSom(); const esta = ++vez; ctx ||= new AudioContext(); ctx.resume();
+  pararSom();
+  if (String(id).startsWith('vm:')) { await Voicemod.fazer({ fazer: 'som', qual: id.slice(3) }); aoFim?.(); return 0; } const esta = ++vez; ctx ||= new AudioContext(); ctx.resume();
   if (!prontos.has(id)) { if (prontos.size > 12) prontos.delete(prontos.keys().next().value); prontos.set(id, await ctx.decodeAudioData(await bytesDoSom(id))); }
   if (esta !== vez) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = prontos.get(id); g.gain.value = volume / 100; s.connect(g).connect(ctx.destination); s.onended = () => { if (atual?.s === s) atual = null; aoFim?.(); }; s.start(); atual = { s }; return s.buffer.duration;
 }
