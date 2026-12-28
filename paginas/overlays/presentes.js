@@ -7,7 +7,7 @@ export default {
   evento(n, { o }, e) {
     if (e.tipo !== 'presente' || (e.moedas || 0) < o.minimo) return; let l = [...n.children].find(x => x.dataset.id === String(e.id)); const q = '×' + num(e.quantidade || 1);
     if (l) { const b = l.querySelector('.vezes'); b.textContent = q; b.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], 260); } else { l = h('div.linha.caixa', null, h('span.cara', null, foto(e.nome, e.foto)), h('div.dados', null, h('b.nome.corta', null, e.nome), h('span.que.corta', null, nomePresente(e.presente))), e.imagem && imagem(e.imagem, 'img'), h('b.vezes', null, q)); l.dataset.id = e.id; n.append(l); }
-    l._h = Date.now(); while (n.children.length > o.linhas) n.firstChild.remove();
+    l._h = Date.now(); if (e.teste) { const x = l; setTimeout(() => x.remove(), 12000); } while (n.children.length > o.linhas) n.firstChild.remove();
   },
   pintar(n, { o }) { while (n.children.length > o.linhas) n.firstChild.remove(); }, segundo(n, { o }) { if (o.some) [...n.children].forEach(l => Date.now() - l._h > o.some * 1000 && l.remove()); },
 };

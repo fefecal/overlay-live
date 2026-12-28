@@ -16,5 +16,5 @@ export default {
     const po = n.querySelector('.pontos'); if (po.children.length !== l.length) po.replaceChildren(...l.map(() => h('i'))); [...po.children].forEach((e, i) => e.classList.toggle('on', i === n._i));
   },
   segundo(n, c) { if (++n._s < c.o.cada) return; n._s = 0; n._i++; const l = this.itens(c, n); l.length && this.mostrar(n, c, l); },
-  evento(n, c, e) { if (e.tipo === 'presente' && e.quantidade > 2 && e.quantidade > ((n._seq || c.estado.sequencia)?.quantidade || 0)) { n._seq = e; this.pintar(n, c); } }, largar(n) { n._t.largar(); },
+  evento(n, c, e) { if (e.tipo === 'presente' && e.quantidade > 2 && e.quantidade > ((n._seq || c.estado.sequencia)?.quantidade || 0)) { n._seq = e; if (e.teste) { clearTimeout(n._volta); n._volta = setTimeout(() => { n._seq = null; this.pintar(n, c); }, 12000); } this.pintar(n, c); } }, largar(n) { n._t.largar(); },
 };

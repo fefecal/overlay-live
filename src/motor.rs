@@ -722,7 +722,10 @@ impl Motor {
 
     fn contar_presente(&mut self, e: &Evento, agora: u64) {
         let moedas = e.moedas / u64::from(e.quantidade) * u64::from(e.soma);
-        self.dinamicas_presente(e, moedas, agora);
+        // Disputa, votação, leilão e maratona não têm como desfazer: teste não entra.
+        if !e.teste {
+            self.dinamicas_presente(e, moedas, agora);
+        }
         self.jogo_presente(e, moedas, agora);
         let este = Pessoa::from(e);
         if !e.teste
@@ -733,11 +736,12 @@ impl Motor {
         {
             self.maior_presente = Some(este.clone());
         }
-        self.ultimo_presente = Some(este);
-        self.sujar(Parte::Ultimo);
+        // O teste passa pela tela sozinho e não vira "último presente" da live.
         if e.teste {
             return;
         }
+        self.ultimo_presente = Some(este);
+        self.sujar(Parte::Ultimo);
         self.sessao.numeros.moedas += moedas;
         self.sessao.numeros.presentes += u64::from(e.soma);
         let deste = self.sessao.por_presente.entry(e.presente.clone());
@@ -1103,6 +1107,7 @@ impl Motor {
         };
         self.somar_tempo(&e, tempo.into(), false, agora);
         match e.tipo {
+            _ if e.teste => {}
             Tipo::Seguir => self.ultimo_seguidor = Some((&e).into()),
             Tipo::Compartilhar => self.ultimo_compartilhou = Some((&e).into()),
             _ => {}

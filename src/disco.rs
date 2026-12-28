@@ -11,7 +11,8 @@ use crate::evento::{Evento, Tipo};
 use crate::motor::Motor;
 
 /// Sem a mesma sala para comparar, a sessão antiga ainda vale por este tempo.
-const SESSAO_VALE_MS: u64 = 12 * 60 * 60 * 1_000;
+/// Curto: passado disso, abrir o app mostraria os números da live anterior.
+const SESSAO_VALE_MS: u64 = 60 * 60 * 1_000;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
