@@ -85,7 +85,7 @@ function solta(n, c, s, { im, moedas, vale = 1, teste }) {
 }
 /* ao abrir, o pote já vem com o que a live ganhou até ali, assentado. Se o OBS recarregar a página, nada se perde */
 async function lembrar(n, c) {
-  const s = n._s, l = Object.values(c.estado.por_presente || {}).filter(x => x.quantidade > 0), tudo = l.reduce((t, x) => t + x.quantidade, 0); if (!tudo) return; const cabem = Math.min(tudo, 130), fila = []; for (const x of l) { const im = await buscar(x.imagem) || caixaPresente, q = Math.max(1, Math.round(x.quantidade / tudo * cabem)); for (let i = 0; i < q; i++) fila.push({ im, moedas: x.moedas || 0, o: Math.random() }); }
+  const s = n._s, l = Object.values(c.estado.por_presente || {}).filter(x => x.quantidade > 0), tudo = l.reduce((t, x) => t + x.quantidade, 0); if (!tudo) return; const cabem = Math.min(tudo, s.teto || 130, 130), fila = []; for (const x of l) { const im = await buscar(x.imagem) || caixaPresente, q = Math.max(1, Math.round(x.quantidade / tudo * cabem)); for (let i = 0; i < q; i++) fila.push({ im, moedas: x.moedas || 0, o: Math.random() }); }
   if (n._t.fim) return; fila.sort((a, b) => a.o - b.o); const calmo = n.querySelector('.quantos'), ja = s.total; for (let k = 0; fila.length || k > 0; ) { if (fila.length) { solta(n, c, s, fila.pop()); k = 110; } mexer(s, .02); if (!fila.length) k--; if (s.quando !== 'festa' && peso(s) > s.cabeTudo) encolhe(s, .99); } for (const b of s.b) b.caiu = 1; s.total = ja + tudo; txt(calmo.parentNode, '.quantos', num(s.total)); n._t.rodar();
 }
 const deTeste = e => !!e.teste || String(e.id).startsWith('teste');
@@ -109,32 +109,26 @@ function orbita(v, f) {
   const mx = X + (v.x - X) * .3, my = -30, u = 1 - e, x = u * u * v.x + 2 * u * e * mx + e * e * ox, y = u * u * v.y + 2 * u * e * my + e * e * oy; return [x, y, e < .55 ? -.01 : z, (1 + z * .24 * e) * passa(.35, 1, fecha), p <= 0];
 }
 const pinta = (g, im, x, y, r, a) => { const q = r * 2.36 / Math.max(im.width, im.height); g.save(); g.translate(x, y); g.rotate(a); g.drawImage(im, -im.width * q / 2, -im.height * q / 2, im.width * q, im.height * q); g.restore(); };
-/* quem parou é girado e reduzido uma vez só: refazer isso com cem presentes a cada quadro é o que travava */
-function deitado(g, b) {
-  if (!b.dorme) return pinta(g, b.im, b.x, b.y, b.r, b.a);
-  const k = b.r + '|' + b.a; if (b.sk !== k) { const l = Math.ceil(b.r * 2.36 * 1.42) + 2; b.sk = k; b.sc ||= document.createElement('canvas'); b.sc.width = b.sc.height = l; pinta(b.sc.getContext('2d'), b.im, l / 2, l / 2, b.r, b.a); }
-  g.drawImage(b.sc, Math.round(b.x - b.sc.width / 2), Math.round(b.y - b.sc.height / 2));
-}
 const sombra = (g, s) => { if (!s.junta || !s.b.some(b => b.fora)) return; g.save(); g.globalAlpha = .3; g.fillStyle = '#000'; g.beginPath(); g.ellipse(X, s.f.base + 9, X + LADO - 20, 9, 0, 0, 7); g.fill(); g.restore(); };
 /* atrás, dentro e, por cima do vidro, o que transbordou */
 function cena(g, s, f) {
   sombra(g, s); const l = (s.anel || []).map((v, i) => [v, ...orbita(v, f), i]); for (const [v, x, y, z, k, dentro] of l) if (z < 0 && !dentro) pinta(g, v.im, x, y, v.r * k, v.a);
-  g.drawImage(s.v[0], 0, 0); for (const b of s.b) if (!b.fora) deitado(g, b); for (const [v, x, y, z, k, dentro] of l) if (dentro) pinta(g, v.im, x, y, v.r, v.a);
+  g.drawImage(s.v[0], 0, 0); for (const b of s.b) if (!b.fora) pinta(g, b.im, b.x, b.y, b.r, b.a); for (const [v, x, y, z, k, dentro] of l) if (dentro) pinta(g, v.im, x, y, v.r, v.a);
   if (f > RODA) { const q = vai(f, RODA, LUZ) * (1 - vai(f, FIM - 1, FIM)); g.save(); traca(g, s.f, 2); g.clip(); g.globalCompositeOperation = 'lighter'; const d = g.createRadialGradient(X, 330, 0, X, 330, 270); d.addColorStop(0, hexa(s.luz, .95 * q)); d.addColorStop(.45, hexa(s.luz, .5 * q)); d.addColorStop(1, hexa(s.luz, 0)); g.fillStyle = d; g.fillRect(0, 0, W, A); g.restore(); }
-  g.drawImage(s.v[1], 0, 0); for (const b of s.b) if (b.fora) deitado(g, b); for (const [v, x, y, z, k] of l) if (z >= 0) pinta(g, v.im, x, y, v.r * k, v.a);
+  g.drawImage(s.v[1], 0, 0); for (const b of s.b) if (b.fora) pinta(g, b.im, b.x, b.y, b.r, b.a); for (const [v, x, y, z, k] of l) if (z >= 0) pinta(g, v.im, x, y, v.r * k, v.a);
 }
 function quadro(n, c, g, dt) {
   const s = n._s, T = n._t, k = [c.o.cor, c.o.cor2, '#ffffff'], MX = M + n._l; s.t += dt; s.atraso -= dt; s.luz = k[0];
   if (!s.festa && s.espera.length && s.atraso <= 0) { solta(n, c, s, s.espera.shift()); s.atraso = s.espera.length > 12 ? .06 : .13; }
   if (!s.festa && s.quando !== 'festa') {
     if (peso(s) > s.cabeTudo || s.quando === 'dentro' && s.b.some(b => b.idade > 1.4 && b.y < s.topo + 26)) encolhe(s, 1 - dt * .16);
-    if (s.b.length > TETO) { const b = s.b.find(b => !b.some); if (b) b.some = 1; } for (const b of s.b) if (b.some) b.r *= Math.exp(-dt * 9); if (s.b.some(b => b.some && b.r < 3)) { s.b = s.b.filter(b => !b.some || b.r >= 3); for (const b of s.b) b.dorme = b.calma = 0; }
-  }
+    let sobra = s.b.length - (s.teto || TETO); for (const b of s.b) { if (sobra <= 0) break; if (!b.some) b.some = 1; sobra--; }   }
+  for (const b of s.b) if (b.some) { b.r *= Math.exp(-dt * 9); b.dorme = 0; } if (s.b.some(b => b.some && b.r < 3)) { s.b = s.b.filter(b => !b.some || b.r >= 3); for (const b of s.b) b.dorme = b.calma = 0; }
   let vivo = mexer(s, dt) || s.espera.length > 0; if (s.pulso > .01) { s.pulso *= Math.exp(-dt * 6); vivo = true; }
   for (const b of s.b) if (!b.caiu && b.y > s.topo - 60 && b.tocou && Math.abs(b.vy) < 140) { b.caiu = 1; s.pulso = Math.min(1, s.pulso + .4); T.estouro(MX + b.x, M + b.y + b.r * .6, 5, k, 220); }
   if (s.quando === 'festa' && !s.festa && (usado(s) >= .74 && !s.b.some(b => b.idade < .7) || s.b.some(b => b.idade > 1.6 && b.y < s.topo + 34))) festa(n, c, s);
   let tr = 0; if (s.festa) { s.festa += dt; const f = s.festa; vivo = true; tr = f < SOBE ? ent(f / SOBE) * 7 : 0; s.agita = f < SOBE; if (f < SOBE) for (const b of s.b) { b.dorme = 0; b.vy -= dt * 2300 * lim(f * 1.35) * (1 + R(-.2, .25)); b.vx += R(-60, 60) * f; } volta(n, c, s, f, dt, MX, k); }
-  g.save(); g.translate(MX, M); g.save(); if (tr) { g.translate(X + R(-1, 1) * tr, 520); g.rotate(R(-1, 1) * tr * .0016); g.translate(-X, -520); } else g.translate(Math.round(Math.sin(s.t * 40) * s.pulso * 1.5), 0); if (s.brilha) T.brilho(X, 330, 300, k[0], s.brilha);
+  g.save(); g.translate(MX, M); g.save(); if (tr || s.pulso > .01) { g.translate(X + R(-1, 1) * tr, 520); g.rotate(R(-1, 1) * tr * .0016 + Math.sin(s.t * 40) * s.pulso * .003); g.translate(-X, -520); } if (s.brilha) T.brilho(X, 330, 300, k[0], s.brilha);
   cena(g, s, s.festa || 0); g.restore(); if (s.festa) T.brilho(X, 330, 330, k[0], lim(s.festa / LUZ) * (1 - vai(s.festa, FIM - 1.4, FIM)) * .5); g.restore();
   if (!vivo && !T.p.length && !T.aneis.length && T.clarao < .01) { s.parado = 1; return false; } s.parado = 0; return true;
 }
@@ -146,7 +140,7 @@ export default {
   nome: 'Pote de presentes', grupo: 'Presentes', tamanho: ({ o }) => [W + (o.quando === 'junta' ? 2 * LADO : 0), A], usa: ['evento', 'por_presente', 'toca'], resumo: 'Os presentes da live caem, rolam e vão se acumulando. Quando enche, transborda e o monte cresce em volta.',
   estilos: estilos(), opcoes: [
     { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'quando', nome: 'Quando encher', tipo: 'escolha', itens: [['junta', 'Transbordar e continuar juntando em volta'], ['dentro', 'Continuar juntando só dentro do pote'], ['festa', 'Festejar e começar de novo']], padrao: 'junta', refaz: true }, { id: 'lembra', nome: 'Ao abrir, já mostrar os presentes desta live', tipo: 'liga', padrao: true }, { id: 'cheio', nome: 'Texto da festa', tipo: 'texto', padrao: 'Pote cheio!' },
-    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som da festa', tipo: 'liga', padrao: true },
+    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'teto', nome: 'Máximo de presentes na tela (menos fica mais leve)', tipo: 'faixa', min: 60, max: TETO, padrao: 150 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som da festa', tipo: 'liga', padrao: true },
   ],
   testes: ['Soltar um presente', 'Soltar 10', 'Encher o pote'],
   testar(n, c, i, sorteia) { const m = i === 2 ? n._s.quando === 'festa' ? Math.ceil(c.o.cabe * 1.25) - n._s.b.length : 50 : i ? 10 : 1; for (let k = 0; k < Math.max(1, m); k++) this.evento(n, c, { ...sorteia(), id: 'teste' + Math.random(), quantidade: 1 }); },
@@ -157,7 +151,7 @@ export default {
   pintar(n, c) {
     const { o } = c, s = n._s, f = FORMAS[o.forma] || FORMAS.pote, k = [c.estilo, o.forma, o.cor, o.cor2, o.fundo, o.texto].join(); if (!s.festa) txt(n, '.tit', o.titulo); n.querySelector('.quantos').hidden = !o.conta;
     if (s.k !== k) { if (s.forma !== o.forma) { for (const b of s.b) { b.y = Math.min(b.y, 300) - 260; b.x = X + (b.x - X) * .3; b.dorme = 0; } } Object.assign(s, { k, forma: o.forma, f, v: vidros(c.estilo, FORMAS[o.forma] ? o.forma : 'pote', o), paredes: paredes(f), topo: f.perfil[0][1], area: area(f), brilha: { neon: .4, magma: .42, vidro: .2, holo: .22 }[c.estilo] || 0 }); }
-    if (s.cabe && s.cabe !== o.cabe) { const q = Math.sqrt(s.cabe / o.cabe); for (const b of s.b) { b.r *= q; b.dorme = b.calma = 0; } } s.cabe = o.cabe; chao(s, n._l); if (s.quando === 'dentro') s.cabeTudo = s.area * .74; const pp = Object.keys(c.estado.por_presente || {}).length; if (!s.leu && c.estado.por_presente) { s.leu = 1; if (o.lembra && s.quando !== 'festa' && pp) lembrar(n, c); } /* só a primeira lista: depois, o mesmo presente chega também em evento() */ if (s.tinha && !pp && Date.now() - (s.prova || 0) > 20000) { /* live nova; o fim de um teste não esvazia */ s.b = []; s.total = 0; s.esc = 1; txt(n, '.quantos', '0'); } s.tinha = pp; n._t.rodar();
+    if (s.cabe && s.cabe !== o.cabe) { const q = Math.sqrt(s.cabe / o.cabe); for (const b of s.b) { b.r *= q; b.dorme = b.calma = 0; } } s.cabe = o.cabe; s.teto = o.teto; chao(s, n._l); if (s.quando === 'dentro') s.cabeTudo = s.area * .74; const pp = Object.keys(c.estado.por_presente || {}).length; if (!s.leu && c.estado.por_presente) { s.leu = 1; if (o.lembra && s.quando !== 'festa' && pp) lembrar(n, c); } /* só a primeira lista: depois, o mesmo presente chega também em evento() */ if (s.tinha && !pp && Date.now() - (s.prova || 0) > 20000) { /* live nova; o fim de um teste não esvazia */ s.b = []; s.total = 0; s.esc = 1; txt(n, '.quantos', '0'); } s.tinha = pp; n._t.rodar();
   },
   async evento(n, c, e) {
     if (e.tipo !== 'presente') return; const ja = n._vistos.get(e.id) || 0, q = Math.max(0, (e.quantidade || 1) - ja); if (!q) return; if (e.teste || String(e.id).startsWith('teste')) n._s.prova = Date.now(); if (n._vistos.size > 60) n._vistos.clear(); n._vistos.set(e.id, e.quantidade || 1);
@@ -165,7 +159,7 @@ export default {
   },
   limpaTeste(n) {
     const s = n._s, fora = [...s.b, ...s.espera].filter(x => x.teste); if (!fora.length || n._t.fim) return; if (s.festa) { n._volta = setTimeout(() => this.limpaTeste(n), 3000); return; }
-    s.total = Math.max(0, s.total - s.b.reduce((t, b) => t + (b.teste ? b.vale : 0), 0)); s.b = s.b.filter(b => !b.teste); s.espera = s.espera.filter(x => !x.teste); for (const b of s.b) b.dorme = b.calma = 0; if (!s.b.length) s.esc = 1; txt(n, '.quantos', num(s.total)); s.parado = 0; n._t.rodar();
+    s.total = Math.max(0, s.total - s.b.reduce((t, b) => t + (b.teste ? b.vale : 0), 0)); for (const b of s.b) if (b.teste) { b.some = 1; b.teste = 0; b.vale = 0; } s.espera = s.espera.filter(x => !x.teste); for (const b of s.b) b.dorme = b.calma = 0; if (!s.b.length) s.esc = 1; txt(n, '.quantos', num(s.total)); s.parado = 0; n._t.rodar();
   },
   largar(n) { clearTimeout(n._volta); clearInterval(n._s.iv); n._t.largar(); },
 };
