@@ -1,7 +1,7 @@
 /* Página dos links do OBS. /tela junta os overlays ligados; /cena/{id} segue as camadas de uma cena; /o/{id} mostra um só, no tamanho da fonte.
    Carrega apenas os módulos que vai desenhar e pede ao motor apenas os assuntos que eles usam. */
 import { carregar, montar } from './peca.js';
-import { criarCena, medidas } from './cena.js';
+import { criarCena, medidas, lugarDe } from './cena.js';
 import { folga } from './folga.js';
 import { calcular } from './metas.js';
 import { som, voz, calar, calarFala, pararSons } from './audio.js';
@@ -16,13 +16,13 @@ function ajustar() {
   if (cena) { const deitada = innerWidth > innerHeight; quadro?.virar(deitada); palco.style.transform = `scale(${innerWidth / medidas(deitada)[0]})`; return; }
   if (junto) { // posições gravadas em 1080x1920 ou 1920x1080
     const deitada = innerWidth > innerHeight; palco.style.transform = `scale(${innerWidth / (deitada ? 1920 : 1080)})`;
-    for (const o of lista) { const p = pecas.get(o.id); if (p) { const [x, y] = o[deitada ? 'h' : 'v']; Object.assign(p.el.style, { position: 'absolute', left: x + 'px', top: y + 'px', transform: `scale(${o.tam})`, transformOrigin: '0 0' }); } }
+    for (const o of lista) { const p = pecas.get(o.id); if (p) Object.assign(p.el.style, { position: 'absolute', left: 0, top: 0, transform: lugarDe(o, p.tamanho(), deitada ? 'h' : 'v'), transformOrigin: '0 0' }); }
   } else for (const o of lista) { const p = pecas.get(o.id); if (!p) continue; const f = folga(o.tipo), [w, h] = p.tamanho(); palco.style.transform = `scale(${Math.min(innerWidth / (w + 2 * f), innerHeight / (h + 2 * f))}) translate(${f}px,${f}px)`; }
 }
 
 /* Uma ação pode esconder ou mostrar um overlay por um tempo, sem mudar o que a pessoa escolheu. */
 function esconder() {
-  for (const o of lista) { const el = (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.el; if (!el) continue; const some = estado.ocultos?.[o.id] ?? (junto && !o.na_tela); el.style.transition = 'opacity .35s, visibility .35s'; el.style.opacity = some ? 0 : 1; el.style.visibility = some ? 'hidden' : 'visible'; }
+  for (const o of lista) { const el = (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.el; if (!el) continue; const some = estado.ocultos?.[o.id] ?? (junto && !o.na_tela); el.style.transition = 'opacity .35s, visibility .35s'; el.style.opacity = some ? 0 : cena ? 1 : (o.opaco ?? 100) / 100; el.style.visibility = some ? 'hidden' : 'visible'; }
 }
 async function mostrar(nova, qual) {
   const modulos = await Promise.all(nova.map(o => carregar(o.tipo).catch(() => null))); lista = nova;

@@ -2261,6 +2261,11 @@ pub struct Overlay {
     pub v: [i32; 2],
     pub h: [i32; 2],
     pub tam: f32,
+    /// Os mesmos ajustes de uma camada de cena, para o editor da Minha tela.
+    pub giro: f32,
+    pub opaco: u8,
+    pub trava: bool,
+    pub grupo: String,
     /// Feito dentro de uma cena: o painel não lista, e some com a última camada.
     pub solto: bool,
     /// Escolhas da pessoa: quem conhece os campos é o módulo.
@@ -2278,6 +2283,10 @@ impl Default for Overlay {
             v: [60, 300],
             h: [60, 60],
             tam: 1.0,
+            giro: 0.0,
+            opaco: 100,
+            trava: false,
+            grupo: String::new(),
             solto: false,
             opcoes: json!({}),
         }
