@@ -2326,3 +2326,32 @@ fn alerta_com_som_do_voicemod_toca_la_uma_vez() {
     );
     assert!(!saidas.iter().any(|s| matches!(s, Saida::Audio(_))));
 }
+
+#[test]
+fn clicar_de_novo_na_voz_tira_o_efeito() {
+    use crate::voicemod::{Estado, Item, Pedido, Situacao};
+    let mut m = motor();
+    m.voicemod_mudou(Situacao {
+        estado: Estado::Ligado,
+        vozes: vec![Item {
+            id: "robo".into(),
+            pode: true,
+            ..Default::default()
+        }],
+        voz: "nofx".into(),
+        ..Default::default()
+    });
+    let clique = json!({"fazer": "voz", "qual": "robo"});
+    m.acao("voicemod_fazer", &clique, 0).unwrap();
+    m.saidas();
+    m.acao("voicemod_fazer", &clique, 10).unwrap();
+    let saidas = m.saidas();
+    assert!(saidas.contains(&Saida::Voicemod(Pedido::Voz("nofx".into()))));
+    assert!(saidas.contains(&Saida::Voicemod(Pedido::Alternar)));
+    // E dá para pôr de volta.
+    m.acao("voicemod_fazer", &clique, 20).unwrap();
+    assert!(
+        m.saidas()
+            .contains(&Saida::Voicemod(Pedido::Voz("robo".into())))
+    );
+}

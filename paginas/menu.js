@@ -15,7 +15,9 @@ export function abrirMenu(x, y, itens, titulo = '') {
   addEventListener('pointerdown', fora, true); addEventListener('keydown', tecla, true); addEventListener('blur', fecharMenu); addEventListener('resize', fecharMenu); addEventListener('wheel', fora, true); addEventListener('hashchange', fecharMenu);
   aberto = { el, volta, solta() { removeEventListener('pointerdown', fora, true); removeEventListener('keydown', tecla, true); removeEventListener('blur', fecharMenu); removeEventListener('resize', fecharMenu); removeEventListener('wheel', fora, true); removeEventListener('hashchange', fecharMenu); } }; bts[0]?.focus({ preventScroll: true });
 }
-const escreve = e => e.closest?.('input:not([type=checkbox]):not([type=range]):not([type=color]),textarea,select');
+const escreve = e => e.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,[contenteditable=true]');
+/* fora dos campos de texto, o menu do navegador (voltar, recarregar, imprimir…) não serve para nada aqui */
+addEventListener('contextmenu', e => { if (!escreve(e.composedPath?.()[0] || e.target)) e.preventDefault(); });
 /* itens: função que devolve a lista na hora, já com o estado de agora */
 export function comMenu(el, itens, titulo) {
   const nome = () => typeof titulo === 'function' ? titulo() : titulo;

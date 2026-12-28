@@ -12,3 +12,5 @@
 @font-face{font-family:Anton;src:url(fontes/anton.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(fontes/jetbrains-mono-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:Syne;src:url(fontes/syne-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:Goudy;src:url(fontes/goudy-bookletter-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Goudy;src:url(fontes/cormorant-numeros-700.woff2) format("woff2");font-weight:400;unicode-range:U+30-39;font-display:swap}

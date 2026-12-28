@@ -122,7 +122,7 @@ export function criarPaginas(k) {
     const pintar = () => { abas.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === aba)); corpo.replaceChildren(...[['valor', 'presente'].includes(aba) && novidade(pintar), ...partes[aba]()].filter(Boolean)); };
     abas.append(...[['valor', 'Por valor'], ['presente', 'Por presente'], ['evento', 'Acontecimentos'], ['combo', 'Combo'], ['fila', 'Fila']].map(([a, n]) => h('button', { type: 'button', 'data-a': a, onclick() { aba = a; aberta = null; pintar(); } }, n)));
     testes.append(...['Rose', 'Doughnut', 'Corgi', 'Galaxy', 'Lion', 'Dragon Flame'].map(n => { const b = h('button.rapido', { type: 'button', 'aria-label': 'Testar ' + nomePresente(n), title: nomePresente(n), onclick: () => prova.presente(achar(n)) }); pronto.then(() => b.append(desenho(achar(n)))); return b; }), botao('Combo', 'tocar', () => prova.combo(achar('Rose'), 30)));
-    pronto.then(() => { pintar(); }); setTimeout(() => prova.el.isConnected && lista.length && !prova.tocou && calado(() => prova.presente(achar('Galaxy')))(), 700);
+    pronto.then(() => { pintar(); }); setTimeout(() => prova.el.isConnected && lista.length && ajustes.previas === 'sempre' && !prova.tocou && calado(() => prova.presente(achar('Galaxy')))(), 700);
     const volta = botao('Voltar ao original', 'desfazer', () => { const antes = cfg; cfg = completar(); aberta = null; salvar(); pintar(); avisar('Alertas como vieram.', () => { cfg = antes; salvar(); pintar(); }); });
     return [cabeca('Alertas', 'Escolha o que aparece na tela, com que força e com que som.', volta), h('div.al-grade', null, h('div', null, abas, corpo), h('aside.al-lado', null, prova.el, testes, testesNoObs(dosAlertas), controleSom()))];
   }

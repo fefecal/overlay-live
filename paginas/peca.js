@@ -63,7 +63,7 @@ export function montar(overlay, mod, estado, conversa = []) {
     /* teste local: a peça mostra na hora o que faz, sem passar pela live. sorteia() devolve um presente de exemplo */
     testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
     /* só nas prévias do painel: congela o desenho, as animações e a contagem */
-    parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
+    parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); raiz.getAnimations().forEach(a => { if (window.CSSAnimation && a instanceof CSSAnimation) return; try { v ? a.playState === 'running' && (a._dorme = 1, a.pause()) : a._dorme && (a._dorme = 0, a.play()); } catch { /* acabou no caminho */ } }); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
     tirar() { contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }

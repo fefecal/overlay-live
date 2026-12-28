@@ -47,6 +47,13 @@ impl Motor {
         let Acao::Voicemod { fazer, qual, volta } = acao else {
             return Err("isso não é do Voicemod".into());
         };
+        // No painel, clicar de novo na voz em uso tira o efeito. Regra e ação repetidas não tiram.
+        let em_uso = self.voicemod.voz_ligada && self.voicemod.voz == qual && qual != SEM_EFEITO;
+        if self.voicemod_ligado() && matches!(fazer, NoVoicemod::Voz) && em_uso {
+            self.por_voz(SEM_EFEITO);
+            self.efeito_de_voz(false);
+            return Ok(());
+        }
         self.no_voicemod(fazer, &qual, volta, agora)
     }
 

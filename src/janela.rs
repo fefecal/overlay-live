@@ -378,20 +378,28 @@ pub fn painel() {
         }
     };
     let mut minimizada = false;
+    // Só existe na janela pequena: se ela estava maximizada antes.
+    let mut antes_da_pequena: Option<bool> = None;
     laco.run(move |evento, _, controle| {
         *controle = ControlFlow::Wait;
         match evento {
             Event::UserEvent(recado) => match recado.as_str() {
                 "compacto" => {
+                    antes_da_pequena.get_or_insert(janela.is_maximized());
                     janela.set_min_inner_size(Some(LogicalSize::new(320.0, 420.0)));
                     janela.set_maximized(false);
                     janela.set_inner_size(compacta);
                     janela.set_always_on_top(true);
                 }
+                // A página pede "completo" também quando a janela nunca encolheu (ao sair do
+                // Ao vivo, no primeiro acontecimento): aí não se mexe no tamanho dela.
                 "completo" => {
-                    janela.set_always_on_top(false);
-                    janela.set_min_inner_size(Some(menor));
-                    janela.set_inner_size(grande);
+                    if let Some(maximizada) = antes_da_pequena.take() {
+                        janela.set_always_on_top(false);
+                        janela.set_min_inner_size(Some(menor));
+                        janela.set_inner_size(grande);
+                        janela.set_maximized(maximizada);
+                    }
                 }
                 "fechar" => *controle = ControlFlow::Exit,
                 "janela" => mostrar_estado(&pagina, &janela),

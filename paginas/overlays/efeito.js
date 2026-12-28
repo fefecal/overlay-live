@@ -1,4 +1,5 @@
 import { h } from '../peca.js';
+import { buscar } from '../emocao.js';
 /* Partículas em um canvas só, que para de desenhar quando não há nada na tela. */
 const FORMAS = {
   coracao(g, r) { g.beginPath(); g.moveTo(0, r * .9); g.bezierCurveTo(-r * 1.5, -r * .2, -r * .8, -r * 1.2, 0, -r * .45); g.bezierCurveTo(r * .8, -r * 1.2, r * 1.5, -r * .2, 0, r * .9); g.fill(); }, bola(g, r) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }, papel(g, r) { g.fillRect(-r * .5, -r, r, r * 2); }, estrela(g, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); },
@@ -19,7 +20,7 @@ export default {
     if (m.sobe) for (let i = 0; i < 9 * q; i++) this.por(n, { x: 760 + R() * 240, y: 1090 + R() * 160, vx: R() * 1.6 - .8, vy: -5 - R() * 5, r: (18 + R() * 24) * t, cor: cor(), v: 200, g: 0, bal: R() * 6 });
     if (m.cai) for (let i = 0; i < 60 * q; i++) this.por(n, { x: R() * 1080, y: -20 - R() * 500, vx: R() * 4 - 2, vy: 5 + R() * 5, r: (9 + R() * 9) * t, cor: cor(), v: 280, g: .02, gira: R() * .3 - .15 });
     if (m.estoura) for (let k = 0; k < 3; k++) { const X = 200 + R() * 680, Y = 180 + R() * 380, C = cor(); for (let i = 0; i < 44 * q; i++) { const a = R() * 7, f = 3 + R() * 9; this.por(n, { x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f, r: (3 + R() * 5) * t, cor: C, v: 90, g: .12, atraso: k * 22, freio: .97 }); } }
-    if (m.imagem && e.imagem) { const im = new Image(); im.onload = () => { for (let i = 0; i < Math.min(14, 5 * q); i++) this.por(n, { x: 80 + R() * 920, y: 1140 + R() * 260, vx: R() * 4 - 2, vy: -17 - R() * 9, r: (54 + R() * 46) * t, im, v: 260, g: .22, gira: R() * .06 - .03 }); }; im.src = e.imagem; }
+    if (m.imagem && e.imagem) buscar(e.imagem).then(im => { if (im && !n._fim) for (let i = 0; i < Math.min(14, 5 * q); i++) this.por(n, { x: 80 + R() * 920, y: 1140 + R() * 260, vx: R() * 4 - 2, vy: -17 - R() * 9, r: (54 + R() * 46) * t, im, v: 260, g: .22, gira: R() * .06 - .03 }); });
   },
   rodar(n) {
     const g = n.getContext('2d'), eu = this; let antes = 0; n._r = 1; n._tela = { parar: v => { n._parada = v; if (!v && !n._r) eu.rodar(n); } };

@@ -125,7 +125,9 @@ function provarPeca(id, p, v) {
     p.receber({ t: 'evento', v: e });
   }
   if (v.i !== undefined) {
-    for (const n in v.partes) por(n, completa(estado[n], v.partes[n]));
+    // Meta de presente testa a partir do número de verdade: a amostra punha 45 de 50 na tela do OBS e disparava a festa.
+    const daLive = ['metapresente', 'presentescombinados'].includes(tipoDe(id)) ? ['por_presente', 'metas'] : [];
+    for (const n in v.partes) if (!daLive.includes(n)) por(n, completa(estado[n], v.partes[n]));
     p.testar(v.i, () => v.amostras[Math.random() * v.amostras.length | 0]); volta(DURA[tipoDe(id)]);
   }
 }
