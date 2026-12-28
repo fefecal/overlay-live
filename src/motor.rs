@@ -891,18 +891,22 @@ impl Motor {
         let mut quantidade = e.quantidade;
         let marcos: &[f64] = match e.tipo {
             Tipo::Presente if combo.presentes && combo.ligado => &combo.marcos,
-            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000) => {
-                &[100.0, 1_000.0]
+            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000 | 10_000) => {
+                &[100.0, 1_000.0, 10_000.0]
             }
             Tipo::Seguir if combo.seguidores => match self.sessao.numeros.seguidores {
-                n @ (100 | 1_000) if !e.teste => {
+                n @ (100 | 1_000 | 10_000) if !e.teste => {
                     quantidade = n as u32;
-                    &[100.0, 1_000.0]
+                    &[100.0, 1_000.0, 10_000.0]
                 }
                 _ => &[],
             },
             _ => &[],
         };
+        let mut opcoes = json!({"marcos": marcos, "sobe": combo.sobe});
+        if let Some(cenas) = &combo.cenas {
+            opcoes["cenas"] = json!(cenas);
+        }
         let alerta = Alerta {
             id: id.to_owned(),
             combo: e.id.clone(),
@@ -914,7 +918,7 @@ impl Motor {
                 _ => 2,
             },
             imagem_propria: tela.imagem.clone(),
-            opcoes: json!({"marcos": marcos, "sobe": combo.sobe}),
+            opcoes,
             tipo: e.tipo,
             nome: e.nome.clone(),
             foto: e.foto.clone(),

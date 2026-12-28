@@ -1,23 +1,29 @@
-/* Os dois marcos que param a live: combo de 100 e combo de 1.000. Cada um tem a sua cena por cima do alerta e o seu som.
-   100: os presentes giram em volta do número, carregado de raios. 1.000: tudo apaga, o coração bate, os algarismos caem um a um e a tela explode. */
+/* Os marcos que param a live: combo de 100, de 1.000 e de 10.000. Cada um tem três cenas para escolher, por cima do alerta, cada uma com o seu som.
+   Aqui ficam as duas primeiras: em órbita (100) e coração (1.000). As outras estão em marcos-mais.js. */
 import { hexa, lim, vai, passa, sai3, ent3, mola, R } from './emocao.js';
 import * as Som from './som-cena.js';
-export const GRANDES = { 1000: { dura: 6.6 }, 100: { dura: 3.6 } };
+import { mais } from './marcos-mais.js';
+export const GRANDES = { 10000: { dura: 10.6 }, 1000: { dura: 6.6 }, 100: { dura: 3.6 } }, MARCOS_GRANDES = [100, 1000, 10000];
 /* o marco grande que esta subida atravessou, se a pessoa deixou esse marco ligado */
-export const marcoGrande = (antes, agora, marcos = [100, 1000]) => [1000, 100].find(m => antes < m && agora >= m && marcos.includes(m)) || 0;
+export const marcoGrande = (antes, agora, marcos = MARCOS_GRANDES) => [10000, 1000, 100].find(m => antes < m && agora >= m && marcos.includes(m)) || 0;
 /* quantos segundos o alerta precisa ficar para o marco aparecer inteiro */
 export const tempoDoMarco = m => m ? GRANDES[m].dura + .4 : 0;
 const X = 540, Y = 400;
-function letra(t, tam, fonte, cores, borda) { // algarismo em metal: sombra funda, contorno, degradê e fio de luz
+export function letra(t, tam, fonte, cores, borda) { // algarismo em metal: sombra funda, contorno, degradê e fio de luz
   const c = document.createElement('canvas'), g = c.getContext('2d'), f = `800 ${tam}px ${fonte}`; g.font = f; const w = g.measureText(t).width, p = tam * .16; c.width = Math.ceil(w + p * 2); c.height = Math.ceil(tam * 1.3); c._w = w; g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const x = c.width / 2, y = c.height / 2;
   for (let i = 9; i > 0; i--) { g.fillStyle = g.strokeStyle = borda; g.lineWidth = tam * .085; g.strokeText(t, x, y + i * tam * .007); } g.strokeStyle = '#08070b'; g.lineWidth = tam * .1; g.strokeText(t, x, y);
   const d = g.createLinearGradient(0, y - tam * .42, 0, y + tam * .42); cores.forEach(([k, q]) => d.addColorStop(k, q)); g.fillStyle = d; g.fillText(t, x, y); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = '#ffffffb0'; g.lineWidth = tam * .012; g.strokeText(t, x, y + tam * .006); return c;
 }
 const raio = (T, x, y, X1, Y1, cor, w) => { const { g } = T, n = 9, p = []; for (let i = 0; i <= n; i++) { const k = i / n, a = Math.sin(k * 3.14) * 46; p.push([passa(x, X1, k) + R(-a, a), passa(y, Y1, k) + R(-a, a)]); } g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round'; for (const [l, al, c] of [[w * 5, .22, cor], [w * 2, .7, cor], [w * .7, 1, '#ffffff']]) { g.globalAlpha = al; g.lineWidth = l; g.strokeStyle = c; g.beginPath(); p.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); } g.restore(); };
-export function comecar(s, m, fonte, mudo) {
-  const g = s.grande = { m, t: 0, feito: new Set(), mudo }, C = s.C; g.uma = (id, em, f) => { if (g.t >= em && !g.feito.has(id)) { g.feito.add(id); f(); } };
-  if (m === 100) g.im = letra('100', 330, fonte, [[0, '#ffffff'], [.42, C[0]], [.5, '#ffffff'], [.56, C[0]], [1, C[1]]], '#1c1626'); else g.im = [...'1000'].map(x => letra(x, 330, fonte, [[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604'));
-  if (!mudo) m === 100 ? Som.cem() : Som.mil();
+const orbita = { nome: 'Em órbita', frase: 'Os presentes giram em volta do número, carregado de raios', som: () => Som.cem(), quadro: (...a) => cem(...a), prepara(G, s, fonte) { G.im = letra('100', 330, fonte, [[0, '#ffffff'], [.42, s.C[0]], [.5, '#ffffff'], [.56, s.C[0]], [1, s.C[1]]], '#1c1626'); } };
+const coracao = { nome: 'Coração', frase: 'Tudo apaga, o coração bate e os algarismos caem um a um', som: () => Som.mil(), quadro: (...a) => mil(...a), prepara(G, s, fonte) { G.im = [...'1000'].map(x => letra(x, 330, fonte, [[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604')); } };
+const M = mais({ letra, raio, escurece: (...a) => escurece(...a), dura: m => GRANDES[m].dura, X, Y });
+/* as animações de cada marco; a primeira é a que vale quando nada foi escolhido */
+export const CENAS_COMBO = { 100: { orbita, ...M[100] }, 1000: { coracao, ...M[1000] }, 10000: M[10000] };
+/* 'variar' passa pelas três em ordem embaralhada, sem repetir a que acabou de sair */
+const ultima = {}; export const escolhaDoMarco = (m, id) => { const l = Object.keys(CENAS_COMBO[m]); if (id !== 'variar') return CENAS_COMBO[m][id] ? id : l[0]; const outras = l.filter(x => x !== ultima[m]); return ultima[m] = outras[Math.random() * outras.length | 0]; };
+export function comecar(s, m, fonte, mudo, id, cenas) {
+  const g = s.grande = { m, t: 0, feito: new Set(), mudo, id: escolhaDoMarco(m, id) }, c = g.cena = CENAS_COMBO[m][g.id]; g.uma = (id, em, f) => { if (g.t >= em && !g.feito.has(id)) { g.feito.add(id); f(); } }; c.prepara(g, s, fonte, cenas); if (!mudo) c.som();
 }
 const cem = (T, s, G, dt) => {
   const { g } = T, t = G.t, c = [s.C[0], s.C[1], '#ffffff'], fim = GRANDES[100].dura, sai = vai(t, fim - .6, fim), junta = sai3(vai(t, 0, .6)), forte = 1 - sai; escurece(g, .8 * vai(t, 0, .3) * forte); T.brilho(X, Y, 430, c[0], (.3 + .5 * vai(t, .4, .7)) * forte);
@@ -45,4 +51,4 @@ const mil = (T, s, G) => {
 };
 let noite; const escurece = (g, al) => { if (al < .01) return; if (!noite) { noite = document.createElement('canvas'); noite.width = noite.height = 256; const q = noite.getContext('2d'), d = q.createRadialGradient(128, 128, 0, 128, 128, 128); d.addColorStop(0, '#07060d'); d.addColorStop(.62, '#07060dd9'); d.addColorStop(1, '#07060d00'); q.fillStyle = d; q.fillRect(0, 0, 256, 256); } for (; al > 0; al -= 1) { g.globalAlpha = Math.min(1, al); g.drawImage(noite, -60, -100, 1200, 1100); } g.globalAlpha = 1; };
 /* desenha por cima da cena; devolve true enquanto dura */
-export function desenhar(T, s, dt) { const G = s.grande; G.t += dt; (G.m === 100 ? cem : mil)(T, s, G, dt); if (G.t >= GRANDES[G.m].dura) s.grande = null; return !!s.grande; }
+export function desenhar(T, s, dt) { const G = s.grande; G.t += dt; G.cena.quadro(T, s, G, dt); if (G.t >= GRANDES[G.m].dura) s.grande = null; return !!s.grande; }

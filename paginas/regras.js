@@ -2,16 +2,22 @@
 export const PADRAO = {
   faixas: [ // "de" em moedas; a última que couber vale
     { de: 1, cena: 'toque', som: 'cena', volume: 60, dura: 2.6, texto: 'mandou {presente}' }, { de: 10, cena: 'toque', som: 'cena', volume: 65, dura: 3.4, texto: 'mandou {presente}' },
-    { de: 100, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou {presente}' }, { de: 1000, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou {presente}' }, { de: 10000, cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' },
+    { de: 100, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou {presente}' }, { de: 1000, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou {presente}' }, { de: 10000, cena: 'salao', som: 'cena', volume: 90, dura: 13, texto: 'parou a live com {presente}' },
   ],
   presentes: { Galaxy: { cena: 'portal', som: 'cena', volume: 80, dura: 7, texto: 'abriu uma {presente}' }, Lion: { cena: 'estilhaco', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, 'Dragon Flame': { cena: 'dragao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, Phoenix: { cena: 'fenix', som: 'cena', volume: 90, dura: 9, texto: 'acordou a {presente}' }, Interstellar: { cena: 'dobra', som: 'cena', volume: 85, dura: 8, texto: 'mandou {presente}' }, 'Whale Diving': { cena: 'baleia', som: 'cena', volume: 80, dura: 7.4, texto: 'mandou {presente}' }, 'Fly Love': { cena: 'drones', som: 'cena', volume: 80, dura: 9, texto: 'mandou {presente}' } },
   eventos: {
     seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
   },
-  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000], sobe: true }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
 };
-export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, combo: { ...PADRAO.combo, ...c?.combo }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });
+/* quem já usava o app: o marco de 10.000 entra ligado, e a faixa de 10 mil moedas só troca de animação se ainda era a original, sem nada mudado. Roda uma vez, porque depois combo.cenas existe */
+const ERA = { cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' };
+export function atualizar(c) {
+  if (!c || c.combo?.cenas) return false; const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000] : m, cenas: { ...PADRAO.combo.cenas } };
+  c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true;
+}
+export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, combo: { ...PADRAO.combo, ...c?.combo, cenas: { ...PADRAO.combo.cenas, ...c?.combo?.cenas } }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });
 export function regra(cfg, e) {
   if (e.tipo !== 'presente') { const r = cfg.eventos[e.tipo]; return r?.ligado ? r : null; }
   const p = cfg.presentes[e.presente]; if (p) return p.desligado ? null : p; const l = [...cfg.faixas].sort((a, b) => a.de - b.de).filter(f => (e.moedas || 1) >= f.de); const f = l.at(-1); return !f || f.cena === 'nada' ? null : f;

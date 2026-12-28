@@ -175,3 +175,4 @@ function carta(k) {
   } };
 }
 export const grandes = k => ({ dragao: dragao(k), fenix: fenix(k), fera: fera(k), tempestade: tempestade(k), dobra: dobra(k), baleia: baleia(k), drones: drones(k), carta: carta(k) });
+export { mix, meio, tela, guarda, forma, escuro, pontosDe, gomo };

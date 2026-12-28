@@ -21,6 +21,8 @@ export const nomePresente = p => NOMES[p] || p || '';
 
 const folhas = new Map(), modulos = new Map();
 const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; })); return folhas.get(nome); };
+/* folha própria de um tema (FAMILIAS[x].folha): só é lida quando alguém usa o tema */
+export const registrarFolha = (nome, css) => { const s = new CSSStyleSheet(); s.replaceSync(css); folhas.set(nome, Promise.resolve(s)); };
 export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); return s; }) }))); // para o pacote de um arquivo só
 export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguais
   if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha('comum')]).then(async ([m, comum]) => { m.default.folhas = [comum, await folha(m.default.folha || tipo)]; return m.default; }));
@@ -41,13 +43,14 @@ const bater = () => { batida = contando.size && setTimeout(() => { contando.forE
 
 const PARADA = new CSSStyleSheet(); PARADA.replaceSync(':host([data-parada]) *,:host([data-parada]) *::before,:host([data-parada]) *::after{animation-play-state:paused!important}');
 export function montar(overlay, mod, estado, conversa = []) {
-  const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); raiz.adoptedStyleSheets = estado.painel ? [...mod.folhas, PARADA] : mod.folhas;
+  const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); const base = estado.painel ? [...mod.folhas, PARADA] : mod.folhas; let deTema = ''; raiz.adoptedStyleSheets = base;
   let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
   const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
   const pintar = () => { mod.pintar?.(no, c); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); };
   function atualizar(novo) {
     overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes };
     const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));
+    const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = base; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s]; }); }
     const agora = JSON.stringify([c.estilo, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
     if (agora !== chave) { chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
     pintar();

@@ -1,6 +1,7 @@
 /* As coleções. Cada tipo de overlay existe em todas, então a pessoa pode vestir a tela inteira com uma só.
    O material de cada uma (caixa, borda, textura, movimento) fica em overlays/comum.css; cada tipo muda a própria montagem.
    "quando", "live", "evite", "cena" e "paletas" são a curadoria que a página Temas mostra. Paleta: [nome, cor, cor2, fundo, texto]. */
+/* folha: 'tema-x' (opcional) carrega overlays/tema-x.css por cima do comum.css e do CSS do tipo, só nas peças que usam o tema. */
 export const FAMILIAS = {
   estadio: { nome: 'Estádio', frase: 'Grafismo de final de campeonato: metal escuro, faixa acesa e letra estreita', opcoes: { cor: '#ffc800', cor2: '#e5383b', texto: '#ffffff', fundo: '#0d1b2e', opacidade: 100, cantos: 0, letra: 'Barlow Condensed' },
     quando: 'Quando o placar importa. Cabe muito nome e número em pouco espaço, e lê de relance.', live: ['Futebol', 'Ranqueada', 'Campeonato'], evite: 'Conversa tranquila: ele pede disputa.', cena: 'coroa', paletas: [['Final', '#ffc800', '#e5383b', '#0d1b2e'], ['Gramado', '#b8ff3c', '#ffffff', '#0b2a1c'], ['Clássico', '#ffffff', '#ff3b30', '#16181d'], ['Madrugada', '#5cc8ff', '#ff8a3d', '#161236']] },
@@ -29,4 +30,4 @@ export const APARENCIA = ['cor', 'cor2', 'texto', 'fundo', 'opacidade', 'cantos'
 /* as opções que uma paleta muda; a primeira de cada tema é o padrão e não muda nada */
 export const vestirPaleta = (tema, i) => { const [, cor, cor2, fundo, texto] = FAMILIAS[tema].paletas[i]; return i ? { cor, cor2, fundo, ...(texto && { texto }) } : {}; };
 /* estilos(so, extra): "so" limita as coleções; "extra" muda padrões de uma delas */
-export const estilos = (extra = {}, so = Object.keys(FAMILIAS)) => Object.fromEntries(so.map(k => [k, { nome: FAMILIAS[k].nome, opcoes: { ...FAMILIAS[k].opcoes, ...extra[k] } }]));
+export const estilos = (extra = {}, so = Object.keys(FAMILIAS)) => Object.fromEntries(so.map(k => [k, { nome: FAMILIAS[k].nome, ...(FAMILIAS[k].folha && { folha: FAMILIAS[k].folha }), opcoes: { ...FAMILIAS[k].opcoes, ...extra[k] } }]));

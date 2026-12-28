@@ -65,7 +65,7 @@ pub struct Alerta {
 }
 
 /// Combos que ganham uma cena só deles, e quanto ela dura na página.
-const COMBOS_GRANDES: [(u32, u64); 2] = [(1_000, 7_000), (100, 4_000)];
+const COMBOS_GRANDES: [(u32, u64); 3] = [(10_000, 11_000), (1_000, 7_000), (100, 4_000)];
 
 /// Duração da cena do combo grande que a contagem acabou de atravessar, se a
 /// pessoa deixou esse marco ligado.
@@ -127,11 +127,13 @@ impl Fila {
             // O som da regra nova só se ela for outra (subiu para presente grande).
             let falta_tocar = novo.falta_tocar && atual.regra != novo.regra;
             let mut opcoes = novo.opcoes;
-            // O combo de 100 que já passou não se repete na animação maior.
-            if atual.quantidade >= 100
-                && let Some(marcos) = opcoes["marcos"].as_array_mut()
-            {
-                marcos.retain(|m| m.as_f64() != Some(100.0));
+            // O marco grande que já passou não se repete na animação maior.
+            if let Some(marcos) = opcoes["marcos"].as_array_mut() {
+                let passou = |x: f64| {
+                    let grande = |&(m, _): &(u32, u64)| f64::from(m) == x && atual.quantidade >= m;
+                    COMBOS_GRANDES.iter().any(grande)
+                };
+                marcos.retain(|m| !m.as_f64().is_some_and(passou));
             }
             let cena = cena_do_combo(1, novo.quantidade, &opcoes);
             let fim = agora + novo.duracao + cena;
@@ -434,6 +436,23 @@ mod testes {
         assert!(!f.protegido(7_000));
         f.por(maior(1_000), 7_100);
         assert_eq!(f.atual.as_ref().unwrap().fim, 7_100 + 4_000 + 7_000);
+    }
+
+    #[test]
+    fn marco_de_dez_mil_tem_a_sua_cena_e_nao_repete_os_menores() {
+        let opcoes = serde_json::json!({"marcos": [100.0, 1000.0, 10000.0]});
+        let de = |quantidade| Alerta {
+            quantidade,
+            opcoes: opcoes.clone(),
+            ..alerta("a", 1)
+        };
+        let mut f = Fila::default();
+        f.por(de(1_000), 1_000);
+        f.por(de(10_000), 2_000);
+        let atual = f.atual.as_ref().unwrap();
+        assert_eq!(atual.fim, 2_000 + 4_000 + 11_000);
+        assert_eq!(atual.opcoes["marcos"], serde_json::json!([10000.0]));
+        assert!(f.protegido(12_000));
     }
 
     #[test]

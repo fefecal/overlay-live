@@ -2281,7 +2281,7 @@ fn musica_explicita_nao_entra_e_chat_improprio_sai_dos_overlays() {
 
 #[test]
 fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
-    for (ligada, quantos) in [(false, 0), (true, 2)] {
+    for (ligada, quantos) in [(false, 0), (true, 3)] {
         let mut m = comunidade();
         let alertas = json!({"ativo": true,
             "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},
@@ -2354,4 +2354,11 @@ fn clicar_de_novo_na_voz_tira_o_efeito() {
         m.saidas()
             .contains(&Saida::Voicemod(Pedido::Voz("robo".into())))
     );
+}
+
+#[test]
+fn configuracao_antiga_continua_sem_as_cenas_do_combo() {
+    let antiga = json!({"presentes": true, "marcos": [100.0]});
+    let combo: crate::config::Combo = serde_json::from_value(antiga).unwrap();
+    assert!(serde_json::to_value(&combo).unwrap().get("cenas").is_none());
 }

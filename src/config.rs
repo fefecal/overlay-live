@@ -909,6 +909,10 @@ pub struct Combo {
     pub marcos: Vec<f64>,
     /// O som sobe um tom a cada presente.
     pub sobe: bool,
+    /// Animação escolhida para "100", "1000" e "10000" (ou "variar"). Sem o campo,
+    /// o painel entende que a configuração é antiga e a atualiza uma vez.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cenas: Option<BTreeMap<String, String>>,
 }
 
 impl Default for Combo {
@@ -920,6 +924,7 @@ impl Default for Combo {
             ligado: false,
             marcos: Vec::new(),
             sobe: false,
+            cenas: None,
         }
     }
 }
