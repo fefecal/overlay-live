@@ -729,6 +729,8 @@ async fn modulos() -> Response {
         .into_iter()
         .flat_map(|p| p.files())
         .filter_map(|f| f.path().file_name()?.to_str()?.strip_suffix(".js"))
+        // Overlay tem a sua folha de estilo; sem ela é só código que outros usam.
+        .filter(|nome| PAGINAS.contains(format!("overlays/{nome}.css")))
         .collect();
     Json(nomes).into_response()
 }

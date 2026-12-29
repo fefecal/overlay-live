@@ -16,4 +16,5 @@
 .e-limpo .nome{font-size:86px;letter-spacing:-.02em;font-weight:800}.e-limpo .acao{font-size:42px;color:var(--cor)}.e-limpo .moedas{font-size:56px;color:var(--texto)}
 
 .e-cordel .dizer,.e-magma .dizer,.e-holo .dizer,.e-tatico .dizer{padding:24px 42px}.e-cordel .dizer{rotate:-1.2deg}.e-cordel .acao,.e-holo .acao,.e-tatico .acao,.e-magma .acao{color:var(--cor)}.e-magma .nome{font-size:72px}.e-magma .moedas{color:var(--cor2)}.e-tatico .nome,.e-holo .nome{font-size:60px}
-.marcando .combo{visibility:hidden}
+.marcando .combo{visibility:hidden}.sem-cartao .dizer{visibility:hidden}
+.dados .nome{min-width:0;overflow:clip;overflow-clip-margin:.3em}

@@ -8,7 +8,7 @@ export function faixa(L = 900, A = 120) {
   let S, chave = '', frases = [], imagem = null, imagemDe = '', guardadas = new Map(), pausada = false, rodando = false, antes = 0, fora = 0;
   const estilo = () => {
     const c = getComputedStyle(e), v = n => c.getPropertyValue(n).trim(), px = parseFloat(c.fontSize) || 46, som = c.textShadow.match(/^(rgba?\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px (?:([\d.]+)px)?/);
-    return { px, peso: c.fontWeight, italico: c.fontStyle, familia: c.fontFamily, fonte: `${c.fontStyle} ${c.fontWeight} ${px}px ${c.fontFamily}`, mai: c.textTransform === 'uppercase', cor: c.color, c1: v('--cor') || '#ffb224', c2: v('--cor2') || '#ffffff', luz: v('--brilho') || v('--cor') || '#ffd166', traco: parseFloat(c.webkitTextStrokeWidth) || 0, tinta: c.webkitTextStrokeColor, sombra: som && { c: som[1], x: +som[2], y: +som[3], b: +(som[4] || 0) } };
+    return { px, peso: c.fontWeight, italico: c.fontStyle, familia: c.fontFamily, fonte: `${c.fontStyle} ${c.fontWeight} ${px}px ${c.fontFamily}`, mai: c.textTransform === 'uppercase', cor: c.color, c1: v('--onda1') || v('--cor') || '#ffb224', c2: v('--onda2') || v('--cor2') || '#ffffff', luz: v('--brilho') || v('--cor') || '#ffd166', traco: parseFloat(c.webkitTextStrokeWidth) || 0, tinta: c.webkitTextStrokeColor, sombra: som && { c: som[1], x: +som[2], y: +som[3], b: +(som[4] || 0) } };
   };
   /* a letra pronta numa imagem pequena, uma por cor e acabamento */
   const figura = (l, cor, jeito = '') => {
@@ -47,6 +47,8 @@ export function faixa(L = 900, A = 120) {
     g.globalAlpha = 1;
     /* a luz que varre a faixa: a cópia branca aparece perto dela, indo e voltando */
     if (anim === 'brilho' || anim === 'dourado') { const c = frac(f / 3.2), onde = (c < .5 ? c * 2 : 2 - c * 2) * (L + 300) - 150, k = lim(1 - Math.abs(x + w / 2 - onde) / 110); if (k > 0) { const b = figura(p.l, '#ffffff', 'luz'); g.globalAlpha = k; g.drawImage(b, x - b._p, meio - b.height / 2); g.globalAlpha = 1; if (anim === 'dourado' && p.i % 7 === 3) estrela(x + w * .8, meio - px * .42, px * .26 * k, k); } }
+    /* 'Luz que passa nas letras', de Contorno e brilho: uma varrida de tempos em tempos, com ou sem movimento e animação */
+    else if (S.o.passa) { const c = f % (S.o.passa_t || 4) / 1.3; if (c < 1) { const k = lim(1 - Math.abs(x + w / 2 - (c * (L + 300) - 150)) / 100); if (k > 0) { const b = figura(p.l, '#ffffff', 'luz'); g.globalAlpha = k; g.drawImage(b, x - b._p, meio - b.height / 2); g.globalAlpha = 1; } } }
   };
   const simbolo = (x, t) => {
     const o = S.o; if (o.sim === 'nada') return; const r = S.px * .2 * (o.sim_tam || 100) / 100, v = frac(t / 1.6), m = o.sim_mov, cor = S.c2 === S.cor && S.e !== 'estadio' ? S.c1 : S.c2;

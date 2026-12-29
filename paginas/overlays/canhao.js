@@ -1,6 +1,7 @@
 import { h, num, txt, nomePresente, acharPresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, paleta, hexa, lim, sai3, passa, nivel, R } from '../emocao.js';
+import { degrau, festa } from './degrau.js';
 import { soar } from '../jogada.js';
 /* Canhão: carrega o presente, mira, atira. Combo vira rajada; presente grande vira tiro que sacode a tela. */
 const W = 1100, A = 620, G = 900, CX = 150, CY = 500;
@@ -21,7 +22,7 @@ export default {
   /* parado, o canhão é uma figura só: nada roda */
   parado(n, c) { if (n._t.r) return; const g = n._t.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, A); this.desenha(n, c, g); },
   async evento(n, c, e) {
-    if (e.tipo !== 'presente' || (e.moedas || 0) < c.o.minimo) return; const im = await buscar(e.imagem || acharPresente(c.estado.catalogo, e.presente)?.imagem) || caixaPresente, s = n._s, antes = n._vi?.id === e.id ? n._vi.q : 0, q = Math.max(1, (e.quantidade || 1) - antes); if (n._t.fim) return; n._vi = { id: e.id, q: e.quantidade }; const un = (e.moedas || 0) / (e.quantidade || 1), nv = nivel(un), tiros = Math.min(12, q); for (let i = 0; i < tiros && s.fila.length < 40; i++) s.fila.push({ im, nv, e, cores: paleta(im, [c.o.cor, c.o.cor2]) }); n._t.rodar();
+    if (e.tipo !== 'presente' || (e.moedas || 0) < c.o.minimo) return; const im = await buscar(e.imagem || acharPresente(c.estado.catalogo, e.presente)?.imagem) || caixaPresente, s = n._s, antes = n._vi?.id === e.id ? n._vi.q : 0, q = Math.max(1, (e.quantidade || 1) - antes); if (n._t.fim) return; n._vi = { id: e.id, q: e.quantidade }; festa(n._t, W / 2 + 60, A / 2 - 30, degrau(antes, e.quantidade || 1), 1.05); const un = (e.moedas || 0) / (e.quantidade || 1), nv = nivel(un), tiros = Math.min(12, q); for (let i = 0; i < tiros && s.fila.length < 40; i++) s.fila.push({ im, nv, e, cores: paleta(im, [c.o.cor, c.o.cor2]) }); n._t.rodar();
   },
   mirar(n, c, x) { const o = c.o, tx = o.alvo === 'longe' ? R(760, 1000) : o.alvo === 'meio' ? R(470, 680) : R(420, 1010), ty = R(110, 380), T = passa(.62, .85, (tx - 400) / 600), a = n._s; x.tx = tx; x.ty = ty; x.T = T; x.vx = (tx - CX) / T; x.vy = (ty - CY + 40) / T - G * T / 2; a.quer = Math.atan2(x.vy, x.vx); },
   quadro(n, c, g, dt) {

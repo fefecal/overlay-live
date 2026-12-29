@@ -86,3 +86,11 @@ export function montar(overlay, mod, estado, conversa = []) {
     tirar() { mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }
+
+/* Nome que não cabe (letra larga, apelido comprido) encolhe até caber, em vez de passar por cima do vizinho ou sumir na borda. */
+export function encaixa(el) {
+  if (!el?.parentElement) return;
+  const f = () => { const sobra = el.parentElement.clientWidth; if (!sobra) return; el.style.fontSize = ''; el.style.width = 'max-content'; const w = el.offsetWidth; el.style.width = ''; if (w > sobra) el.style.fontSize = Math.floor(parseFloat(getComputedStyle(el).fontSize) * sobra / w) + 'px'; };
+  if (!el._ro) { el._ro = new ResizeObserver(() => requestAnimationFrame(el._f)); el._ro.observe(el.parentElement); }
+  el._f = f; requestAnimationFrame(f); document.fonts?.ready.then(f);
+}

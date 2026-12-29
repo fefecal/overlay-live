@@ -46,7 +46,7 @@ const mundo = () => tela(1500, 520, g => { const cx = 750, cy = 900, r = 860; co
   for (let n = 0; n < 34; n++) { const px = acaso(n + 300) * 1500, py = 70 + acaso(n + 350) ** 1.4 * 420; for (let i = 0; i < 46; i++) { const x = px + (acaso(n * 50 + i) - .5) * 120 * acaso(n), y = py + (acaso(n * 50 + i + 9) - .5) * 34, t = 1.5 + acaso(i + n) ** 4 * 8; g.globalAlpha = .4 + acaso(i) * .6; g.drawImage(luz(i % 9 ? '#ffc24a' : '#ffffff'), x - t, y - t, t * 2, t * 2); } } g.restore(); g.strokeStyle = '#bfe8ff'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, r, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); });
 
 export const cemmil = {
-  nome: 'Nascimento de uma galáxia', frase: 'A subida inteira passa, vira galáxia e escreve 100.000 com estrelas', dura: DURA, tensao: BOOM, semCartao: false, trilha: true, legenda: 'COMBO DE 100.000',
+  nome: 'Nascimento de uma galáxia', frase: 'A subida inteira passa, vira galáxia e escreve 100.000 com estrelas', dura: DURA, tensao: BOOM, semCartao: true, trilha: true, legenda: 'COMBO DE 100.000',
   prepara(s) {
     const F = '"Barlow Condensed",sans-serif', faz = (t, cores, borda) => [...t].map(x => letra(x, 330, F, cores, borda));
     const passos = [faz('100', [[0, '#fff'], [.45, '#ffd0dc'], [.5, '#fff'], [.56, s.C[0]], [1, '#6a0a24']], '#2a0812'), faz('1.000', [[0, '#fff'], [.45, '#cfe2ff'], [.5, '#fff'], [.56, '#6aa0ff'], [1, '#152a6a']], '#0a1230'), faz('10.000', [[0, '#fff'], [.45, '#e6d0ff'], [.5, '#fff'], [.56, '#a96cff'], [1, '#2e0a5a']], '#14062a')];

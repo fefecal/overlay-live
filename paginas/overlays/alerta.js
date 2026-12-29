@@ -1,4 +1,4 @@
-import { h, num, txt, foto, imagem, nomePresente } from '../peca.js';
+import { h, num, txt, foto, imagem, nomePresente, encaixa } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, nivel, paleta, buscar } from '../emocao.js';
 import * as Som from '../som-cena.js';
@@ -27,7 +27,7 @@ export default {
     sair(n); if (!a || a.saindo || (o.quais === 'presente' && a.tipo !== 'presente') || (o.quais === 'outros' && a.tipo === 'presente')) return;
     const e = h('div.alerta' + (o.moedas ? '' : '.sem-moedas') + (o.fotos ? '' : '.sem-foto') + (a.imagem && o.mimo ? '' : '.sem-mimo'), null,
       h('i.enfeite'), h('div.placa.caixa', null, h('span.cara', null, foto(a.nome, a.foto)), h('div.dados', null, h('b.nome.corta', null, h('span', null, a.nome)), h('span.acao.corta'), h('span.moedas')), h('span.mimo', null, a.imagem && o.mimo && imagem(a.imagem, 'img'), h('b.vezes'))));
-    e.dataset.id = a.id; e._q = a.quantidade; const nv = a.nivel || (a.tipo === 'presente' ? nivel(a.moedas) : 2), som = c.toca && a.som !== 'nenhum', bate = parseFloat(o.ritmo) * 760; e.style.setProperty('--niv', 1 + (nv - 1) * .09); escrever(e, a); n.append(e);
+    e.dataset.id = a.id; e._q = a.quantidade; const nv = a.nivel || (a.tipo === 'presente' ? nivel(a.moedas) : 2), som = c.toca && a.som !== 'nenhum', bate = parseFloat(o.ritmo) * 760; e.style.setProperty('--niv', 1 + (nv - 1) * .09); escrever(e, a); n.append(e); encaixa(e.querySelector('.nome'));
     if (som) { Som.saida.volume = c.toca * (a.volume ?? 70) / 7000; Som.subida(bate / 1000, nv); } buscar(a.imagem).then(im => { e._c = (im && paleta(im)) || [o.cor, o.cor2]; });
     setTimeout(() => {
       if (!e.isConnected || e.matches('.sai')) return; const C = e._c || [o.cor, o.cor2], T = n._t, [x, y] = e.matches('.sem-mimo') ? [M + 450, M + 300] : mimoEm(e); if (som) a.som ? Som.arquivo(a.som, c.fonteDoSom) : Som.impacto(nv);
