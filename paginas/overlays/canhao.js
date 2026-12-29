@@ -1,4 +1,4 @@
-import { h, num, txt, nomePresente } from '../peca.js';
+import { h, num, txt, nomePresente, acharPresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, paleta, hexa, lim, sai3, passa, nivel, R } from '../emocao.js';
 import { soar } from '../jogada.js';
@@ -21,7 +21,7 @@ export default {
   /* parado, o canhão é uma figura só: nada roda */
   parado(n, c) { if (n._t.r) return; const g = n._t.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, A); this.desenha(n, c, g); },
   async evento(n, c, e) {
-    if (e.tipo !== 'presente' || (e.moedas || 0) < c.o.minimo) return; const im = await buscar(e.imagem) || caixaPresente, s = n._s, antes = n._vi?.id === e.id ? n._vi.q : 0, q = Math.max(1, (e.quantidade || 1) - antes); if (n._t.fim) return; n._vi = { id: e.id, q: e.quantidade }; const un = (e.moedas || 0) / (e.quantidade || 1), nv = nivel(un), tiros = Math.min(12, q); for (let i = 0; i < tiros && s.fila.length < 40; i++) s.fila.push({ im, nv, e, cores: paleta(im, [c.o.cor, c.o.cor2]) }); n._t.rodar();
+    if (e.tipo !== 'presente' || (e.moedas || 0) < c.o.minimo) return; const im = await buscar(e.imagem || acharPresente(c.estado.catalogo, e.presente)?.imagem) || caixaPresente, s = n._s, antes = n._vi?.id === e.id ? n._vi.q : 0, q = Math.max(1, (e.quantidade || 1) - antes); if (n._t.fim) return; n._vi = { id: e.id, q: e.quantidade }; const un = (e.moedas || 0) / (e.quantidade || 1), nv = nivel(un), tiros = Math.min(12, q); for (let i = 0; i < tiros && s.fila.length < 40; i++) s.fila.push({ im, nv, e, cores: paleta(im, [c.o.cor, c.o.cor2]) }); n._t.rodar();
   },
   mirar(n, c, x) { const o = c.o, tx = o.alvo === 'longe' ? R(760, 1000) : o.alvo === 'meio' ? R(470, 680) : R(420, 1010), ty = R(110, 380), T = passa(.62, .85, (tx - 400) / 600), a = n._s; x.tx = tx; x.ty = ty; x.T = T; x.vx = (tx - CX) / T; x.vy = (ty - CY + 40) / T - G * T / 2; a.quer = Math.atan2(x.vy, x.vx); },
   quadro(n, c, g, dt) {
@@ -34,6 +34,6 @@ export default {
   },
   desenha(n, c, g) { const s = n._s, a = n._arte; if (!a || s.vis <= 0) return; g.save(); g.globalAlpha = 1; g.translate((1 - sai3(s.vis)) * -340, 0); const x = CX - Math.cos(s.mira) * s.recuo * 34, y = CY - 40 - Math.sin(s.mira) * s.recuo * 14; g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x + 6, CY + 66, 118, 14, 0, 0, 7); g.fill(); g.save(); g.translate(x, y); g.rotate(s.mira); g.scale(1 - s.recuo * .09, 1 + s.recuo * .07); g.drawImage(a.cano, -60, -75); g.restore(); g.save(); g.translate(x - 6, CY - 4); g.rotate(-s.recuo * .5); g.drawImage(a.roda, -75, -75); g.restore(); g.restore(); },
   placa(n, e) { const p = n.querySelector('.placa'); n._quem = e.nome + e.presente; p.hidden = false; txt(p, 'span', e.nome); txt(p, 'b', (e.quantidade > 1 ? num(e.quantidade) + '× ' : '') + nomePresente(e.presente)); p.animate([{ transform: 'translateY(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,1.4,.4,1)' }); clearTimeout(n._tp); n._tp = setTimeout(() => { p.hidden = true; n._quem = ''; }, 4200); },
-  testar(n, c, i, sorteia) { const cat = c.estado.catalogo || [], g = i === 2 ? cat.find(x => x.nome === 'Lion') : i ? cat.find(x => x.nome === 'Rose') : null, p = sorteia?.() || {}, q = i === 1 ? 12 : 1; this.evento(n, c, { ...p, id: 'x' + Math.random(), tipo: 'presente', ...(g && { presente: g.nome, imagem: g.imagem }), quantidade: q, moedas: (g?.moedas ?? p.moedas ?? 1) * q + c.o.minimo }); },
+  testar(n, c, i, sorteia) { const cat = c.estado.catalogo || [], g = i === 2 ? acharPresente(cat, 'Lion') : i ? acharPresente(cat, 'Rose') : null, p = sorteia?.() || {}, q = i === 1 ? 12 : 1; this.evento(n, c, { ...p, id: 'x' + Math.random(), tipo: 'presente', ...(g && { presente: g.nome, imagem: g.imagem }), quantidade: q, moedas: (g?.moedas ?? p.moedas ?? 1) * q + c.o.minimo }); },
   largar(n) { clearTimeout(n._tp); n._t.largar(); },
 };

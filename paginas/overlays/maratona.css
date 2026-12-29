@@ -50,3 +50,8 @@
 .f-enxuto.m-pixel{--d:#5dff8a;--mk:.6}.m-pixel .placa{background:#041008ee;border-radius:4px;padding:16px 20px;box-shadow:0 0 0 4px #1f7a3d,0 0 0 8px #041008}.m-pixel .dig{text-shadow:0 0 10px #5dff8a88}.m-pixel .barra{border-radius:0}
 .m-branco,.m-neon{--cw:.78em}.m-ouro{--cw:.84em}.m-fogo{--cw:.5em}.m-pixel{--cw:1.02em}.m-doce,.m-vidro,.m-led{--cw:.68em}
 .f-enxuto .aviso .mais{white-space:nowrap}
+.f-enxuto.m-filete{--d:#ffffff}.m-filete{--cw:.68em}.m-filete .placa{background:linear-gradient(180deg,#ffffff12,#0000 45%),#111216dd;border-radius:14px;box-shadow:inset 0 0 0 1px #ffffff17,inset 0 -4px 0 #ffca4d,0 6px 16px #0007}
+/* variação "Do tema": a chapa, a letra e as cores vêm do tema escolhido */
+.f-enxuto.m-tema{--d:var(--cor);--cw:.68em}.f-enxuto.m-tema .placa{position:relative;padding:8px 30px 12px}.f-enxuto.m-tema .dig{position:relative;font-size:calc(82px*var(--k));line-height:1.15;color:var(--texto);text-shadow:var(--sombra)}
+.f-enxuto.m-tema:is(.e-neon,.e-pixel) .dig{color:var(--cor)}.f-enxuto.m-tema.e-impacto .dig{color:var(--cor2)}
+.f-enxuto.m-tema{--f:color-mix(in srgb,var(--fundo) var(--opacidade),transparent)}

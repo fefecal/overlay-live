@@ -69,6 +69,6 @@ export default {
     t.brilho(x, y, r * 1.9, cor, (.42 + vivo * 1.6) * calma); pinta(false); desenharCoracao(g, x, y + Math.sin(u * 1.9) * 4 * vai(u, .8, 1.6), r * S, e.nivel, { giro, t: u, aneis: vai(u, .3, 1) * vai(sai, 1, .4), al: Math.min(1, calma * 3) }); pinta(true); return true;
   },
   segundo(n, c) { if (c.o.formato !== 'membros' || ++n._s < c.o.troca) return; n._s = 0; n._i++; this.pintar(n, c); },
-  testar(n, c, i) { const l = c.estado.clube?.membros || [], m = l[Math.random() * l.length | 0] || { nome: 'Luma' }; n._fila.length = 0; n._e = null; this.evento(n, c, { tipo: 'clube', ...m, clube: i === 1 ? 1 : i === 2 ? [11, 21, 31, 41][Math.random() * 4 | 0] : (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8, entrou: i === 1 }); if (n._fila.length) this.proximo(n, c); },
+  testar(n, c, i, s) { const r = k => s?.vez != null ? s.vez % k : Math.random() * k | 0, l = c.estado.clube?.membros || [], m = l[r(l.length || 1)] || { nome: 'Luma' }; n._fila.length = 0; n._e = null; this.evento(n, c, { tipo: 'clube', ...m, clube: i === 1 ? 1 : i === 2 ? [11, 21, 31, 41][r(4)] : (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8, entrou: i === 1 }); if (n._fila.length) this.proximo(n, c); },
   largar(n) { clearTimeout(n._x); clearInterval(n._iv); clearInterval(n._rapido); n._t.largar(); },
 };

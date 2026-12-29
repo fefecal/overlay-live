@@ -1,4 +1,4 @@
-import { h, txt, num } from '../peca.js';
+import { h, txt, num, acharPresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, nivel, hexa, lim, vai, passa, sai3, R } from '../emocao.js';
 import * as Som from '../som-cena.js';
@@ -155,7 +155,7 @@ export default {
   },
   async evento(n, c, e) {
     if (e.tipo !== 'presente') return; const ja = n._vistos.get(e.id) || 0, q = Math.max(0, (e.quantidade || 1) - ja); if (!q) return; if (e.teste || String(e.id).startsWith('teste')) n._s.prova = Date.now(); if (n._vistos.size > 60) n._vistos.clear(); n._vistos.set(e.id, e.quantidade || 1);
-    const im = await buscar(e.imagem) || caixaPresente, s = n._s; if (n._t.fim) return; const cada = (e.moedas || 0) / Math.max(1, e.quantidade); const cai = Math.max(1, Math.min(q, 60 - s.espera.length)); for (let i = 0; i < cai; i++) s.espera.push({ im, moedas: cada, vale: i < cai - 1 ? 1 : q - cai + 1, teste: deTeste(e) }); if (deTeste(e)) { clearTimeout(n._volta); n._volta = setTimeout(() => this.limpaTeste(n), 12000); } n._t.rodar();
+    const im = await buscar(e.imagem || acharPresente(c.estado.catalogo, e.presente)?.imagem) || caixaPresente, s = n._s; if (n._t.fim) return; const cada = (e.moedas || 0) / Math.max(1, e.quantidade); const cai = Math.max(1, Math.min(q, 60 - s.espera.length)); for (let i = 0; i < cai; i++) s.espera.push({ im, moedas: cada, vale: i < cai - 1 ? 1 : q - cai + 1, teste: deTeste(e) }); if (deTeste(e)) { clearTimeout(n._volta); n._volta = setTimeout(() => this.limpaTeste(n), 12000); } n._t.rodar();
   },
   limpaTeste(n) {
     const s = n._s, fora = [...s.b, ...s.espera].filter(x => x.teste); if (!fora.length || n._t.fim) return; if (s.festa) { n._volta = setTimeout(() => this.limpaTeste(n), 3000); return; }

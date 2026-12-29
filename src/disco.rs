@@ -23,6 +23,17 @@ pub struct Presente {
     pub imagem: Option<String>,
 }
 
+/// Os presentes que as amostras pedem pelo nome em inglês. Uma live pode
+/// trazer o nome traduzido, e o teste ainda tem de achar o mesmo presente.
+const AMOSTRAS: [(&str, i64); 6] = [
+    ("rose", 5655),
+    ("finger heart", 5487),
+    ("doughnut", 5879),
+    ("confetti", 5585),
+    ("galaxy", 11046),
+    ("lion", 6369),
+];
+
 pub struct Disco {
     pasta: PathBuf,
     /// Só os que já chegaram em uma live; o resto vem do catálogo.
@@ -156,7 +167,12 @@ impl Disco {
         let pedido = e.presente.to_lowercase();
         let presentes = self.presentes();
         let mesmo = |p: &&Presente| p.nome.to_lowercase() == pedido || p.id.to_string() == pedido;
-        if let Some(p) = presentes.iter().find(mesmo) {
+        let amostra = AMOSTRAS.iter().find(|(nome, _)| *nome == pedido);
+        let achado = presentes
+            .iter()
+            .find(mesmo)
+            .or_else(|| amostra.and_then(|(_, id)| presentes.iter().find(|p| p.id == *id)));
+        if let Some(p) = achado {
             e.presente.clone_from(&p.nome);
             e.origem.presente_id = p.id;
             e.imagem = e.imagem.take().or_else(|| p.imagem.clone());
@@ -355,6 +371,17 @@ mod testes {
         (e.imagem, e.presente) = (None, "Leão".into());
         disco.aprender_presente(&e);
         assert!(disco.presentes().iter().any(|p| p.nome == "Leão" && p.imagem.is_some()));
+        // O teste pede "Lion" e acha o mesmo presente, já traduzido.
+        let mut outro = Evento {
+            tipo: Tipo::Presente,
+            presente: "Lion".into(),
+            quantidade: 1,
+            teste: true,
+            ..Default::default()
+        };
+        disco.completar_teste(&mut outro);
+        assert_eq!((outro.presente.as_str(), outro.origem.presente_id), ("Leão", 6369));
+        assert!(outro.imagem.is_some());
         fs::remove_dir_all(pasta).unwrap();
     }
 

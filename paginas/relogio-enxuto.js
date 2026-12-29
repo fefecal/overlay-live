@@ -2,10 +2,10 @@
    nem numa rajada de presentes: os algarismos rolam por cima do valor novo. */
 import { h, txt, num, trocarFoto, imagem } from './peca.js';
 import { moedinha } from './joias.js';
-export const MODELOS = [['branco', 'Branco', 'Russo One'], ['vidro', 'Placa', 'Fredoka'], ['led', 'Letreiro vermelho', 'Chakra Petch'], ['neon', 'Néon', 'Russo One'], ['ouro', 'Ouro', 'Bowlby One'], ['fogo', 'Brasa', 'Bebas Neue'], ['doce', 'Doce', 'Lilita One'], ['pixel', 'Fliperama', 'Press Start 2P']];
+export const MODELOS = [['tema', 'Do tema', null], ['filete', 'Filete', 'Onest'], ['branco', 'Branco', 'Russo One'], ['vidro', 'Placa', 'Fredoka'], ['led', 'Letreiro vermelho', 'Chakra Petch'], ['neon', 'Néon', 'Russo One'], ['ouro', 'Ouro', 'Bowlby One'], ['fogo', 'Brasa', 'Bebas Neue'], ['doce', 'Doce', 'Lilita One'], ['pixel', 'Fliperama', 'Press Start 2P']];
 export const TAM = () => [640, 300];
 const p2 = n => String(n).padStart(2, '0'), digitos = s => { s = Math.max(0, Math.ceil(s - .02)); return (s >= 360000 ? String(Math.floor(s / 3600)) : p2(Math.floor(s / 3600))) + p2(Math.floor(s / 60) % 60) + p2(s % 60); };
-export const criar = o => h('div.maratona.f-enxuto.m-' + o.modelo, null, h('div.luz'), h('div.aviso', { hidden: true }, h('span.cara'), h('span.nome.corta'), h('span.mimo'), h('b.mais')), h('span.tit.corta'), h('div.placa', null, h('div.dig')), h('div.barra', null, h('i')), h('div.regra', null, moedinha(), h('span')), h('div.dobro', { hidden: true }, h('b')), h('b.fim', { hidden: true }, 'Acabou!'), h('div.moedas'));
+export const criar = o => h('div.maratona.f-enxuto.m-' + o.modelo, null, h('div.luz'), h('div.aviso', { hidden: true }, h('span.cara'), h('span.nome.corta'), h('span.mimo'), h('b.mais')), h('span.tit.corta'), h('div.placa' + (o.modelo === 'tema' ? '.caixa' : ''), null, h('div.dig')), h('div.barra', null, h('i')), h('div.regra', null, moedinha(), h('span')), h('div.dobro', { hidden: true }, h('b')), h('b.fim', { hidden: true }, 'Acabou!'), h('div.moedas'));
 /* cada algarismo é uma janela; ao trocar, o velho sai por cima e o novo entra por baixo (ao contrário quando o tempo diminui) */
 function escrever(n, s) {
   const t = digitos(s), d = n.querySelector('.dig'); n._visto = Math.max(0, Math.ceil(s - .02));

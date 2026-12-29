@@ -5,3 +5,9 @@
 .mvp .coroa-m{position:absolute;left:132px;top:6px;width:140px;transform-origin:50% 90%;transform:rotate(-7deg);animation:mvp-coroa 2.4s ease-in-out infinite alternate;filter:drop-shadow(0 6px 8px #0008)}@keyframes mvp-coroa{to{transform:translateY(-7px) rotate(5deg)}}
 .mvp .nome{position:relative;margin-top:-12px;display:flex;justify-content:center;font-size:calc(58px*var(--k)*var(--cabe,1))}
 .mvp .val{position:relative;display:flex;align-items:center;gap:10px;font-size:calc(52px*var(--k));margin-top:6px}.mvp .un{display:grid;place-items:center;color:#ff5d8f;font-size:46px}.mvp .un .moedinha{width:44px;height:44px}
+/* a chapa do tema: sem ela o grupo não muda nada no desenho */
+.mvp .chapa{display:contents}
+.mvp .chapa.caixa{display:grid;justify-items:center;position:relative;margin-top:-12px;min-width:250px;max-width:400px;padding:10px 26px 14px}
+.mvp .chapa.caixa>*{position:relative}.mvp .chapa.caixa .nome{margin:0;line-height:1.15;color:var(--texto);text-shadow:var(--sombra)}.mvp .chapa.caixa .val{margin:0;color:var(--cor);text-shadow:var(--sombra)}
+.mvp.com-chapa .cara{box-shadow:0 0 0 7px var(--cor),0 10px 24px #000a}
+.mvp .chapa.caixa :is(.nome,.val){white-space:nowrap;text-align:center}.mvp .chapa.caixa .nome{font-size:calc(50px*var(--k)*var(--cabe,1))}.mvp.e-impacto .chapa.caixa .val{color:var(--cor2)}

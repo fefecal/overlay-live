@@ -19,3 +19,5 @@
 .e-limpo .q{background:#101418d0}.e-limpo .feito .q{color:#101418;background:var(--cor)}.e-limpo .nome-premio{text-shadow:var(--sombra)}
 .e-gala .nome-premio{padding-inline:52px;font-size:22px;max-width:none}
 .livre .falta,.livre .via{display:none}.livre .cab{right:20px;width:auto}
+/* tema claro em fundo escuro: a letra fora da caixa ganha contorno claro */
+.missao:is(.e-cordel,.e-holo) :is(.cab,.lugar){-webkit-text-stroke:6px var(--fundo);paint-order:stroke fill}

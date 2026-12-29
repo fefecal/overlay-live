@@ -1,7 +1,7 @@
 *{box-sizing:border-box}b{font-weight:inherit}
 .peca{--f:color-mix(in srgb,var(--fundo) var(--opacidade),transparent);--sombra:0 2px 3px #000c,0 0 14px #0009;font-family:var(--letra);color:var(--texto);font-variant-numeric:tabular-nums;line-height:1.15;font-weight:700}
 /* régua de letra de cada tema: as fontes têm larguras bem diferentes */
-.peca{--k:1;--lh:1.1}.e-estadio{--k:1.16;--lh:1}.e-impacto{--k:.68}.e-pixel{--k:1.38;--lh:.84}.e-holo{--k:.92}.e-tatico{--k:.92}.e-neon{--k:.93}.e-vidro{--k:.96}.e-magma{--k:1.05}
+.peca{--k:1;--lh:1.1}.e-filete{--k:.98}.e-estadio{--k:1.16;--lh:1}.e-impacto{--k:.68}.e-pixel{--k:1.38;--lh:.84}.e-holo{--k:.92}.e-tatico{--k:.92}.e-neon{--k:.93}.e-vidro{--k:.96}.e-magma{--k:1.05}
 .peca[hidden],[hidden]{display:none!important}
 .caixa{position:relative;isolation:isolate;background:var(--f);border-radius:var(--cantos)}
 .foto{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;overflow:hidden;background:var(--cor);color:var(--fundo);font-weight:700}
@@ -124,3 +124,11 @@
 /* letra de metal: joias.js desenha em canvas com estas cores. Usada pelos presentes em destaque e pelas medalhas do ranking */
 .metal{position:relative;display:inline-block;min-width:1px;height:1.05em;white-space:nowrap;text-shadow:none}.metal canvas{position:absolute;left:-.4em;top:-.4em;pointer-events:none}
 .mt-ouro{--m1:#fffbe0;--m2:#ffd64f;--m3:#f0a01c;--m4:#ffe08a;--mc:#45200a}.mt-prata{--m1:#f4f7fc;--m2:#cfd9e9;--m3:#8494b0;--m4:#e2e9f4;--mc:#1c2436}.mt-branco{--m1:#fff;--m2:#fff;--m3:#eef1f7;--m4:#fff;--mc:#191d28}.mt-bronze{--m1:#ffe3c4;--m2:#f0a066;--m3:#b8622a;--m4:#ffc795;--mc:#381706}.mt-fogo{--m1:#fff7b8;--m2:#ffb52e;--m3:#ff5a1c;--m4:#ff9a3d;--mc:#4a0c05}.mt-gelo{--m1:#ffffff;--m2:#9fe8ff;--m3:#37a4f0;--m4:#c4f4ff;--mc:#0a2350}.mt-rosa{--m1:#fff0f7;--m2:#ff9ccc;--m3:#ee4f98;--m4:#ffc4df;--mc:#4d0a2c}.mt-tema{--m1:color-mix(in srgb,var(--cor) 25%,#fff);--m2:var(--cor);--m3:color-mix(in srgb,var(--cor) 72%,#000);--m4:color-mix(in srgb,var(--cor) 60%,#fff);--mc:color-mix(in srgb,var(--cor) 16%,#07070c)}
+
+/* Filete: chapa fina, sem textura e sem movimento; o único enfeite é o filete do mesmo metal das letras */
+.e-filete{font-weight:700;--sombra:0 1px 2px #000c,0 0 10px #0008}
+.e-filete .caixa,.e-filete.caixa{background:linear-gradient(180deg,#ffffff12,#0000 45%),var(--f);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ffffff17 var(--opacidade),#0000),0 6px 16px color-mix(in srgb,#0007 var(--opacidade),#0000)}
+.e-filete .caixa::before,.e-filete.caixa::before{content:"";inset:auto 12px 0;height:4px;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#0000,var(--cor2) 8%,var(--cor) 30%,color-mix(in srgb,var(--cor) 30%,#fff) 50%,var(--cor) 70%,var(--cor2) 92%,#0000)}
+.e-filete .cara{box-shadow:0 0 0 2px var(--fundo),0 0 0 4px var(--cor)}
+.e-filete .trilho{border-radius:99px;background:#0007;box-shadow:inset 0 0 0 1px #ffffff1c}
+.e-filete .cheio{border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--cor) 35%,#fff),var(--cor) 45%,var(--cor2))}
