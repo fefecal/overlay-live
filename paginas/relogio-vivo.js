@@ -29,12 +29,17 @@ function girar(n, a, resta) {
     if (q >= 1 && !o.parou) { o.parou = 1; a.parou(i, e); } });
   n._visto = s;
 }
+/* presentes em sequência: girar os rolos de novo a cada um deixava o tempo parado na tela, então eles só dão o tranco */
+const SEGUIDOS = 2500;
 export function chegou(n, c, u, resta) {
-  const v = inicio(n), { o } = c, t = n._t, seg = u?.segundos ?? resta - (n._visto || 0), a = Math.abs(seg), junta = v.ad && u && v.ad.nome === u.nome, total = junta ? v.ad.seg + seg : seg, forca = lim((Math.log10(1 + a) - 1) / 3), C = [o.cor, o.cor2, '#ffffff'], av = n.querySelector('.aviso');
+  const v = inicio(n), { o } = c, t = n._t, seg = u?.segundos ?? resta - (n._visto || 0), a = Math.abs(seg), agora = performance.now(), rajada = !!u && seg > 0 && agora - (v.quando ?? -1e9) < SEGUIDOS, junta = u && v.soma && (rajada || v.ad) && v.soma.nome === u.nome, total = junta ? v.soma.seg + seg : seg;
+  if (u) { v.quando = agora; v.soma = { nome: u.nome, seg: total }; }
+  const forca = lim((Math.log10(1 + a) - 1) / 3), C = [o.cor, o.cor2, '#ffffff'], av = n.querySelector('.aviso');
   if (o.quente !== false && seg > 0 && u) v.calor = Math.min(1, v.calor + .12 + forca * .34);
-  v.ad = { t: 0, de: n._visto ?? resta - seg, dura: u ? .95 + forca * 1.5 : .6, parou: (i, e) => parou(n, c, i, e), seg: total, nome: u?.nome, forca, tira: seg < 0, cai: 0, n: u && seg > 0 ? Math.round(5 + forca * 17) : 0, C };
-  if (u && o.motivo !== false) { av.hidden = false; clearTimeout(n._av); trocarFoto(av, '.cara', u); txt(av, '.nome', u.nome); txt(av, '.mais', mais(total)); av.classList.toggle('tira', seg < 0); const im = av.querySelector('.mimo'); if (im._s !== u.imagem) { im._s = u.imagem; im.replaceChildren(...u.imagem ? [imagem(u.imagem)] : []); } if (junta) pulo(av.querySelector('.mais'), 1.3, 300); else av.animate([{ transform: 'translateY(34px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' }); n._av = setTimeout(() => { const f = av.animate([{ transform: 'none' }, { transform: 'translateY(-16px)', opacity: 0 }], { duration: 300, easing: 'ease-in' }); f.onfinish = () => { av.hidden = true; }; }, v.ad.dura * 1000 + 1500); }
-  if (forca > .45) soar(c, S => S.subida(v.ad.dura + ESPERA, 3), 190); t.rodar();
+  v.ad = rajada ? null : { t: 0, de: n._visto ?? resta - seg, dura: u ? .95 + forca * 1.5 : .6, parou: (i, e) => parou(n, c, i, e), seg: total, nome: u?.nome, forca, tira: seg < 0, cai: 0, n: u && seg > 0 ? Math.round(5 + forca * 17) : 0, C };
+  if (u && o.motivo !== false) { av.hidden = false; clearTimeout(n._av); trocarFoto(av, '.cara', u); txt(av, '.nome', u.nome); txt(av, '.mais', mais(total)); av.classList.toggle('tira', seg < 0); const im = av.querySelector('.mimo'); if (im._s !== u.imagem) { im._s = u.imagem; im.replaceChildren(...u.imagem ? [imagem(u.imagem)] : []); } if (junta) pulo(av.querySelector('.mais'), 1.3, 300); else av.animate([{ transform: 'translateY(34px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' }); n._av = setTimeout(() => { const f = av.animate([{ transform: 'none' }, { transform: 'translateY(-16px)', opacity: 0 }], { duration: 300, easing: 'ease-in' }); f.onfinish = () => { av.hidden = true; }; }, (v.ad?.dura ?? 1) * 1000 + 1500); }
+  if (rajada) { v.tom = 0; escrever(n, resta); v.vs += .5 + forca; t.anel(M + X, M + Y, 300 + forca * 160, C[0], 6 + forca * 10, .5, 0, .5); t.estouro(M + X, M + Y, 6 + forca * 18 | 0, C, 420); soar(c, S => S.impacto(forca > .4 ? 3 : 2), 260); }
+  else if (forca > .45) soar(c, S => S.subida(v.ad.dura + ESPERA, 3), 190); t.rodar();
 }
 /* cada rolo que para estala; o último é o tranco */
 function parou(n, c, i, e) {

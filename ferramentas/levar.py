@@ -79,7 +79,7 @@ PECA = [
 ]
 
 # Conjuntos: Vigília e Clareira foram recusados; a Vila entra
-FORA = ('vigilia*', 'clareira*', 'vila.*', 'catedral.*', 'conjunto.js', 'conjuntos', 'almendra*', 'bellota*', 'goudy*', 'cormorant*', 'OFL-almendra.txt', 'OFL-bellota*', 'OFL-goudy*', 'OFL-cormorant*')
+FORA = ('tema-vila*', 'tema-catedral*', 'vigilia*', 'clareira*', 'vila.*', 'catedral.*', 'conjunto.js', 'conjuntos', 'almendra*', 'bellota*', 'goudy*', 'cormorant*', 'OFL-almendra.txt', 'OFL-bellota*', 'OFL-goudy*', 'OFL-cormorant*')
 shutil.rmtree(destino / 'overlays')
 for item in origem.iterdir():
     if item.name in ('folha.html', 'peso.html', 'voz-exemplo.js', 'acoes-exemplo.js', 'metas-exemplo.js', 'conexoes-exemplo.js', 'jogos-exemplo.js', 'fonte.js', 'mimos.js', 'sons', 'sons.json', *FORA):
