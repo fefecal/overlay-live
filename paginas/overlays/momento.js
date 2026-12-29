@@ -3,7 +3,7 @@ import { estilos } from '../familias.js';
 import { Tela, TEMPOS, R, lim, vai, sai3, ent3, mola, passa, nivel, paleta, buscar, caixaPresente, hexa, luz } from '../emocao.js';
 import * as Som from '../som-cena.js';
 import { GRANDES, durou, marcoGrande, comecar, desenhar } from '../marcos.js';
-import { marcoSocial, comecarSocial } from '../marcos-social.js';
+import { marcoSocial, comecarSocial, carregarArte } from '../marcos-social.js';
 import { bauAtras, bauFrente, cadeado } from '../bau.js';
 import { grandes } from '../cenas-grandes.js';
 import { novas } from '../cenas-novas.js';
@@ -95,11 +95,11 @@ export default {
   async alerta(n, c, a) {
     let s = n._s; const resta = s?.grande ? durou(s.grande) - s.grande.t : 0; /* o marco grande sempre termina */ if (!a) { if (s && !s.x) s.fim = s.t + resta; return; } if (a.saindo) { if (s?.a.id === a.id && !s.x) s.fim = Math.min(s.fim, s.t) + resta; return; }
     if (s && s.a.id === a.id) { if (a.quantidade > (s.a.quantidade || 1)) bate(n, c, s, a); if (a.fim) s.fim = Math.max(s.t + (a.fim - Date.now()) / 1000 - SAI, s.t + (s.grande ? durou(s.grande) - s.grande.t : 0)); return; } if ((c.o.quais === 'presente' && a.tipo !== 'presente') || (c.o.quais === 'outros' && a.tipo === 'presente')) return;
-    const vez = n._vez = (n._vez || 0) + 1, [im, rosto] = await Promise.all([buscar(a.imagem_propria || a.imagem), buscar(a.foto)]); if (vez !== n._vez || n._t.fim) return;
+    const vez = n._vez = (n._vez || 0) + 1, [im, rosto] = await Promise.all([buscar(a.imagem_propria || a.imagem), buscar(a.foto), marcoSocial(a) && carregarArte()]); if (vez !== n._vez || n._t.fim) return;
     const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - Date.now()) / 1000 : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (a.tipo === 'presente' || !rosto ? caixaPresente : caraRedonda(rosto));
     s = n._s = { a: { ...a }, n: nv, cena, Ti, t: 0, x: 0, k: 0, fim: Math.max(Ti + .8, dura - SAI), im: figura, foto: rosto, C: (c.o.coresdele && im && paleta(im)) || [c.o.cor, c.o.cor2], cor: c.o.cor, letra: c.o.letra, tam: (cena === CENAS.toque ? 250 : 300) + nv * 42, q: c.o.quanto / 100, tremor: c.o.tremor / 100, clarao: c.o.clarao / 60, pulso: 0, bate: 0, feito: new Set(), uma(id, em, f) { if (s.t >= em && !s.feito.has(id)) { s.feito.add(id); f(); } } };
     const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); encaixa(nome); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', ''); d.querySelector('.moedas').hidden = !c.o.moedas || !a.moedas; encaixa(nome); cartao(n, c, a);
-    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (marcoSocial(a)) { /* marco de seguidores ou curtidas: a cena é outra, com ícone, número e nome próprios */ s.cena = VAZIA; s.n = 2; s.marcou = 1; s.feito.add('climax'); s.fim = durou(comecarSocial(s, a, `"${c.o.letra}",sans-serif`, s.mudo)); n._t.escala(.8); n.classList.add('marcando'); } else if (!s.mudo && !cena.trilha) Som.subida(Ti, nv); n._t.rodar();
+    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (marcoSocial(a)) { /* marco de seguidores ou curtidas: a cena é outra, com ícone, número e nome próprios */ s.cena = VAZIA; s.n = 2; s.marcou = 1; s.feito.add('climax'); s.fim = durou(comecarSocial(s, a, `"${c.o.letra}",sans-serif`, s.mudo)); n._t.escala(a.quantidade > 1000 ? .72 : .8); n.classList.add('marcando'); } else if (!s.mudo && !cena.trilha) Som.subida(Ti, nv); n._t.rodar();
   },
   largar(n) { n._t.largar(); },
 };

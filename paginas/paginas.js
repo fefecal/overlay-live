@@ -5,7 +5,6 @@ import { nivel } from './emocao.js';
 import { CENAS } from './overlays/momento.js';
 import { atualizar, completar, regra, PADRAO } from './regras.js';
 import { marcoGrande, tempoDoMarco, escolhaDoMarco, CENAS_COMBO } from './marcos.js';
-import { icone } from './marcos-social.js';
 import { criarMesaTela, teclaTxt } from './mesa.js';
 import { criarVoz } from './voz.js';
 import { criarAcoesTela } from './acoes.js';
@@ -132,7 +131,7 @@ export function criarPaginas(k) {
           const m = cfg.marcos[qual], daConta = qual === 'seguidores' /* curtida só tem marco da live */, total = Marcos.conta[qual] || 0, liga = (esc, q, v) => { m[esc] = v ? [...new Set([...m[esc], q])].sort((a, b) => a - b) : m[esc].filter(x => x !== q); salvar(); }, algum = m.live.length + (daConta ? m.conta.length : 0) > 0, sub = h('small', null);
           const contar = () => { const t = Marcos.conta[qual] || 0; if (!sub.isConnected && sub._foi) return; sub._foi = sub.isConnected; sub.textContent = `Nesta live: ${num(Marcos.live[qual] || 0)}.${daConta ? ` Na conta: ${t ? num(t) : 'ainda não sei'}.` : ''}`; }; contar(); const relogio = setInterval(() => sub._foi && !sub.isConnected ? clearInterval(relogio) : contar(), 2000);
           const testar = (q, esc) => prova.marco(tipo, q, esc), tocou = !daConta ? [] : (Marcos.conta.tocados?.[qual] || []).filter(q => m.conta.includes(q));
-          return h('section.cartao.form.mc', { 'data-q': qual }, h('div.mc-cab', null, h('img', { src: icone(tipo).toDataURL(), alt: '' }), h('div', null, h('b', null, titulo), sub), botao(algum ? 'Desligar todos' : 'Ligar todos', null, () => { m.live = algum ? [] : [100, 1000, 10000, 100000]; if (daConta) m.conta = [...m.live]; salvar(); pintar(); })),
+          return h('section.cartao.form.mc', { 'data-q': qual }, h('div.mc-cab', null, h('img', { src: window.CENAS_FOTOS?.['marco-' + qual] || `cenas/marco-${qual}.webp`, alt: '' }), h('div', null, h('b', null, titulo), sub), botao(algum ? 'Desligar todos' : 'Ligar todos', null, () => { m.live = algum ? [] : [100, 1000, 10000, 100000]; if (daConta) m.conta = [...m.live]; salvar(); pintar(); })),
             h('div.mc-grade' + (daConta ? '' : '.so-live'), null, h('span'), h('b', null, 'Nesta live'), daConta && h('b', null, 'Na conta'), h('span'), ...[100, 1000, 10000, 100000].flatMap(q => [h('strong', null, num(q)), chave(m.live.includes(q), v => liga('live', q, v), `${titulo}: ${num(q)} nesta live`), daConta && chave(m.conta.includes(q), v => liga('conta', q, v), `${titulo}: ${num(q)} na conta`), botao('Testar', 'tocar', () => testar(q, daConta && m.conta.includes(q) && !m.live.includes(q) ? 'conta' : 'live'))])),
             daConta && !total && h('p.dica', null, 'O total da conta aparece quando a primeira pessoa seguir na live.'),
             tocou.length > 0 && h('div.campo', null, h('span', null, `Já tocou na conta: ${tocou.map(num).join(', ')}`, h('small', null, 'Marco da conta toca uma vez só.')), botao('Deixar tocar de novo', 'desfazer', async () => { await Marcos.repetir(); pintar(); })));
