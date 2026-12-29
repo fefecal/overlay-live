@@ -65,7 +65,12 @@ pub struct Alerta {
 }
 
 /// Combos que ganham uma cena só deles, e quanto ela dura na página.
-const COMBOS_GRANDES: [(u32, u64); 3] = [(10_000, 11_000), (1_000, 7_000), (100, 4_000)];
+const COMBOS_GRANDES: [(u32, u64); 4] = [
+    (100_000, 21_500),
+    (10_000, 11_000),
+    (1_000, 7_000),
+    (100, 4_000),
+];
 
 /// Duração da cena do combo grande que a contagem acabou de atravessar, se a
 /// pessoa deixou esse marco ligado.
@@ -453,6 +458,22 @@ mod testes {
         assert_eq!(atual.fim, 2_000 + 4_000 + 11_000);
         assert_eq!(atual.opcoes["marcos"], serde_json::json!([10000.0]));
         assert!(f.protegido(12_000));
+    }
+
+    #[test]
+    fn marco_de_cem_mil_segura_a_fila_pela_cena_inteira() {
+        let opcoes = serde_json::json!({"marcos": [10000.0, 100000.0]});
+        let de = |quantidade| Alerta {
+            quantidade,
+            opcoes: opcoes.clone(),
+            ..alerta("a", 1)
+        };
+        let mut f = Fila::default();
+        f.por(de(10_000), 1_000);
+        f.por(de(100_000), 2_000);
+        let atual = f.atual.as_ref().unwrap();
+        assert_eq!(atual.fim, 2_000 + 4_000 + 21_500);
+        assert_eq!(atual.opcoes["marcos"], serde_json::json!([100000.0]));
     }
 
     #[test]

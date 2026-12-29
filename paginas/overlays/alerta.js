@@ -35,7 +35,7 @@ export default {
     }, bate);
   },
   combo(n, c, v, a) { // o presente pula, solta faíscas e a nota sobe; nos marcos, tudo mais forte
-    const q = v._q || 1; v._q = a.quantidade; escrever(v, a); if (!(a.quantidade > q) || v.matches('.sem-mimo')) return; const [x, y] = mimoEm(v), marco = (a.opcoes?.marcos || [10, 25, 50, 100, 500, 1000, 10000]).some(m => q < m && a.quantidade >= m), C = v._c || [c.o.cor, c.o.cor2];
+    const q = v._q || 1; v._q = a.quantidade; escrever(v, a); if (!(a.quantidade > q) || v.matches('.sem-mimo')) return; const [x, y] = mimoEm(v), marco = (a.opcoes?.marcos || [10, 25, 50, 100, 500, 1000, 10000, 100000]).some(m => q < m && a.quantidade >= m), C = v._c || [c.o.cor, c.o.cor2];
     n._t.estouro(x, y, marco ? 46 : 12, [...C, '#ffffff'], marco ? 760 : 460); n._t.anel(x, y, marco ? 300 : 150, C[0], marco ? 16 : 8, .5); n._t.rodar(); v.querySelector('.img')?.animate([{ transform: 'scale(1.4) rotate(9deg)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     if (c.toca && a.som !== 'nenhum') { Som.saida.volume = c.toca * (a.volume ?? 70) / 7000; v._b = (v._b || 0) + 1; a.opcoes?.sobe !== false && Som.passo(v._b); marco && Som.impacto(3); }
   },

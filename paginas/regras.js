@@ -9,12 +9,14 @@ export const PADRAO = {
     seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
   },
-  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
 };
 /* quem já usava o app: o marco de 10.000 entra ligado, e a faixa de 10 mil moedas só troca de animação se ainda era a original, sem nada mudado. Roda uma vez, porque depois combo.cenas existe */
 const ERA = { cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' };
 export function atualizar(c) {
-  if (!c || c.combo?.cenas) return false; const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000] : m, cenas: { ...PADRAO.combo.cenas } };
+  if (!c) return false;
+  if (c.combo?.cenas) { /* o marco de 100.000 entra ligado em quem já tinha o de 10.000; também uma vez só */
+    if (c.combo.cenas[100000]) return false; c.combo.cenas[100000] = 'galaxia'; const l = c.combo.marcos || []; if (l.includes(10000) && !l.includes(100000)) c.combo.marcos = [...l, 100000]; return true; } const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000, 100000] : m.includes(10000) && !m.includes(100000) ? [...m, 100000] : m, cenas: { ...PADRAO.combo.cenas } };
   c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true;
 }
 export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, combo: { ...PADRAO.combo, ...c?.combo, cenas: { ...PADRAO.combo.cenas, ...c?.combo?.cenas } }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });

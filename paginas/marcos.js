@@ -1,11 +1,12 @@
 /* Os marcos que param a live: combo de 100, de 1.000 e de 10.000. Cada um tem três cenas para escolher, por cima do alerta, cada uma com o seu som.
    Aqui ficam as duas primeiras: em órbita (100) e coração (1.000). As outras estão em marcos-mais.js. */
+import { cemmil } from './cem-mil.js';
 import { hexa, lim, vai, passa, sai3, ent3, mola, R } from './emocao.js';
 import * as Som from './som-cena.js';
 import { mais } from './marcos-mais.js';
-export const GRANDES = { 10000: { dura: 10.6 }, 1000: { dura: 6.6 }, 100: { dura: 3.6 } }, MARCOS_GRANDES = [100, 1000, 10000];
+export const GRANDES = { 100000: { dura: 21 }, 10000: { dura: 10.6 }, 1000: { dura: 6.6 }, 100: { dura: 3.6 } }, MARCOS_GRANDES = [100, 1000, 10000, 100000];
 /* o marco grande que esta subida atravessou, se a pessoa deixou esse marco ligado */
-export const marcoGrande = (antes, agora, marcos = MARCOS_GRANDES) => [10000, 1000, 100].find(m => antes < m && agora >= m && marcos.includes(m)) || 0;
+export const marcoGrande = (antes, agora, marcos = MARCOS_GRANDES) => [100000, 10000, 1000, 100].find(m => antes < m && agora >= m && marcos.includes(m)) || 0;
 /* quantos segundos o alerta precisa ficar para o marco aparecer inteiro */
 export const tempoDoMarco = m => m ? GRANDES[m].dura + .4 : 0;
 const X = 540, Y = 400;
@@ -18,8 +19,10 @@ const raio = (T, x, y, X1, Y1, cor, w) => { const { g } = T, n = 9, p = []; for 
 const orbita = { nome: 'Em órbita', frase: 'Os presentes giram em volta do número, carregado de raios', som: () => Som.cem(), quadro: (...a) => cem(...a), prepara(G, s, fonte) { G.im = letra('100', 330, fonte, [[0, '#ffffff'], [.42, s.C[0]], [.5, '#ffffff'], [.56, s.C[0]], [1, s.C[1]]], '#1c1626'); } };
 const coracao = { nome: 'Coração', frase: 'Tudo apaga, o coração bate e os algarismos caem um a um', som: () => Som.mil(), quadro: (...a) => mil(...a), prepara(G, s, fonte) { G.im = [...'1000'].map(x => letra(x, 330, fonte, [[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604')); } };
 const M = mais({ letra, raio, escurece: (...a) => escurece(...a), dura: m => GRANDES[m].dura, X, Y });
+/* 100.000 usa o desenho de cem-mil.js, que tem o próprio relógio e a própria lista de momentos */
+const nascimento = { nome: cemmil.nome, frase: cemmil.frase, som() {}, prepara(G, s) { const S = G.s = { ...s, t: 0, x: 0, k: 0, mudo: G.mudo, cm: null, feito: new Set(), uma(id, em, f) { if (S.t >= em && !S.feito.has(id)) { S.feito.add(id); f(); } } }; cemmil.prepara(S); }, quadro(T, s, G, dt) { const S = G.s; S.t = G.t; S.k++; S.pulso = s.pulso; cemmil.quadro(T, S, G.t, dt); } };
 /* as animações de cada marco; a primeira é a que vale quando nada foi escolhido */
-export const CENAS_COMBO = { 100: { orbita, ...M[100] }, 1000: { coracao, ...M[1000] }, 10000: M[10000] };
+export const CENAS_COMBO = { 100: { orbita, ...M[100] }, 1000: { coracao, ...M[1000] }, 10000: M[10000], 100000: { galaxia: nascimento } };
 /* 'variar' passa pelas três em ordem embaralhada, sem repetir a que acabou de sair */
 const ultima = {}; export const escolhaDoMarco = (m, id) => { const l = Object.keys(CENAS_COMBO[m]); if (id !== 'variar') return CENAS_COMBO[m][id] ? id : l[0]; const outras = l.filter(x => x !== ultima[m]); return ultima[m] = outras[Math.random() * outras.length | 0]; };
 export function comecar(s, m, fonte, mudo, id, cenas) {
