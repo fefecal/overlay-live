@@ -33,4 +33,16 @@ export default {
       if (!n._p.length && !m.sempre) { cancelAnimationFrame(n._r); n._r = 0; }
     }; quadro(0);
   }, largar(n) { n._fim = 1; cancelAnimationFrame(n._r); },
+  /* parado (só acontece nas prévias do painel): um quadro montado, com o efeito espalhado, em vez do que sobrou no ar */
+  parar(n, c, v) {
+    if (!v) return; const g = n.getContext('2d'), m = MODOS[c.estilo], t = c.o.tam / 100; let z = 7; const R = () => (z = (z * 16807) % 2147483647) / 2147483647, cor = () => R() < .6 ? c.o.cor : c.o.cor2;
+    const um = (x, y, r, forma, giro = 0, al = 1) => { g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(giro); g.fillStyle = cor(); FORMAS[forma](g, r); g.restore(); };
+    requestAnimationFrame(() => { if (n._fim || !n._parada) return; g.clearRect(0, 0, 1080, 1080);
+      if (m.sobe) for (let i = 0; i < 26; i++) um(640 + R() * 400, 120 + i * 36, (26 + R() * 40) * t, m.forma, R() * .4 - .2, .55 + R() * .45);
+      else if (m.estoura) for (const [X, Y, q] of [[330, 330, 1], [720, 250, .8], [600, 640, .9]]) { const C = cor(); for (let i = 0; i < 46; i++) { const a = i * .41, f = (110 + R() * 150) * q; g.save(); g.fillStyle = C; g.translate(X + Math.cos(a) * f, Y + Math.sin(a) * f); FORMAS.bola(g, (7 + R() * 8) * t); g.restore(); } }
+      else if (m.cai) for (let i = 0; i < 130; i++) um(R() * 1080, R() * 1080, (14 + R() * 12) * t, m.forma, R() * 6);
+      else if (m.neva || m.brasa) for (let i = 0; i < 110; i++) um(R() * 1080, m.brasa ? 1080 - R() * R() * 1000 : R() * 1080, (6 + R() * 10) * t, m.forma, 0, .6 + R() * .4);
+      else if (m.imagem) { const l = (c.estado.catalogo || []).filter(x => x.imagem).slice(0, 8); l.forEach((p, i) => buscar(p.imagem).then(im => { if (im && n._parada && !n._fim) { const r = (90 + (i % 3) * 25) * t; g.drawImage(im, 60 + (i % 4) * 260, 200 + Math.floor(i / 4) * 420 + (i % 2) * 130, r * 2, r * 2); } })); }
+    });
+  },
 };

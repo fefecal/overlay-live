@@ -171,12 +171,17 @@ impl Disco {
             return;
         }
         let id = e.origem.presente_id;
-        let visto = Presente {
+        let mut visto = Presente {
             id,
             nome: e.presente.clone(),
             moedas: e.moedas / u64::from(e.quantidade.max(1)),
             imagem: e.imagem.clone(),
         };
+        // Um evento sem imagem não apaga a que já se conhece.
+        if visto.imagem.is_none() {
+            let antes = self.presentes().into_iter().find(|p| p.id == id);
+            visto.imagem = antes.and_then(|p| p.imagem);
+        }
         let conhecido = |p: &&mut Presente| p.id == id;
         match self.presentes.iter_mut().find(conhecido) {
             // O endereço da imagem muda sozinho; não vale regravar por isso.
@@ -346,6 +351,10 @@ mod testes {
         let todos = disco.presentes();
         let leao = todos.iter().find(|p| p.nome == "Lion").unwrap();
         assert_eq!((todos.len(), leao.moedas), (antes, 30_000));
+        // Evento sem imagem não apaga a conhecida.
+        (e.imagem, e.presente) = (None, "Leão".into());
+        disco.aprender_presente(&e);
+        assert!(disco.presentes().iter().any(|p| p.nome == "Leão" && p.imagem.is_some()));
         fs::remove_dir_all(pasta).unwrap();
     }
 
