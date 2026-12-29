@@ -98,7 +98,7 @@ function previa(o, { folga = .9, max = 1.2, semLaco = false, live = true, som = 
     /* um teste: a peça anda por um tempo, mesmo com as prévias paradas */
     /* num teste de combo, nem a rodada de exemplo nem a live de exemplo passam por cima */
     segura(ms) { firme = Date.now() + ms; clearTimeout(tempo); if (lacam(o) || m.laco) tempo = setTimeout(laco, ms); },
-    solta(ms = 12000) { if (!quieto()) return; ate = Date.now() + ms; if (peca && (v.posada || peca.el.hasAttribute('data-parada'))) { if (v.posada) { montarPeca(); v.posada = false; } else peca.parar(false); } acabou(); },
+    solta(ms = 12000) { if (!quieto()) return; ate = Math.max(ate, Date.now() + ms); /* um toque na peça no meio de um teste longo não encurta o teste */ if (peca && (v.posada || peca.el.hasAttribute('data-parada'))) { if (v.posada) { montarPeca(); v.posada = false; } else peca.parar(false); } acabou(); },
     async posar() { if (!v.visivel || !caixa.isConnected || !parada()) return; v.muda = true; try { await adiantar(() => raizDe(peca), FOTO[o.tipo] || 1700, () => { montarPeca(true); estreia(true); }); } finally { v.muda = false; } clearTimeout(tempo); if (peca && parada()) { peca.parar(true); v.posada = true; encaixar(); } else if (peca) aoVivo(); },
     dormir() { clearTimeout(sono); if (!som) sono = setTimeout(() => { if (v.visivel && !document.hidden) return; desmontar(); v.posada = false; }, 1500); },
     vestirModo() { ate = 0; if (!peca) return; if (parada()) pedir(); else aoVivo(); },

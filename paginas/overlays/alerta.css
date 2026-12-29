@@ -13,7 +13,7 @@
 /* Estádio: tarja que abre da esquerda, foto encaixada no bloco de cor */
 .e-estadio .placa{left:0;right:0;bottom:30px;height:176px;padding:0 34px 6px 0;gap:30px;clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,0 100%);animation:abre var(--ritmo) var(--firme) both}
 .e-estadio .cara{width:206px;height:176px;margin-bottom:-6px;clip-path:polygon(0 0,100% 0,84% 100%,0 100%)}
-.e-estadio .nome{font-size:78px;line-height:1}.e-estadio .acao{font-size:38px;color:var(--cor)}.e-estadio .dados{grid-template-columns:auto 1fr;column-gap:22px;align-items:baseline}.e-estadio .nome{grid-column:1/-1}.e-estadio .moedas{color:var(--texto);opacity:.8;font-size:32px}
+.e-estadio .nome{font-size:78px;line-height:1}.e-estadio .acao{font-size:38px;color:var(--cor)}.e-estadio .dados{grid-template-columns:auto 1fr;column-gap:22px;align-items:baseline}.e-estadio .nome{grid-column:1/-1}.e-estadio .moedas{color:var(--texto);opacity:.8;font-size:32px}.e-estadio .acao,.e-estadio .moedas{grid-column:1/-1;white-space:nowrap}
 .e-estadio .dados>*{animation:sobe calc(var(--ritmo)*.8) calc(var(--ritmo)*.45) var(--firme) both}.e-estadio .acao{animation-delay:calc(var(--ritmo)*.6)!important}
 .e-estadio .mimo{animation:cai calc(var(--ritmo)*.7) calc(var(--ritmo)*.6) var(--mola) both}
 .e-estadio .enfeite{left:0;bottom:30px;width:100%;height:176px;background:var(--cor2);clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,0 100%);animation:varre calc(var(--ritmo)*1.3) var(--firme) both}
