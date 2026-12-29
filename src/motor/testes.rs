@@ -2353,6 +2353,21 @@ fn resumo_do_modo_leve_tem_o_que_a_janela_mostra() {
     assert!(!r.muda);
     m.acao("calar", &json!({}), 4_000).unwrap();
     assert!(m.resumo_leve().muda);
+    // Música esperando aprovação: aparece, e some quando aprovada.
+    let musica = json!({"ligado": true, "aprovar": true, "max_pessoa": 3});
+    m.config.trocar("musica", musica).unwrap();
+    let pedido = json!({"texto": "tempo perdido"});
+    m.acao("musica_pedir", &pedido, 5_000).unwrap();
+    if let Some((id, texto, _)) = m.resumo_leve().musica {
+        assert_eq!(texto, "tempo perdido");
+        m.acao("musica_aprovar", &json!({"id": id}), 6_000).unwrap();
+        assert!(m.resumo_leve().musica.is_none());
+    }
+    m.evento(de(Tipo::Comentario, "caio", "!pedir legiao urbana"), 70_000);
+    let (id, texto, quem) = m.resumo_leve().musica.expect("pedido do chat");
+    assert_eq!((texto.as_str(), quem.as_str()), ("legiao urbana", "caio"));
+    m.acao("musica_tirar", &json!({"id": id}), 71_000).unwrap();
+    assert!(m.resumo_leve().musica.is_none());
 }
 
 #[test]

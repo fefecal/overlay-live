@@ -409,7 +409,7 @@ fn abrir_leve(
         .with_maximizable(false)
         .with_decorations(false)
         .with_always_on_top(true)
-        .with_background_color((20, 22, 27, 255))
+        .with_background_color((255, 255, 255, 255))
         .build(alvo);
     match janela {
         Ok(janela) => {

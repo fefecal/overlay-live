@@ -1365,6 +1365,8 @@ impl Motor {
         });
         let atual = self.fila.atual.as_ref().filter(|a| !a.saindo);
         crate::leve::Resumo {
+            escuro: self.config.local.escuro,
+            cor: self.config.local.cor.clone(),
             ao_vivo: self.estado == Estado::AoVivo,
             estado: match self.estado {
                 Estado::Desligado => "Desconectado",

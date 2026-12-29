@@ -42,23 +42,36 @@ fn ler() -> Option<(u64, Duration)> {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::ProcessStatus::{
         GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+        PROCESS_MEMORY_COUNTERS_EX2,
     };
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 
-    let mut memory = PROCESS_MEMORY_COUNTERS_EX::default();
-    let size = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    let mut memory = PROCESS_MEMORY_COUNTERS_EX2::default();
+    let mut antiga = PROCESS_MEMORY_COUNTERS_EX::default();
     let [mut created, mut exited, mut kernel, mut user] = [FILETIME::default(); 4];
-    // SAFETY: os ponteiros são de variáveis locais vivas e `size` é o tamanho
-    // real da estrutura estendida, que a API aceita no lugar da básica.
-    unsafe {
+    // SAFETY: os ponteiros são de variáveis locais vivas e cada tamanho é o da
+    // estrutura passada; a API aceita as estendidas no lugar da básica.
+    let ram = unsafe {
         let process = GetCurrentProcess();
-        let basic = (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>();
-        GetProcessMemoryInfo(process, basic, size).ok()?;
         GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user).ok()?;
-    }
+        let basica = (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>();
+        let tamanho = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+        // O "conjunto de trabalho privado" é a memória que o Gerenciador de
+        // Tarefas mostra. Só o Windows 10 recente e o 11 informam.
+        if GetProcessMemoryInfo(process, basica, tamanho).is_ok()
+            && memory.PrivateWorkingSetSize > 0
+        {
+            memory.PrivateWorkingSetSize
+        } else {
+            let basica = (&raw mut antiga).cast::<PROCESS_MEMORY_COUNTERS>();
+            let tamanho = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+            GetProcessMemoryInfo(process, basica, tamanho).ok()?;
+            antiga.PrivateUsage
+        }
+    };
     let ticks = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
     let cpu = Duration::from_nanos((ticks(kernel) + ticks(user)) * 100);
-    Some((memory.PrivateUsage as u64, cpu))
+    Some((ram as u64, cpu))
 }
 
 #[cfg(target_os = "linux")]

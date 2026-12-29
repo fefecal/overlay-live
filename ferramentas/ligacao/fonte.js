@@ -72,7 +72,7 @@ export function guardar(nome, v) {
   if (nome === 'alertas') return gravar('alertas', { ...v, ativo: true });
   if (nome === 'ajustes') {
     const { volume, favoritos, volumes, zerarLive = true, ...resto } = v; daqui('ajustes', resto);
-    if (volume !== config.local.volume || zerarLive !== (config.local.zerar_a_cada_live !== false)) gravar('local', { ...config.local, volume, zerar_a_cada_live: zerarLive }); if (JSON.stringify([favoritos, volumes]) !== JSON.stringify([config.biblioteca.favoritos, config.biblioteca.volumes])) gravar('biblioteca', { ...config.biblioteca, favoritos, volumes }); return;
+    const escuro = resto.tema === 'escuro', cor = resto.cor || 'azul'; if (volume !== config.local.volume || zerarLive !== (config.local.zerar_a_cada_live !== false) || escuro !== !!config.local.escuro || cor !== config.local.cor) gravar('local', { ...config.local, volume, zerar_a_cada_live: zerarLive, escuro, cor }); if (JSON.stringify([favoritos, volumes]) !== JSON.stringify([config.biblioteca.favoritos, config.biblioteca.volumes])) gravar('biblioteca', { ...config.biblioteca, favoritos, volumes }); return;
   }
   daqui(nome, v);
 }

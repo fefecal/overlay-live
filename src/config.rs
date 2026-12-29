@@ -2253,6 +2253,9 @@ pub struct Local {
     pub testado: bool,
     /// Cada live nova começa do zero. Desligado, a contagem segue da anterior.
     pub zerar_a_cada_live: bool,
+    /// Aparência escolhida no painel, para a janela do modo leve seguir.
+    pub escuro: bool,
+    pub cor: String,
 }
 
 impl Default for Local {
@@ -2267,6 +2270,8 @@ impl Default for Local {
             link: false,
             testado: false,
             zerar_a_cada_live: true,
+            escuro: false,
+            cor: "azul".into(),
         }
     }
 }

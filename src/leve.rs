@@ -13,6 +13,9 @@ pub const ALTURA: f32 = 640.0;
 /// O que a janela mostra, tirado do motor.
 #[derive(Clone, Default, PartialEq)]
 pub struct Resumo {
+    /// O fundo e a cor escolhidos em Configurações, iguais aos do painel.
+    pub escuro: bool,
+    pub cor: String,
     pub ao_vivo: bool,
     pub estado: &'static str,
     pub usuario: String,
@@ -85,16 +88,79 @@ impl Letras {
 }
 
 type Cor = [u8; 3];
-const FUNDO: Cor = [20, 22, 27];
-const SUP: Cor = [27, 30, 37];
-const PASSA: Cor = [37, 42, 51];
-const LINHA: Cor = [42, 47, 57];
-const TEXTO: Cor = [238, 240, 244];
-const SUAVE: Cor = [160, 168, 184];
-const AZUL: Cor = [37, 83, 214];
-const VIVO: Cor = [255, 97, 99];
-const VERDE: Cor = [64, 196, 128];
-const OURO: Cor = [255, 204, 77];
+const fn hex(n: u32) -> Cor {
+    [(n >> 16) as u8, (n >> 8) as u8, n as u8]
+}
+const VERDE: Cor = hex(0x1f9d5f);
+
+/// As mesmas cores de `paginas/painel.css`.
+#[derive(Clone, Copy)]
+struct Cores {
+    fundo: Cor,
+    /// Caixas de informação.
+    chao: Cor,
+    sup: Cor,
+    linha: Cor,
+    forte: Cor,
+    texto: Cor,
+    suave: Cor,
+    vivo: Cor,
+    ouro: Cor,
+    /// A cor do painel e o texto por cima dela.
+    cor: Cor,
+    na: Cor,
+}
+
+impl Cores {
+    fn de(escuro: bool, nome: &str) -> Self {
+        let (claro, no_escuro, na) = match nome {
+            "verde" => (0x0b7a55, 0x5bd3a4, 0x062318),
+            "ambar" => (0x9a5b00, 0xf2b24a, 0x2a1800),
+            "rubi" => (0xb8234a, 0xff8fab, 0x3a0716),
+            "grafite" => (0x2b313d, 0xe3e7ef, 0x14161b),
+            _ => (0x2453d6, 0x8fb0ff, 0x0c1530),
+        };
+        if escuro {
+            Self {
+                fundo: hex(0x14161b),
+                chao: hex(0x0f1115),
+                sup: hex(0x1b1e25),
+                linha: hex(0x2a2f39),
+                forte: hex(0x414857),
+                texto: hex(0xeef0f4),
+                suave: hex(0xa0a8b8),
+                vivo: hex(0xff6163),
+                ouro: hex(0xffcc4d),
+                cor: hex(no_escuro),
+                na: hex(na),
+            }
+        } else {
+            Self {
+                fundo: hex(0xffffff),
+                chao: hex(0xf5f6f8),
+                sup: hex(0xffffff),
+                linha: hex(0xe2e5eb),
+                forte: hex(0xc9ced8),
+                texto: hex(0x14171e),
+                suave: hex(0x586173),
+                vivo: hex(0xd92d2f),
+                ouro: hex(0x9a5b00),
+                cor: hex(claro),
+                na: hex(0xffffff),
+            }
+        }
+    }
+}
+
+/// Como um botão se apresenta.
+#[derive(Clone, Copy)]
+enum Jeito {
+    Comum,
+    /// Na cor do painel.
+    Principal,
+    /// Ligado agora: pausado, calado ou limpo.
+    Ligado,
+}
 
 struct Tela<'a> {
     px: Pixmap,
@@ -103,6 +169,7 @@ struct Tela<'a> {
     botoes: Vec<Botao>,
     /// Onde o mouse está, antes da escala.
     mouse: (f32, f32),
+    c: Cores,
 }
 
 impl Tela<'_> {
@@ -183,15 +250,25 @@ impl Tela<'_> {
         self.texto(x + (l - w) / 2.0, y + a / 2.0, l - 8.0, texto, tamanho, true, cor);
     }
 
-    fn botao(&mut self, area: [f32; 4], texto: &str, fundo: Cor, toque: Toque) {
+    /// Caixa com a borda fina do painel.
+    fn cartao(&mut self, [x, y, l, a]: [f32; 4], raio: f32, fundo: Cor, borda: Cor) {
+        self.caixa([x, y, l, a], raio, borda);
+        self.caixa([x + 1.0, y + 1.0, l - 2.0, a - 2.0], raio - 1.0, fundo);
+    }
+
+    fn botao(&mut self, area: [f32; 4], texto: &str, jeito: Jeito, toque: Toque) {
+        let c = self.c;
         let em_cima = Botao { area, toque: toque.clone() }.tem(self.mouse.0, self.mouse.1);
-        let fundo = if em_cima {
-            fundo.map(|c| c.saturating_add(18))
-        } else {
-            fundo
+        let (mut fundo, borda, letra) = match jeito {
+            Jeito::Comum => (if em_cima { c.chao } else { c.sup }, c.forte, c.texto),
+            Jeito::Principal => (c.cor, c.cor, c.na),
+            Jeito::Ligado => (c.vivo, c.vivo, hex(0xffffff)),
         };
-        self.caixa(area, 10.0, fundo);
-        self.meio(area, texto, 10.5, TEXTO);
+        if em_cima && !matches!(jeito, Jeito::Comum) {
+            fundo = fundo.map(|v| (u16::from(v) * 9 / 10) as u8);
+        }
+        self.cartao(area, 10.0, fundo, borda);
+        self.meio(area, texto, 10.5, letra);
         self.botoes.push(Botao { area, toque });
     }
 }
@@ -216,21 +293,22 @@ pub fn desenhar(
     ram: Option<f32>,
 ) -> Option<(Pixmap, Vec<Botao>)> {
     let mut px = Pixmap::new((LARGURA * escala) as u32, (ALTURA * escala) as u32)?;
-    px.fill(Color::from_rgba8(FUNDO[0], FUNDO[1], FUNDO[2], 255));
-    let mut t = Tela { px, escala, letras, botoes: Vec::new(), mouse };
+    let c = Cores::de(r.escuro, &r.cor);
+    px.fill(Color::from_rgba8(c.fundo[0], c.fundo[1], c.fundo[2], 255));
+    let mut t = Tela { px, escala, letras, botoes: Vec::new(), mouse, c };
 
     // Barra própria: o resto dela arrasta a janela.
-    t.texto(14.0, 21.0, 150.0, "Modo leve", 12.0, true, TEXTO);
-    t.botao([214.0, 8.0, 62.0, 27.0], "Fixada", if fixada { AZUL } else { PASSA }, Toque::Fixar);
-    t.botao([282.0, 8.0, 30.0, 27.0], "–", PASSA, Toque::Minimizar);
-    t.botao([318.0, 8.0, 30.0, 27.0], "×", PASSA, Toque::Fechar);
+    t.texto(14.0, 21.0, 150.0, "Modo leve", 12.0, true, c.texto);
+    t.botao([214.0, 8.0, 62.0, 27.0], "Fixada", if fixada { Jeito::Principal } else { Jeito::Comum }, Toque::Fixar);
+    t.botao([282.0, 8.0, 30.0, 27.0], "–", Jeito::Comum, Toque::Minimizar);
+    t.botao([318.0, 8.0, 30.0, 27.0], "×", Jeito::Comum, Toque::Fechar);
 
-    t.caixa([14.0, 47.0, 9.0, 9.0], 5.0, if r.ao_vivo { VERDE } else { SUAVE });
+    t.caixa([14.0, 47.0, 9.0, 9.0], 5.0, if r.ao_vivo { VERDE } else { c.suave });
     let linha = match r.usuario.as_str() {
         "" => r.estado.to_owned(),
         u => format!("{} · @{u}", r.estado),
     };
-    t.texto(29.0, 51.5, 315.0, &linha, 10.5, false, SUAVE);
+    t.texto(29.0, 51.5, 315.0, &linha, 10.5, false, c.suave);
 
     let numeros = [
         ("Assistindo", r.assistindo),
@@ -240,20 +318,20 @@ pub fn desenhar(
     ];
     for (i, (nome, valor)) in numeros.into_iter().enumerate() {
         let x = 12.0 + i as f32 * 85.0;
-        t.caixa([x, 66.0, 81.0, 50.0], 10.0, SUP);
-        t.texto(x + 9.0, 79.0, 66.0, nome, 8.5, false, SUAVE);
-        t.texto(x + 9.0, 100.0, 66.0, &numero(valor), 11.5, true, TEXTO);
+        t.cartao([x, 66.0, 81.0, 50.0], 10.0, c.chao, c.linha);
+        t.texto(x + 9.0, 79.0, 66.0, nome, 8.5, false, c.suave);
+        t.texto(x + 9.0, 100.0, 66.0, &numero(valor), 11.5, true, c.texto);
     }
 
-    t.caixa([12.0, 124.0, 336.0, 54.0], 12.0, SUP);
+    t.cartao([12.0, 124.0, 336.0, 54.0], 12.0, c.chao, c.linha);
     match &r.agora {
         Some((quem, que)) => {
-            t.texto(24.0, 140.0, 312.0, quem, 12.0, true, TEXTO);
+            t.texto(24.0, 140.0, 312.0, quem, 12.0, true, c.texto);
             let mais = match r.na_fila {
                 0 => que.clone(),
                 n => format!("{que} · mais {n} na fila"),
             };
-            t.texto(24.0, 161.0, 312.0, &mais, 10.0, false, SUAVE);
+            t.texto(24.0, 161.0, 312.0, &mais, 10.0, false, c.suave);
         }
         None => {
             let parado = if r.pausada { "Alertas pausados" } else { "Nenhum alerta na tela" };
@@ -261,12 +339,12 @@ pub fn desenhar(
                 0 => parado.to_owned(),
                 n => format!("{parado} · {n} na fila"),
             };
-            t.texto(24.0, 151.0, 312.0, &mais, 10.5, false, SUAVE);
+            t.texto(24.0, 151.0, 312.0, &mais, 10.5, false, c.suave);
         }
     }
 
     let acao = |a: &'static str| Toque::Acao(a, Value::Null);
-    let ligado = |sim: bool| if sim { VIVO.map(|c| c / 10 * 6) } else { PASSA };
+    let ligado = |sim: bool| if sim { Jeito::Ligado } else { Jeito::Comum };
     let (l, a) = (108.0, 40.0);
     let col = |i: u8| 12.0 + f32::from(i) * (l + 6.0);
     let pausar = if r.pausada { "Soltar alertas" } else { "Pausar alertas" };
@@ -275,26 +353,26 @@ pub fn desenhar(
     t.botao([col(1), 186.0, l, a], calar, ligado(r.muda), acao("calar"));
     let limpar = if r.limpa { "Mostrar tela" } else { "Limpar tela" };
     t.botao([col(2), 186.0, l, a], limpar, ligado(r.limpa), acao("limpar"));
-    t.botao([col(0), 232.0, l, a], "Pular", PASSA, acao("pular"));
-    t.botao([col(1), 232.0, l, a], "Repetir", PASSA, acao("repetir"));
-    t.botao([col(2), 232.0, l, a], "Parar sons", PASSA, acao("parar_sons"));
-    t.botao([col(0), 278.0, 336.0, 32.0], "Esvaziar a fila", PASSA, acao("limpar_fila"));
+    t.botao([col(0), 232.0, l, a], "Pular", Jeito::Comum, acao("pular"));
+    t.botao([col(1), 232.0, l, a], "Repetir", Jeito::Comum, acao("repetir"));
+    t.botao([col(2), 232.0, l, a], "Parar sons", Jeito::Comum, acao("parar_sons"));
+    t.botao([col(0), 278.0, 336.0, 32.0], "Esvaziar a fila", Jeito::Comum, acao("limpar_fila"));
 
     let mut y = 320.0;
     if let Some((id, pedido, quem)) = &r.musica {
-        t.caixa([12.0, y, 336.0, 78.0], 12.0, SUP);
-        t.texto(24.0, y + 16.0, 312.0, pedido, 11.0, true, TEXTO);
-        t.texto(24.0, y + 33.0, 312.0, &format!("música pedida por {quem}"), 9.0, false, SUAVE);
+        t.cartao([12.0, y, 336.0, 78.0], 12.0, c.chao, c.linha);
+        t.texto(24.0, y + 16.0, 312.0, pedido, 11.0, true, c.texto);
+        t.texto(24.0, y + 33.0, 312.0, &format!("música pedida por {quem}"), 9.0, false, c.suave);
         let sobre = |a: &'static str| Toque::Acao(a, json!({"id": id}));
-        t.botao([22.0, y + 45.0, 155.0, 26.0], "Aprovar", AZUL, sobre("musica_aprovar"));
-        t.botao([183.0, y + 45.0, 155.0, 26.0], "Recusar", PASSA, sobre("musica_tirar"));
+        t.botao([22.0, y + 45.0, 155.0, 26.0], "Aprovar", Jeito::Principal, sobre("musica_aprovar"));
+        t.botao([183.0, y + 45.0, 155.0, 26.0], "Recusar", Jeito::Comum, sobre("musica_tirar"));
         y += 86.0;
     }
 
     let rodape = 552.0;
-    t.caixa([12.0, y, 336.0, rodape - y], 12.0, SUP);
+    t.cartao([12.0, y, 336.0, rodape - y], 12.0, c.chao, c.linha);
     if r.recentes.is_empty() {
-        t.texto(24.0, y + 20.0, 312.0, "O chat e os presentes aparecem aqui.", 10.0, false, SUAVE);
+        t.texto(24.0, y + 20.0, 312.0, "O chat e os presentes aparecem aqui.", 10.0, false, c.suave);
     }
     let mut linha = y + 19.0;
     for (quem, que, presente) in &r.recentes {
@@ -302,17 +380,17 @@ pub fn desenhar(
             break;
         }
         let w = t.mede(quem, 10.0, true).min(120.0);
-        t.texto(24.0, linha, 120.0, quem, 10.0, true, if *presente { OURO } else { SUAVE });
-        t.texto(31.0 + w, linha, 305.0 - w, que, 10.0, false, TEXTO);
+        t.texto(24.0, linha, 120.0, quem, 10.0, true, if *presente { c.ouro } else { c.suave });
+        t.texto(31.0 + w, linha, 305.0 - w, que, 10.0, false, c.texto);
         linha += 23.0;
     }
 
-    t.caixa([12.0, 560.0, 336.0, 1.0], 0.0, LINHA);
-    t.botao([12.0, 570.0, 336.0, 40.0], "Voltar ao painel completo", AZUL, Toque::Painel);
+    t.caixa([12.0, 560.0, 336.0, 1.0], 0.0, c.linha);
+    t.botao([12.0, 570.0, 336.0, 40.0], "Voltar ao painel completo", Jeito::Principal, Toque::Painel);
     if let Some(ram) = ram {
         let texto = format!("O app está usando {} MB agora", ram.round() as u32);
         let w = t.mede(&texto, 9.0, false);
-        t.texto((LARGURA - w) / 2.0, 625.0, 336.0, &texto, 9.0, false, SUAVE);
+        t.texto((LARGURA - w) / 2.0, 625.0, 336.0, &texto, 9.0, false, c.suave);
     }
     Some((t.px, t.botoes))
 }
@@ -335,6 +413,7 @@ mod testes {
             muda: true,
             agora: Some(("Marina Lopes".into(), "Rosa ×25".into())),
             na_fila: 3,
+            cor: "azul".into(),
             musica: Some(("m1".into(), "Legião Urbana - Tempo Perdido".into(), "João".into())),
             recentes: vec![
                 ("Ana".into(), "boa noite gente, cheguei agora na live 🎉".into(), false),
@@ -343,6 +422,8 @@ mod testes {
             ],
             ..Default::default()
         };
+        let escuro = std::env::var_os("OVERLAY_LIVE_FOTO_ESCURA").is_some();
+        let r = Resumo { escuro, ..r };
         let (px, botoes) = desenhar(&r, &letras, 1.5, (60.0, 200.0), true, Some(12.4)).unwrap();
         if let Ok(onde) = std::env::var("OVERLAY_LIVE_FOTO") {
             px.save_png(onde).unwrap();
