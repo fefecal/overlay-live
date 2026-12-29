@@ -3,6 +3,8 @@ import { estilos } from '../familias.js';
 import { Tela, paleta, buscar } from '../emocao.js';
 /* Dois presentes disputam. Cada um que chega avança contra o outro. */
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Duelo de presentes', grupo: 'Presentes', tamanho: [920, 330], usa: ['por_presente', 'evento'], resumo: 'Dois presentes disputam: o chat escolhe um lado mandando o seu.', estilos: estilos(),
   opcoes: [{ id: 'a', nome: 'Presente da esquerda', tipo: 'presente', padrao: 'Rose' }, { id: 'b', nome: 'Presente da direita', tipo: 'presente', padrao: 'Finger Heart' }, { id: 'la', nome: 'Lado esquerdo vale', tipo: 'texto', padrao: 'Continua' }, { id: 'lb', nome: 'Lado direito vale', tipo: 'texto', padrao: 'Troca de fase' }, { id: 'alvo', nome: 'Vence quem chegar em (0 = sem fim)', tipo: 'numero', min: 0, padrao: 50 }, { id: 'esq', nome: 'Cor da esquerda', tipo: 'cor', padrao: '#ff3b5c', css: '--esq' }, { id: 'dir', nome: 'Cor da direita', tipo: 'cor', padrao: '#2f80ff', css: '--dir' }],
   criar() { const t = new Tela(1160, 620), l = (k) => h('div.lado.' + k, null, h('span.mimo'), h('b.conta'), h('span.vale.corta')), n = h('div.duelo', null, t.el, h('div.quadro.caixa', null, l('esq'), h('b.x', null, '×'), l('dir')), h('div.cabo.caixa', null, h('i.ea'), h('i.eb'), h('i.fio'))); n._t = t; return n; },

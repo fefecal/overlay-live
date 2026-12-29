@@ -3,6 +3,8 @@ import { estilos } from '../familias.js';
 import { Tela, paleta, buscar } from '../emocao.js';
 /* Combo do momento: cresce enquanto a pessoa manda e esfria quando para. Depois mostra o recorde da live. */
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Sequência de presentes', grupo: 'Presentes', tamanho: [700, 230], usa: ['evento', 'sequencia'], resumo: 'O combo esquenta enquanto a pessoa manda. Parou, aparece o recorde da live.', estilos: estilos(),
   opcoes: [{ id: 'titulo', nome: 'Texto do recorde', tipo: 'texto', padrao: 'Maior sequência' }, { id: 'agora', nome: 'Texto durante o combo', tipo: 'texto', padrao: 'Em sequência' }, { id: 'esfria', nome: 'Esfria em', tipo: 'faixa', min: 2, max: 15, padrao: 6, unidade: ' s' }, { id: 'minimo', nome: 'Aparece a partir de', tipo: 'numero', min: 2, padrao: 3 }, { id: 'recorde', nome: 'Mostrar o recorde', tipo: 'liga', padrao: true }],
   criar() { const t = new Tela(1000, 560), n = h('div.seq', null, t.el, h('div.quadro.caixa', null, h('span.mimo'), h('div.dados', null, h('span.tit.corta'), h('b.nome.corta'), h('div.trilho', null, h('i.calor'))), h('b.vezes'))); n._t = t; return n; },

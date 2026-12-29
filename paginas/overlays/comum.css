@@ -132,3 +132,75 @@
 .e-filete .cara{box-shadow:0 0 0 2px var(--fundo),0 0 0 4px var(--cor)}
 .e-filete .trilho{border-radius:99px;background:#0007;box-shadow:inset 0 0 0 1px #ffffff1c}
 .e-filete .cheio{border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--cor) 35%,#fff),var(--cor) 45%,var(--cor2))}
+
+/* Animação em sincronia: todas as partes usam a mesma volta (--T) e começam juntas. A classe diz a animação de cada parte:
+   t título, p presente ou foto, n nome, v número e moeda. Tudo se mexe de 0 a 24% e de 50 a 74%, junto com o brilho. */
+.sinc{--T:4.8s}
+.sinc .metal canvas.luz,.sinc [data-t]::after{-webkit-mask:linear-gradient(105deg,#0000 43%,#000 50%,#0000 57%) no-repeat;mask:linear-gradient(105deg,#0000 43%,#000 50%,#0000 57%) no-repeat;-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:s-luz var(--T) ease-in-out infinite;animation-delay:var(--d,0s)}
+.sinc [data-t]{position:relative}.sinc [data-t]::after{content:attr(data-t);position:absolute;left:0;top:0;white-space:nowrap;color:#fff;-webkit-text-stroke:0;text-shadow:none;pointer-events:none}
+@keyframes s-luz{0%{-webkit-mask-position:100% 0;mask-position:100% 0}24%,50%{-webkit-mask-position:0 0;mask-position:0 0}74%,100%{-webkit-mask-position:100% 0;mask-position:100% 0}}
+.sinc :is(.tit,.nome,.nome-m,.val,.val-m,.rosto-c,.unid),.sinc:not(.p-propria,.p-nao) .boia{animation-duration:var(--T);animation-delay:var(--d,0s);animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+/* em cadência: a mesma volta, cada parte entra meio segundo depois da anterior (título, presente, nome, número) */
+.sinc.r-cadencia .tit{--d:-4.8s}.sinc.r-cadencia :is(.boia,.rosto-c){--d:-4.25s}.sinc.r-cadencia :is(.nome,.nome-m){--d:-3.7s}.sinc.r-cadencia :is(.val,.val-m){--d:-3.15s}
+.t-brilho .tit,.n-brilho :is(.nome,.nome-m),.v-brilho :is(.val,.val-m){animation-name:s-bate}.p-brilho :is(.rosto-c,.boia){animation-name:s-pulsa}.v-brilho .unid{animation-name:s-moeda}
+@keyframes s-bate{0%,24%,50%,74%,100%{scale:1}12%,62%{scale:1.09}}@keyframes s-pulsa{0%,24%,50%,74%,100%{scale:1;rotate:0deg}12%{scale:1.16;rotate:-7deg}62%{scale:1.16;rotate:7deg}}@keyframes s-moeda{0%{rotate:y 0deg}24%,50%{rotate:y 360deg}74%,100%{rotate:y 720deg}}
+.t-onda .tit,.p-onda :is(.rosto-c,.boia),.n-onda :is(.nome,.nome-m),.v-onda :is(.val,.val-m,.unid){animation-name:s-onda}
+@keyframes s-onda{0%,24%,50%,74%,100%{translate:0 0;scale:1;rotate:0deg}12%{translate:0 -16px;scale:.96 1.08;rotate:-4deg}19%{translate:0 0;scale:1.1 .9;rotate:0deg}62%{translate:0 -16px;scale:.96 1.08;rotate:4deg}69%{translate:0 0;scale:1.1 .9;rotate:0deg}}
+.t-virada .tit,.n-virada :is(.nome,.nome-m),.v-virada :is(.val,.val-m){animation-name:s-vira-x}.p-virada :is(.rosto-c,.boia),.v-virada .unid{animation-name:s-vira-y}
+@keyframes s-vira-x{0%{rotate:x 0deg;scale:1}12%{scale:1.12}24%,50%{rotate:x 360deg;scale:1}62%{scale:1.12}74%,100%{rotate:x 720deg;scale:1}}@keyframes s-vira-y{0%{rotate:y 0deg;scale:1}12%{scale:1.22}24%,50%{rotate:y 360deg;scale:1}62%{scale:1.22}74%,100%{rotate:y 720deg;scale:1}}
+/* parte parada: nem a animação de sempre, nem o brilho */
+.p-nao :is(.rosto-c,.boia){animation:none}.t-nao .tit canvas.luz,.n-nao :is(.nome,.nome-m) canvas.luz,.v-nao :is(.val,.val-m) canvas.luz,.t-nao .tit::after,.n-nao .nome::after,.v-nao .val::after{display:none}
+
+/* Enxuto (rankings e presentes): o desenho sem caixa com a letra e as cores do tema. Sem caixa: o que separa do jogo é o contorno da letra. */
+.enx{--tinta:#0b0c10}
+.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:var(--lug);-webkit-text-stroke:7px var(--tinta);paint-order:stroke fill;text-shadow:0 3px 6px #0009}
+.enx .tit{color:var(--cor)}
+.enx .cara{box-shadow:0 0 0 4px var(--lug),0 0 0 7px var(--tinta),0 6px 12px #0008!important}
+.e-estadio.enx{--tinta:color-mix(in srgb,var(--fundo) 75%,#000)}
+.e-estadio.enx :is(.tit,.nome,.nome-m){font-style:italic;text-transform:uppercase}
+.e-estadio.ranking.enx .tit::after{content:"";display:block;width:150px;height:9px;margin-top:-6px;background:var(--cor2);transform:skewX(-30deg)}
+.e-filete.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke-width:5px}
+.e-filete.ranking.enx .tit::after{content:"";display:block;width:100%;height:3px;margin-top:-2px;background:linear-gradient(90deg,var(--cor),var(--cor2) 55%,#0000)}
+.e-filete.enx .cara{box-shadow:0 0 0 2px var(--lug),0 0 0 5px var(--tinta),0 0 0 6px var(--lug),0 6px 12px #0008!important}
+.e-vidro.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke:0;text-shadow:0 0 3px #0b0c10,0 2px 5px #000c,0 0 18px color-mix(in srgb,var(--cor) 55%,#0000)}
+.e-vidro.enx .cara{box-shadow:0 0 0 3px var(--lug),0 0 0 9px color-mix(in srgb,var(--cor2) 40%,#0000),0 0 22px var(--cor)!important}
+.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:#fff;-webkit-text-stroke:4px var(--tinta);text-shadow:0 0 6px var(--lug),0 0 16px var(--lug)}
+.e-neon.enx .tit{text-shadow:0 0 6px var(--cor),0 0 18px var(--cor)}
+.e-neon.enx .cara{box-shadow:0 0 0 3px var(--lug),0 0 14px 3px var(--lug),inset 0 0 8px var(--lug)!important}
+.e-gala.enx .tit{font-style:italic}
+.e-gala.enx .cara{box-shadow:0 0 0 2px var(--lug),0 0 0 5px var(--tinta),0 0 0 6px var(--cor),0 0 0 9px var(--tinta),0 0 0 10px var(--cor)!important}
+.e-impacto.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke-width:8px;text-shadow:4px 4px 0 var(--cor)}
+.e-impacto.enx .tit{text-shadow:4px 4px 0 var(--cor2)}
+.e-impacto.enx .cara{box-shadow:0 0 0 4px var(--lug),0 0 0 8px var(--tinta),7px 7px 0 8px var(--cor)!important}
+.e-pixel.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke-width:6px;text-shadow:4px 4px 0 #000}
+.e-pixel.enx .cara{border-radius:0!important;box-shadow:0 0 0 4px var(--lug),0 0 0 8px #000,6px 6px 0 8px var(--cor2)!important}
+.e-cordel.enx{--tinta:#2a170b}
+.e-cordel.enx .tit{color:#f7e6c4;text-shadow:4px 4px 0 var(--cor)}
+.e-cordel.enx .cara{border-radius:14px!important;box-shadow:0 0 0 4px #f7e6c4,0 0 0 8px var(--tinta),6px 6px 0 8px var(--cor)!important}
+.e-magma.enx{--tinta:#1c0d08}
+.e-magma.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 0 8px var(--cor),0 4px 14px var(--cor)}
+.e-magma.enx .cara{box-shadow:0 0 0 3px var(--lug),0 0 0 7px var(--tinta),0 3px 16px 7px var(--cor)!important}
+.e-holo.enx{--tinta:#17122b}
+.e-holo.enx .tit{color:#fff;text-shadow:-3px 0 0 #4fe0ff,3px 0 0 #ff5cc8}
+.e-holo.enx .cara{border:0;box-shadow:0 0 0 3px var(--lug),-5px 0 0 3px #4fe0ff,5px 0 0 3px #ff5cc8!important}
+.e-tatico.enx :is(.tit,.nome,.nome-m){text-transform:uppercase}
+.e-tatico.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke-width:5px}
+.e-tatico.enx .cara{border-radius:6px!important;box-shadow:0 0 0 2px var(--lug),0 0 0 5px var(--tinta)!important;outline:3px dashed var(--cor);outline-offset:6px}
+.e-limpo.enx .cara{box-shadow:0 0 0 3px var(--lug),0 4px 10px #0009!important}
+.e-limpo.enx .tit{color:var(--texto)}
+.joia.enx .tit{--lug:var(--cor)}.joia.enx .nome-m{--lug:#ffffff}.joia.enx .val-m{--lug:var(--cor)}.joia.enx .face .cara{--lug:var(--cor)}
+.e-cordel.joia.enx .tit,.e-holo.joia.enx .tit{--lug:#ffffff}
+.e-cordel.joia.enx .val-m,.e-holo.joia.enx .val-m{--lug:color-mix(in srgb,var(--cor) 40%,#fff)}
+
+/* Sem caixa: o que separa do jogo é o contorno das letras. */
+.semcx{--tinta:#0b0c10;-webkit-text-stroke:5px var(--tinta);paint-order:stroke fill;text-shadow:0 2px 5px #000b}
+.semcx.caixa,.semcx .caixa{background:none!important;border-color:transparent!important;box-shadow:none!important}
+.semcx.caixa::before,.semcx.caixa::after,.semcx .caixa::before,.semcx .caixa::after{display:none!important}
+.semcx svg{paint-order:normal}
+.e-cordel.semcx,.e-holo.semcx{--tinta:#1d130e;color:#fff6e6}.e-cordel.semcx *,.e-holo.semcx *{text-shadow:0 2px 5px #000b}
+.e-cordel.semcx :is(.tit,.val,.onde,.alvo),.e-holo.semcx :is(.tit,.val,.onde,.alvo){color:color-mix(in srgb,var(--cor) 35%,#fff)}
+.e-neon.semcx{text-shadow:0 0 12px var(--cor)}
+.e-cordel.semcx,.e-holo.semcx{--texto:#fff6e6}.e-estadio.semcx.redes .onde,.e-estadio.semcx.placar .val{-webkit-text-stroke:0;text-shadow:none}
+
+/* o brilho da coroa: um piscar lento, bem abaixo de 3 por segundo */
+.cr-luz{transform-box:fill-box;transform-origin:center;animation:cr-pisca 3.2s ease-in-out infinite}@keyframes cr-pisca{0%,55%,100%{opacity:0;scale:.2}72%{opacity:1;scale:1.15}86%{opacity:0;scale:.3}}

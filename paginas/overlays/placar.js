@@ -1,6 +1,8 @@
 import { h, num, txt } from '../peca.js';
 import { estilos } from '../familias.js';
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Placar de vitórias', grupo: 'Contadores', tamanho: ({ o }) => o.formato === 'duelo' ? [640, 140] : [420, 140], usa: [], resumo: 'Conte vitórias da partida, contra uma meta ou contra um rival.',
   estilos: estilos(),
   opcoes: [

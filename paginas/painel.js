@@ -1,6 +1,6 @@
 import { h, num, curto, relogio, carregar, montar, opcoesDe, padroes, nomePresente } from './peca.js';
 import { FAMILIAS, APARENCIA, vestirPaleta } from './familias.js';
-import { estaAparte, qualAparte, nomeEstilo, vestirAparte, vestirTema } from './aparte.js';
+import { estaAparte, qualAparte, nomeEstilo, vestirAparte, vestirTema, doTema } from './aparte.js';
 import { criarTemas } from './temas.js';
 import { calcular } from './metas.js';
 import { AREAS, PE, PALAVRAS, FUTURO } from './areas.js';
@@ -63,7 +63,7 @@ const tamanhoDe = o => { const m = MOD[o.tipo], op = { ...padroes(m, o.estilo), 
 
 /* troca o tema de tudo o que a pessoa já tem, com volta */
 function vestirTudo(k, paleta = 0, depois = () => {}) {
-  const antes = structuredClone(meus); let n = 0, fora = 0; meus.forEach(x => { if (x.solto || !MOD[x.tipo].estilos[k]) return; if (estaAparte(MOD[x.tipo], x)) return void fora++; n++; x.estilo = k; for (const c of APARENCIA) delete x.opcoes[c]; Object.assign(x.opcoes, MOD[x.tipo].vestir, vestirPaleta(k, paleta)); });
+  const antes = structuredClone(meus); let n = 0, fora = 0; meus.forEach(x => { if (x.solto || !MOD[x.tipo].estilos[k]) return; if (estaAparte(MOD[x.tipo], x)) return void fora++; n++; const mais = doTema(MOD[x.tipo], x); x.estilo = k; for (const c of APARENCIA) delete x.opcoes[c]; Object.assign(x.opcoes, mais, vestirPaleta(k, paleta)); });
   salvar(); depois(); avisar((n === 1 ? `1 overlay em ${FAMILIAS[k].nome}.` : `${n} overlays em ${FAMILIAS[k].nome}.`) + (fora ? ` ${fora === 1 ? 'O de letras de metal ficou como estava.' : 'Os de letras de metal ficaram como estavam.'}` : ''), () => { meus = antes; salvar(); depois(); });
 }
 /* leva a meta de teste até perto do fim ou até bater */

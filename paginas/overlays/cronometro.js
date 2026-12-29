@@ -2,6 +2,8 @@ import { h, txt } from '../peca.js';
 import { estilos } from '../familias.js';
 const p2 = n => String(n).padStart(2, '0');
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Cronômetro', grupo: 'Tempo', tamanho: [420, 130], usa: ['conexao'], resumo: 'Hora certa, tempo ao vivo ou contagem para voltar.',
   estilos: estilos(),
   opcoes: [{ id: 'que', nome: 'Mostrar', tipo: 'escolha', itens: [['live', 'Tempo ao vivo'], ['hora', 'Hora certa'], ['volta', 'Contagem para trás']], padrao: 'live' }, { id: 'minutos', nome: 'Contar quantos minutos', tipo: 'numero', min: 1, padrao: 5 }, { id: 'zerou', nome: 'Quando zera', tipo: 'texto', padrao: 'Já vai!' }, { id: 'titulo', nome: 'Texto', tipo: 'texto', padrao: 'ao vivo há' }, { id: 'segundos', nome: 'Mostrar segundos', tipo: 'liga', padrao: true }],

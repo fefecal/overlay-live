@@ -8,6 +8,8 @@ const M = 130, T = { grande: () => [420, 300], linha: () => [440, 130], lista: (
 const quais = (o, e) => { const l = e.contadores || []; return ['lista', 'fita'].includes(o.formato) ? l.slice(0, 8) : [l.find(x => x.id === o.contador) || l[0]].filter(Boolean); };
 const VAZIO = [{ id: 'vazio', nome: 'Crie um contador', valor: 0, icone: 'estrela' }];
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Contador seu', grupo: 'Contadores', tamanho: ({ o, estado }) => T[o.formato](o, Math.max(1, quais(o, estado).length)), usa: ['contadores', 'toca'], resumo: 'Mortes, vitórias, sustos: o que você quiser contar, com tecla para somar no meio do jogo.',
   estilos: estilos(), testes: ['Somar 1', 'Tirar 1'],
   opcoes: [

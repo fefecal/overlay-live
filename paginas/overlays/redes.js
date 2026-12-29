@@ -1,6 +1,8 @@
 import { h, txt } from '../peca.js';
 import { estilos } from '../familias.js';
 export default {
+  /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Suas redes', grupo: 'Decoração', tamanho: [560, 110], usa: [], resumo: 'Mostra suas redes uma por vez.',
   estilos: estilos(), opcoes: [{ id: 'a', nome: 'Primeira', tipo: 'texto', padrao: 'YouTube: /seucanal' }, { id: 'b', nome: 'Segunda', tipo: 'texto', padrao: 'Instagram: @seunome' }, { id: 'c', nome: 'Terceira', tipo: 'texto', padrao: 'Discord: seu servidor' }, { id: 'troca', nome: 'Trocar a cada', tipo: 'faixa', min: 3, max: 30, padrao: 5, unidade: 's' }],
   criar: () => h('div.redes.caixa', null, h('b.onde'), h('span.qual.corta')),
