@@ -19,3 +19,5 @@ Acrescentadas com os temas novos, dos pacotes @fontsource, latin, SIL OFL 1.1:
 anton.woff2                 Anton             The Anton Project Authors
 jetbrains-mono-700.woff2    JetBrains Mono    The JetBrains Mono Project Authors
 syne-700.woff2              Syne              The Syne Project Authors
+
+Press Start 2P, Pixelify Sans, Bungee, Russo One, Lilita One, Fredoka, Bebas Neue: SIL Open Font License 1.1 (OFL-<nome>.txt), pacotes @fontsource.

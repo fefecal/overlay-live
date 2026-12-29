@@ -291,3 +291,26 @@ select.sel{height:38px;padding:0 10px;border:1px solid var(--forte);border-radiu
 .marco-g .linha{gap:12px}.marco-g .cenas{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}.marco-g.apagado .campo b{color:var(--suave)}.corpo-al>.marco-g+.marco-g{margin-top:0}
 .marco-g .liga{display:inline-flex}
 .faixa-de .de{width:92px}
+/* listas, cores, números e textos com o visual do app. base-select: o WebView2 e o Chrome atuais deixam desenhar a lista aberta */
+.campo input[type=text],.campo input[type=number],.form input[type=text]{height:38px;padding:0 11px;border:1px solid var(--forte);border-radius:9px;background:var(--fundo);color:var(--texto);font:inherit;caret-color:var(--cor);min-width:0}
+input[type=text]:focus,input[type=number]:focus,input[type=search]:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--cor) 45%,transparent);outline-offset:-1px;border-color:var(--cor)}
+::selection{background:color-mix(in srgb,var(--cor) 30%,transparent)}
+input[type=number]{appearance:textfield}input[type=number]::-webkit-inner-spin-button{appearance:none}
+.passo{display:flex;align-items:center;gap:4px}.passo input{width:92px;text-align:center}.passo button{width:34px;height:38px;border:1px solid var(--linha);border-radius:9px;background:var(--sup);font-size:18px}.passo button:hover{background:var(--passa)}
+@supports (appearance:base-select){
+select,select.sel,::picker(select){appearance:base-select}
+select{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:0 11px;border:1px solid var(--forte);border-radius:9px;background:var(--fundo);color:var(--texto);font:inherit;cursor:pointer}
+select:hover{border-color:var(--cor)}select:open{border-color:var(--cor)}
+select::picker-icon{content:"";flex:none;width:7px;height:7px;margin-bottom:3px;border:solid var(--suave);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .15s}select:open::picker-icon{rotate:225deg;margin:3px 0 0}
+::picker(select){margin-block:4px;padding:5px;border:1px solid var(--linha);border-radius:11px;background:var(--sup);color:var(--texto);box-shadow:0 14px 36px #0003;max-height:min(330px,60vh);min-width:anchor-size(width);overflow-y:auto;scrollbar-width:thin}
+select option{display:flex;align-items:center;gap:9px;min-height:36px;padding:0 10px;border-radius:7px;cursor:pointer;white-space:nowrap;outline:0}
+select option::checkmark{content:"";order:1;margin-left:auto;width:5px;height:10px;border:solid var(--cor);border-width:0 2px 2px 0;rotate:45deg;visibility:hidden}select option:checked::checkmark{visibility:visible}
+select option:hover,select option:focus-visible{background:var(--passa)}select option:checked{font-weight:620}
+}
+.letras{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}.letras button{min-height:40px;padding:4px 10px;border:1px solid var(--linha);border-radius:9px;background:var(--sup);text-align:left;font-size:15px;line-height:1.2}.letras button[data-l="Press Start 2P"]{font-size:10px}.letras button[data-l="Jersey 15"],.letras button[data-l="Bebas Neue"]{font-size:19px}.letras button:hover{background:var(--passa)}.letras [aria-pressed=true],.tons [aria-pressed=true]{border-color:var(--cor);box-shadow:0 0 0 1px var(--cor) inset}
+.tons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tons[hidden]{display:none}.tons button{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 11px 0 8px;border:1px solid var(--linha);border-radius:9px;background:var(--sup);font-size:14px}.tons i{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #0002 inset}
+.campo.cor .par{display:flex;align-items:center;gap:8px}.campo.cor input[type=color]{appearance:none;width:38px;height:38px;padding:0;border:1px solid var(--forte);border-radius:9px;background:none;cursor:pointer}.campo.cor input[type=color]::-webkit-color-swatch-wrapper{padding:3px}.campo.cor input[type=color]::-webkit-color-swatch{border:0;border-radius:6px}.campo.cor.sem input[type=color]{opacity:.35}.campo.cor input.hex{width:108px;font-variant-numeric:tabular-nums}
+.prontas{display:flex;flex-wrap:wrap;gap:5px;width:100%}.prontas button[data-c]{width:24px;height:24px;border:0;border-radius:7px;background:var(--c);box-shadow:0 0 0 1px #0002 inset}.prontas button[aria-pressed=true]{outline:2px solid var(--cor);outline-offset:1px}.prontas .auto{height:24px;padding:0 9px;border:1px solid var(--linha);border-radius:7px;background:var(--passa);font-size:12.5px}
+.editor{grid-template-columns:minmax(0,1fr) 392px}
+.sec summary{justify-content:flex-start;gap:8px}.sec summary>span{flex:none}.sec summary small{flex:1;min-width:0;color:var(--suave);font-weight:450;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sec summary .ic{margin-left:auto}.sec[open] summary small{visibility:hidden}
+@media(max-width:1180px){.editor{grid-template-columns:minmax(0,1fr)}}

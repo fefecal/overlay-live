@@ -32,7 +32,7 @@ export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguai
 const COMUNS = [
   { id: 'cor', nome: 'Cor de destaque', tipo: 'cor', padrao: '#ffb224', css: '--cor' }, { id: 'cor2', nome: 'Segunda cor', tipo: 'cor', padrao: '#ffffff', css: '--cor2' }, { id: 'texto', nome: 'Cor do texto', tipo: 'cor', padrao: '#ffffff', css: '--texto' }, { id: 'fundo', nome: 'Cor do fundo', tipo: 'cor', padrao: '#101216', css: '--fundo' },
   { id: 'opacidade', nome: 'Opacidade do fundo', tipo: 'faixa', min: 0, max: 100, padrao: 82, css: '--opacidade', unidade: '%' }, { id: 'cantos', nome: 'Cantos', tipo: 'faixa', min: 0, max: 40, padrao: 12, css: '--cantos', unidade: 'px' },
-  { id: 'letra', nome: 'Letra', tipo: 'escolha', itens: [['Barlow Condensed', 'Barlow Condensed'], ['Chakra Petch', 'Chakra Petch'], ['Unbounded', 'Unbounded'], ['Bodoni Moda', 'Bodoni Moda'], ['Figtree', 'Figtree'], ['Onest', 'Onest'], ['Grenze', 'Grenze'], ['Jersey 15', 'Jersey 15'], ['Bowlby One', 'Bowlby One']], padrao: 'Figtree', css: '--letra' },
+  { id: 'letra', nome: 'Letra', tipo: 'escolha', itens: [['Figtree', 'Figtree'], ['Onest', 'Onest'], ['Bowlby One', 'Bowlby One'], ['Lilita One', 'Lilita One'], ['Fredoka', 'Fredoka'], ['Bungee', 'Bungee'], ['Russo One', 'Russo One'], ['Bebas Neue', 'Bebas Neue'], ['Barlow Condensed', 'Barlow Condensed'], ['Unbounded', 'Unbounded'], ['Chakra Petch', 'Chakra Petch'], ['Bodoni Moda', 'Bodoni Moda'], ['Grenze', 'Grenze'], ['Jersey 15', 'Fliperama'], ['Pixelify Sans', 'Pixel redondo'], ['Press Start 2P', '8 bits']], padrao: 'Figtree', css: '--letra' },
 ];
 export const opcoesDe = mod => [...mod.opcoes || [], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns)];
 export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).map(o => [o.id, o.padrao])), ...mod.estilos[estilo]?.opcoes });
@@ -48,7 +48,7 @@ export function montar(overlay, mod, estado, conversa = []) {
   const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
   const pintar = () => { mod.pintar?.(no, c); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); };
   function atualizar(novo) {
-    overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes };
+    overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes }; mod.acertar?.(o, novo.opcoes || {});
     const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));
     const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = base; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s]; }); }
     const agora = JSON.stringify([c.estilo, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
