@@ -1,6 +1,7 @@
 //! Tudo o que se acumula durante uma live. É salvo em disco, para a maratona
 //! e os rankings sobreviverem a fechar o app no meio.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -58,6 +59,28 @@ impl Ranking {
 
     pub fn tem(&self, usuario: &str) -> bool {
         self.valores.contains_key(usuario)
+    }
+
+    /// Os dois somados, pessoa por pessoa.
+    fn junto_de<'a>(&'a self, antes: &'a Self) -> Cow<'a, Self> {
+        if antes.valores.is_empty() {
+            return Cow::Borrowed(self);
+        }
+        let mut junto = antes.clone();
+        for (usuario, valor) in &self.valores {
+            *junto.valores.entry(usuario.clone()).or_default() += valor;
+        }
+        // Nome e foto de agora valem mais que os de antes.
+        for c in &self.top {
+            junto.top.retain(|x| x.usuario != c.usuario);
+            junto.top.push(c.clone());
+        }
+        for c in &mut junto.top {
+            c.valor = junto.valores.get(&c.usuario).copied().unwrap_or(c.valor);
+        }
+        junto.top.sort_by_key(|c| std::cmp::Reverse(c.valor));
+        junto.top.truncate(TOP);
+        Cow::Owned(junto)
     }
 
     /// Dois rankings da mesma gente, com o maior valor de cada pessoa.
@@ -196,6 +219,23 @@ pub struct Sessao {
     pub metas: Vec<MetaDaLive>,
     /// A cena do app que a pessoa ou uma ação escolheu.
     pub cena: String,
+    /// O presente mais caro desta live.
+    pub maior: Option<Momento>,
+    /// O que veio das lives anteriores, quando a pessoa pediu para não zerar.
+    /// Aparece nos overlays e nas metas, e fica fora do resumo de cada live.
+    pub antes: Antes,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Antes {
+    pub numeros: Numeros,
+    pub moedas: Ranking,
+    pub curtidas: Ranking,
+    pub comentarios: Ranking,
+    pub por_presente: HashMap<String, Contagem>,
+    pub sequencia: Option<Momento>,
+    pub maior: Option<Momento>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -222,6 +262,75 @@ pub struct Contagem {
 }
 
 impl Sessao {
+    pub fn numeros_vistos(&self) -> Numeros {
+        let (a, n) = (&self.antes.numeros, &self.numeros);
+        Numeros {
+            assistindo: n.assistindo,
+            pico: n.pico.max(a.pico),
+            moedas: n.moedas + a.moedas,
+            curtidas: n.curtidas + a.curtidas,
+            seguidores: n.seguidores + a.seguidores,
+            compartilhamentos: n.compartilhamentos + a.compartilhamentos,
+            presentes: n.presentes + a.presentes,
+            assinantes: n.assinantes + a.assinantes,
+            comentarios: n.comentarios + a.comentarios,
+            pessoas: n.pessoas + a.pessoas,
+        }
+    }
+
+    pub fn moedas_vistas(&self) -> Cow<'_, Ranking> {
+        self.moedas.junto_de(&self.antes.moedas)
+    }
+
+    pub fn curtidas_vistas(&self) -> Cow<'_, Ranking> {
+        self.curtidas.junto_de(&self.antes.curtidas)
+    }
+
+    pub fn comentarios_vistos(&self) -> Cow<'_, Ranking> {
+        self.comentarios.junto_de(&self.antes.comentarios)
+    }
+
+    pub fn presentes_vistos(&self) -> Cow<'_, HashMap<String, Contagem>> {
+        if self.antes.por_presente.is_empty() {
+            return Cow::Borrowed(&self.por_presente);
+        }
+        let mut junto = self.antes.por_presente.clone();
+        for (nome, c) in &self.por_presente {
+            let um = junto.entry(nome.clone()).or_default();
+            um.quantidade += c.quantidade;
+            if c.imagem.is_some() {
+                um.imagem.clone_from(&c.imagem);
+            }
+        }
+        Cow::Owned(junto)
+    }
+
+    pub fn sequencia_vista(&self) -> Option<&Momento> {
+        let (a, n) = (self.antes.sequencia.as_ref(), self.sequencia.as_ref());
+        a.into_iter().chain(n).max_by_key(|m| m.quantidade)
+    }
+
+    pub fn maior_visto(&self) -> Option<&Momento> {
+        let (a, n) = (self.antes.maior.as_ref(), self.maior.as_ref());
+        a.into_iter().chain(n).max_by_key(|m| m.moedas)
+    }
+
+    /// Tudo o que os overlays mostram agora, para levar à próxima live.
+    pub fn para_a_proxima(&self) -> Antes {
+        Antes {
+            numeros: Numeros {
+                assistindo: 0,
+                ..self.numeros_vistos()
+            },
+            moedas: self.moedas_vistas().into_owned(),
+            curtidas: self.curtidas_vistas().into_owned(),
+            comentarios: self.comentarios_vistos().into_owned(),
+            por_presente: self.presentes_vistos().into_owned(),
+            sequencia: self.sequencia_vista().cloned(),
+            maior: self.maior_visto().cloned(),
+        }
+    }
+
     pub fn guardar_presente(&mut self, e: &Evento) {
         if self.agradecer.len() == MAX_AGRADECER {
             self.agradecer.remove(0);

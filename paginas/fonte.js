@@ -59,16 +59,18 @@ addEventListener('pagehide', () => { for (const k of sujas.keys()) navigator.sen
 const daqui = (nome, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('overlay-live-2' + nome)); localStorage.setItem('overlay-live-2' + nome, JSON.stringify(v)); } catch { return null; } };
 export function ler(nome, padrao) {
   if (nome === 'meus') return config.overlays.length || daqui('comecou') ? structuredClone(config.overlays) : padrao; // quem apagou tudo não recebe os iniciais de novo
+  if (nome === 'mimos') return structuredClone(config.mimos || {});
   if (nome === 'alertas') { const { ativo, ...resto } = config.alertas; return ativo ? structuredClone(resto) : padrao; }
-  if (nome === 'ajustes') return { ...padrao, ...daqui('ajustes'), volume: config.local.volume, favoritos: [...config.biblioteca.favoritos], volumes: { ...config.biblioteca.volumes } };
+  if (nome === 'ajustes') return { ...padrao, ...daqui('ajustes'), zerarLive: config.local.zerar_a_cada_live !== false, volume: config.local.volume, favoritos: [...config.biblioteca.favoritos], volumes: { ...config.biblioteca.volumes } };
   return daqui(nome) ?? padrao;
 }
 export function guardar(nome, v) {
   if (nome === 'meus') { daqui('comecou', true); return gravar('overlays', v); }
+  if (nome === 'mimos') return gravar('mimos', v);
   if (nome === 'alertas') return gravar('alertas', { ...v, ativo: true });
   if (nome === 'ajustes') {
-    const { volume, favoritos, volumes, ...resto } = v; daqui('ajustes', resto);
-    if (volume !== config.local.volume) gravar('local', { ...config.local, volume }); if (JSON.stringify([favoritos, volumes]) !== JSON.stringify([config.biblioteca.favoritos, config.biblioteca.volumes])) gravar('biblioteca', { ...config.biblioteca, favoritos, volumes }); return;
+    const { volume, favoritos, volumes, zerarLive = true, ...resto } = v; daqui('ajustes', resto);
+    if (volume !== config.local.volume || zerarLive !== (config.local.zerar_a_cada_live !== false)) gravar('local', { ...config.local, volume, zerar_a_cada_live: zerarLive }); if (JSON.stringify([favoritos, volumes]) !== JSON.stringify([config.biblioteca.favoritos, config.biblioteca.volumes])) gravar('biblioteca', { ...config.biblioteca, favoritos, volumes }); return;
   }
   daqui(nome, v);
 }
@@ -321,4 +323,5 @@ export async function tocar(id, volume = 70, aoFim) {
 export function pararSom() { vez++; try { atual?.s.stop(); } catch {} atual = null; }
 
 await primeira; if (Live.estado.jogo) jogoNasPrevias(); nasPrevias(); dinamicasNasPrevias(); roletasNasPrevias();
+Demo.porMimos(structuredClone(config.mimos || {}));
 if (!config.alertas.ativo) guardar('alertas', completar()); // a partir daqui o motor segue a página Alertas

@@ -48,6 +48,7 @@ export function provarMeta(m, q) { const v = contaDe(m), x = calcular(v, m.alvo,
 export const porContadores = l => { estado.contadores = l; parte('contadores'); };
 export function subirClube(nome) { const l = estado.clube.membros; let m = nome && l.find(x => x.nome === nome); const novo = !m && (nome || Math.random() < .3) && PESSOAS.find(p => !l.some(x => x.nome === p.nome)); if (novo) { m = { ...novo, nivel: 0 }; l.push(m); estado.clube.total++; } m ||= um(l); m.nivel++; m.hoje = true; l.sort((a, b) => b.nivel - a.nivel); const v = { id: id++, tipo: 'clube', nome: m.nome, usuario: m.usuario, foto: m.foto, hora: Date.now(), clube: m.nivel, entrou: !!novo }; estado.clube.subiu = { nome: v.nome, foto: v.foto, nivel: m.nivel, entrou: v.entrou, hora: v.hora }; parte('clube'); emitir({ t: 'evento', v }); return v; }
 export const conversa = [];
+export const porMimos = v => { estado.mimos = v; parte('mimos'); }; // animação guardada em cada presente
 export const porFala = v => { estado.fala = v; parte('fala'); }; // quem a voz está lendo, para o overlay fala
 let cfg = completar(); export const configurar = c => { cfg = completar(c); }; const vistos = new Map();
 const ouvintes = new Set(), emitir = m => ouvintes.forEach(f => f(m)), parte = n => emitir({ t: 'parte', n, v: estado[n] });

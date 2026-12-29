@@ -1,3 +1,4 @@
+import { vigiar } from './mimo-anim.js';
 /* Um overlay da galeria, igual no OBS e nas prévias do painel. O módulo (overlays/{tipo}.js) só diz:
      nome, grupo, tamanho: [largura, altura], usa: [assuntos do motor]
      estilos: { id: { nome, opcoes: { padrões deste estilo } } }
@@ -50,16 +51,16 @@ export function montar(overlay, mod, estado, conversa = []) {
   function atualizar(novo) {
     overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes }; mod.acertar?.(o, novo.opcoes || {});
     const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));
-    const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = base; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s]; }); }
+    const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = [...base, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; }); }
     const agora = JSON.stringify([c.estilo, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
     if (agora !== chave) { chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
     pintar();
   }
-  c.repintar = pintar; atualizar(overlay); if (mod.segundo) { contando.add(segundo); batida || bater(); }
+  const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
   return {
     el, atualizar, tamanho, mod,
     receber(m) {
-      if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
+      if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
       if (m.t === 'evento') { if (m.v.tipo === 'comentario' && mod.usa.includes('chat')) pintar(); mod.evento?.(no, c, m.v); }
     },
@@ -67,6 +68,6 @@ export function montar(overlay, mod, estado, conversa = []) {
     testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
     /* só nas prévias do painel: congela o desenho, as animações e a contagem */
     parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); raiz.getAnimations().forEach(a => { if (window.CSSAnimation && a instanceof CSSAnimation) return; try { v ? a.playState === 'running' && (a._dorme = 1, a.pause()) : a._dorme && (a._dorme = 0, a.play()); } catch { /* acabou no caminho */ } }); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
-    tirar() { contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
+    tirar() { mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }

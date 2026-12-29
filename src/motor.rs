@@ -118,11 +118,12 @@ pub enum Parte {
     Minecraft,
     VozIa,
     Voicemod,
+    Mimos,
     Tikfinity,
     Eleven,
 }
 
-pub const PARTES: [(Parte, &str); 35] = [
+pub const PARTES: [(Parte, &str); 36] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -156,6 +157,7 @@ pub const PARTES: [(Parte, &str); 35] = [
     (Parte::Minecraft, "minecraft"),
     (Parte::VozIa, "voz_ia"),
     (Parte::Voicemod, "voicemod"),
+    (Parte::Mimos, "mimos"),
     (Parte::Tikfinity, "tikfinity"),
     (Parte::Eleven, "elevenlabs"),
 ];
@@ -260,7 +262,6 @@ pub struct Motor {
     relogios: HashMap<String, u64>,
     ultimo_seguidor: Option<Pessoa>,
     ultimo_presente: Option<Pessoa>,
-    maior_presente: Option<Pessoa>,
     ultimo_compartilhou: Option<Pessoa>,
     /// Último comentário lido de cada pessoa e quando.
     ultima_fala: HashMap<String, (String, u64)>,
@@ -392,22 +393,22 @@ impl Motor {
                 "estado": self.estado, "usuario": self.config.usuario,
                 "mensagem": self.mensagem, "inicio": self.sessao.inicio,
             }),
-            Parte::Numeros => json!(self.sessao.numeros),
+            Parte::Numeros => json!(self.sessao.numeros_vistos()),
             Parte::Meta => json!({
                 "titulo": self.config.meta.titulo, "tipo": self.config.meta.tipo,
                 "valor": self.valor_da_meta(), "alvo": self.alvo_da_meta(),
                 "batida": self.sessao.batida,
             }),
             Parte::Top => json!({
-                "moedas": publico(&self.sessao.moedas),
-                "curtidas": publico(&self.sessao.curtidas),
-                "comentarios": publico(&self.sessao.comentarios),
+                "moedas": publico(&self.sessao.moedas_vistas()),
+                "curtidas": publico(&self.sessao.curtidas_vistas()),
+                "comentarios": publico(&self.sessao.comentarios_vistos()),
             }),
             Parte::Ultimo => json!({
                 "seguidor": self.ultimo_seguidor,
                 "compartilhou": self.ultimo_compartilhou,
                 "presente": self.ultimo_presente,
-                "maior": self.maior_presente,
+                "maior": self.sessao.maior_visto(),
             }),
             Parte::Fila => {
                 let resumo = |a: &Alerta| {
@@ -438,11 +439,12 @@ impl Motor {
             Parte::Minecraft => json!(self.minecraft),
             Parte::VozIa => json!(self.voz_ia),
             Parte::Voicemod => json!(self.voicemod),
+            Parte::Mimos => json!(self.config.mimos),
             Parte::Tikfinity => json!(self.tikfinity),
             Parte::Eleven => json!(self.eleven),
             Parte::Agradecer => json!(self.sessao.agradecer),
-            Parte::PorPresente => json!(self.sessao.por_presente),
-            Parte::Sequencia => json!(self.sessao.sequencia),
+            Parte::PorPresente => json!(self.sessao.presentes_vistos()),
+            Parte::Sequencia => json!(self.sessao.sequencia_vista()),
             Parte::Falas => {
                 let mut falas = json!(self.falas);
                 falas["muda"] = json!(self.muda);
@@ -516,7 +518,21 @@ impl Motor {
             self.guardar_live();
             let resta = self.sessao.maratona_resta;
             let cena = std::mem::take(&mut self.sessao.cena);
+            let zera = self.config.local.zerar_a_cada_live;
+            let seguir = (!zera).then(|| {
+                let s = &self.sessao;
+                (s.para_a_proxima(), s.alvo, s.batida)
+            });
+            if zera {
+                self.ultimo_seguidor = None;
+                self.ultimo_presente = None;
+                self.ultimo_compartilhou = None;
+            }
+            let (antes, alvo, batida) = seguir.unwrap_or_default();
             self.sessao = Sessao {
+                antes,
+                alvo,
+                batida,
                 sala: sala.to_owned(),
                 inicio: agora,
                 maratona_resta: resta,
@@ -525,7 +541,6 @@ impl Motor {
             };
             self.relogios.clear();
             self.esperas.clear();
-            self.maior_presente = None;
             self.do_clube.sem.clear();
             self.comunidade_de_outra_live();
         }
@@ -728,13 +743,9 @@ impl Motor {
         }
         self.jogo_presente(e, moedas, agora);
         let este = Pessoa::from(e);
-        if !e.teste
-            && self
-                .maior_presente
-                .as_ref()
-                .is_none_or(|m| e.moedas >= m.moedas)
-        {
-            self.maior_presente = Some(este.clone());
+        let maior = self.sessao.maior.as_ref();
+        if !e.teste && maior.is_none_or(|m| e.moedas >= m.moedas) {
+            self.sessao.maior = Some(e.into());
         }
         // O teste passa pela tela sozinho e não vira "último presente" da live.
         if e.teste {
@@ -1663,7 +1674,7 @@ impl Motor {
     // ---- meta, pontos e brincadeiras ----
 
     fn valor_da_meta(&self) -> u64 {
-        let n = &self.sessao.numeros;
+        let n = self.sessao.numeros_vistos();
         match self.config.meta.tipo {
             TipoMeta::Moedas => n.moedas,
             TipoMeta::Curtidas => n.curtidas,
@@ -1709,7 +1720,15 @@ impl Motor {
         };
         let contadores = self.config.contadores.clone();
         let abre = self.config.musica.abre;
+        let zerava = self.config.local.zerar_a_cada_live;
         self.config.trocar(secao, valor)?;
+        // Ao voltar a zerar, o que veio das lives anteriores sai da tela na hora.
+        if !zerava && self.config.local.zerar_a_cada_live {
+            self.sessao.antes = Default::default();
+            self.salvar_sessao = true;
+            self.sujar_tudo();
+            self.conferir_metas(None, agora);
+        }
         self.musica_trocou_de_lugar(abre);
         if secao == "contadores" {
             self.manter_valores(&contadores);
@@ -1750,6 +1769,7 @@ impl Motor {
             }
             "alertas" => self.ajustar_fila(),
             "metas" => self.conferir_metas(None, agora),
+            "mimos" => self.sujar(Parte::Mimos),
             "minecraft" => self.conferir_minecraft(),
             _ => {}
         }

@@ -34,7 +34,7 @@ async function mostrar(nova, qual) {
     const p = pecas.get(o.id); if (p) p.atualizar(o); else { const nova = montar(o, modulos[i], estadoDe(o.id), conversa); pecas.set(o.id, nova); palco.append(nova.el); if (alerta) nova.receber({ t: 'alerta', v: alerta }); }
   }); }
   ajustar(); esconder();
-  const quer = new Set(['fila', 'audio', 'ocultos', ...modulos.flatMap(m => m?.usa || [])]);
+  const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', ...modulos.flatMap(m => m?.usa || [])]);
   if (modulos.some(m => m?.evento) || Object.keys(PROVA).some(n => quer.has(n))) quer.add('evento'); // a prova é para os testes chegarem
   if (cena) pedido.split(',').filter(Boolean).forEach(n => quer.add(n)); // trocar de cena de um lado para o outro não reabre a conversa a cada vez
   return [...quer].sort().join();

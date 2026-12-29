@@ -2362,3 +2362,39 @@ fn configuracao_antiga_continua_sem_as_cenas_do_combo() {
     let combo: crate::config::Combo = serde_json::from_value(antiga).unwrap();
     assert!(serde_json::to_value(&combo).unwrap().get("cenas").is_none());
 }
+
+#[test]
+fn live_nova_zera_a_contagem_por_padrao() {
+    let mut m = motor();
+    m.sala("um", 1_000);
+    m.evento(presente("a", "Rosa", 5, 10, true), 2_000);
+    m.sala("um", 3_000);
+    assert_eq!(m.sessao.numeros_vistos().moedas, 50, "reconectar não zera");
+    m.sala("dois", 4_000);
+    assert_eq!(m.sessao.numeros_vistos().moedas, 0);
+    assert!(m.sessao.maior_visto().is_none());
+    assert!(m.sessao.presentes_vistos().is_empty());
+}
+
+#[test]
+fn sem_zerar_a_contagem_segue_e_o_resumo_fica_so_com_a_live() {
+    let mut m = motor();
+    let mut local = serde_json::to_value(&m.config.local).unwrap();
+    local["zerar_a_cada_live"] = json!(false);
+    m.trocar_config("local", local.clone(), 0).unwrap();
+    m.sala("um", 1_000);
+    m.evento(presente("a", "Rosa", 5, 10, true), 2_000);
+    m.sala("dois", 3_000);
+    m.evento(presente("b", "Rosa", 1, 10, true), 4_000);
+    assert_eq!(m.sessao.numeros_vistos().moedas, 60);
+    assert_eq!(m.sessao.numeros.moedas, 10);
+    assert_eq!(m.sessao.moedas_vistas().top[0].valor, 60);
+    assert_eq!(m.sessao.presentes_vistos()["Rosa"].quantidade, 6);
+    assert_eq!(m.sessao.maior_visto().unwrap().moedas, 50);
+    let lives = m.todas_as_lives();
+    assert_eq!((lives[0].numeros.moedas, lives[1].numeros.moedas), (50, 10));
+    // Voltar a zerar tira da tela o que era das lives anteriores.
+    local["zerar_a_cada_live"] = json!(true);
+    m.trocar_config("local", local, 5_000).unwrap();
+    assert_eq!(m.sessao.numeros_vistos().moedas, 10);
+}

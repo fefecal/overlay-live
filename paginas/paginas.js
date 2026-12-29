@@ -13,6 +13,7 @@ import { criarDinamicasTela } from './dinamicas.js';
 import { criarComunidadeTela } from './comunidade.js';
 import { criarJogosTela } from './jogos.js';
 import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
+import { ANIMACOES, EFEITOS, tem, vigiar } from './mimo-anim.js';
 import { testesNoObs } from './ligacao.js';
 import { abrirSite, enviar, NoObs, Exemplo, ler, guardar, catalogo, presentes, tocar, nomeVm, Voicemod, pararSom, meusSons, carregarMeusSons, enviarSom, mudarSom, apagarSom } from './fonte.js';
 /* Alertas, Presentes, Sons e o simulador. k traz os ajudantes do painel.js. */
@@ -150,10 +151,26 @@ export function criarPaginas(k) {
       ficha.replaceChildren(...[h('div.ficha-cab', null, desenho(p, 'grandao'), h('div', null, h('h2', null, nomePresente(p.nome)), h('small', null, `${num(p.moedas)} ${p.moedas === 1 ? 'moeda' : 'moedas'}${nomePresente(p.nome) !== p.nome ? ' · ' + p.nome : ''}`))),
         h('div.testes', null, botao('Um', 'tocar', provar), botao('Combo de 30', 'tocar', () => prova.combo(p, 30)), botao('Combo de 100', 'tocar', () => prova.combo(p, 100))),
         h('div.campo', null, h('span', null, 'Animação só deste presente', h('small', null, r ? 'Vale no lugar da faixa de valor.' : `Agora usa a faixa de valor: ${CENAS[usa?.cena]?.nome || 'nenhuma'}.`)), chave(!!r, v => { if (v) cfg.presentes[p.nome] = novaDe(p); else delete cfg.presentes[p.nome]; salvar(); pintar(); g.pintar(); }, 'Animação própria')),
-        r && h('div.campo', null, h('span', null, 'Mostrar na tela'), chave(!r.desligado, v => { v ? delete r.desligado : r.desligado = true; salvar(); }, 'Mostrar na tela')), r && editorRegra(r, calado(provar))].filter(Boolean)); if (testar) provar();
+        r && h('div.campo', null, h('span', null, 'Mostrar na tela'), chave(!r.desligado, v => { v ? delete r.desligado : r.desligado = true; salvar(); }, 'Mostrar na tela')), r && editorRegra(r, calado(provar))].filter(Boolean)); if (p.imagem) ficha.querySelector('.ficha-cab').after(botao(tem(mimos[p.imagem]) ? 'Animação da figura (ligada)' : 'Animar a figura', 'estrela', () => animar(p, () => pintar()), '.animar')); if (testar) provar();
     };
-    const g = grade(x => { p = x; pintar(true); if (innerWidth < 860) prova.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, { marca: () => p?.nome, menu: x => { const r = cfg.presentes[x.nome], re = () => { p = x; pintar(); g.pintar(); }; return [['Testar', 'tocar', () => { p = x; pintar(true); }], ['Combo de 30', 'tocar', () => prova.combo(x, 30)], r ? [r.desligado ? 'Mostrar na tela' : 'Não mostrar na tela', r.desligado ? 'olho' : 'semolho', () => { r.desligado ? delete r.desligado : r.desligado = true; salvar(); re(); }] : ['Dar uma animação só dele', 'estrela', () => { cfg.presentes[x.nome] = novaDe(x); salvar(); re(); }], r && null, r && ['Tirar a animação própria', 'lixo', () => { delete cfg.presentes[x.nome]; salvar(); re(); avisar(`${nomePresente(x.nome)} voltou à faixa de valor.`, () => { cfg.presentes[x.nome] = r; salvar(); re(); }); }, { perigo: true }]]; } }); pintar(); pronto.then(() => { p ||= achar('Lion'); pintar(); g.pintar(); setTimeout(() => prova.el.isConnected && !prova.tocou && prova.presente(p), 600); });
+    const g = grade(x => { p = x; pintar(true); if (innerWidth < 860) prova.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, { marca: () => p?.nome, menu: x => { const r = cfg.presentes[x.nome], re = () => { p = x; pintar(); g.pintar(); }; return [['Testar', 'tocar', () => { p = x; pintar(true); }], x.imagem && ['Animar a figura', 'estrela', () => animar(x, () => pintar())], ['Combo de 30', 'tocar', () => prova.combo(x, 30)], r ? [r.desligado ? 'Mostrar na tela' : 'Não mostrar na tela', r.desligado ? 'olho' : 'semolho', () => { r.desligado ? delete r.desligado : r.desligado = true; salvar(); re(); }] : ['Dar uma animação só dele', 'estrela', () => { cfg.presentes[x.nome] = novaDe(x); salvar(); re(); }], r && null, r && ['Tirar a animação própria', 'lixo', () => { delete cfg.presentes[x.nome]; salvar(); re(); avisar(`${nomePresente(x.nome)} voltou à faixa de valor.`, () => { cfg.presentes[x.nome] = r; salvar(); re(); }); }, { perigo: true }]]; } }); pintar(); pronto.then(() => { p ||= achar('Lion'); pintar(); g.pintar(); setTimeout(() => prova.el.isConnected && !prova.tocou && prova.presente(p), 600); });
     return [cabeca('Presentes', 'Os presentes do TikTok com a imagem original. Toque em um para testar e dar uma animação só dele.'), h('div.al-grade.pres', null, g.el, h('aside.al-lado', null, prova.el, testesNoObs(dosAlertas), ficha))];
+  }
+
+  /* a figura do presente com a animação e os efeitos dele, guardados por endereço da imagem */
+  const mimos = ler('mimos', {}); Exemplo.porMimos(mimos);
+  const guardarMimos = () => { guardar('mimos', mimos); Exemplo.porMimos(mimos); };
+  function animar(p, depois) { janela('Animar ' + nomePresente(p.nome), animacaoDe(p), '.anim-jan').addEventListener('close', depois); }
+  function animacaoDe(p) {
+    const x = () => mimos[p.imagem] || { a: '', fx: [], c: '', v: 1 }, caixa = h('section.anim-p'), palco = h('div.anim-ver'), raiz = palco.attachShadow({ mode: 'open' }), olho = vigiar(raiz, () => mimos);
+    raiz.append(h('style', null, ':host{display:grid;place-items:center;position:relative}img{width:128px;height:128px;object-fit:contain}'), h('img', { src: p.imagem, alt: nomePresente(p.nome) }));
+    const mudar = novo => { const n = { ...x(), ...novo }; tem(n) ? mimos[p.imagem] = n : delete mimos[p.imagem]; guardarMimos(); olho.passar(); marcar(); };
+    const botoes = (rot, itens, clique) => h('div.anim-g', { role: 'group', 'aria-label': rot }, itens.map(([k, n]) => h('button', { type: 'button', 'data-k': k, onclick: () => clique(k) }, n)));
+    const A = botoes('Animação', ANIMACOES, a => mudar({ a })), F = botoes('Efeitos', EFEITOS, k => mudar({ fx: x().fx.includes(k) ? x().fx.filter(e => e !== k) : [...x().fx, k] }));
+    const cor = h('input', { type: 'color', 'aria-label': 'Cor do efeito', value: x().c || '#ffb23e', oninput: () => mudar({ c: cor.value }) }), vel = h('input', { type: 'range', min: .5, max: 2, step: .1, 'aria-label': 'Velocidade', value: x().v || 1, oninput: () => mudar({ v: +vel.value }) }), vv = h('output');
+    const limpar = botao('Deixar sem animação', 'desfazer', () => { delete mimos[p.imagem]; guardarMimos(); olho.passar(); cor.value = '#ffb23e'; vel.value = 1; marcar(); });
+    const marcar = () => { const y = x(); A.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === y.a)); F.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', y.fx.includes(b.dataset.k))); vv.textContent = String(y.v || 1).replace('.', ',') + '×'; limpar.disabled = !tem(y); };
+    caixa.append(h('div.anim-esq', null, palco, h('p.dica', null, 'Fica guardada neste presente e vale onde a figura dele aparece nos overlays.'), limpar), h('div.anim-dir', null, h('h4', null, 'Movimento'), A, h('h4', null, 'Efeitos'), F, h('div.campo', null, h('span', null, 'Cor do efeito'), cor), h('div.campo.larga', null, h('span', null, 'Velocidade'), vv, vel))); marcar(); requestAnimationFrame(olho.passar); return caixa;
   }
 
   /* ---------- Sons: a mesa, o que toca em cada alerta, os da pessoa e a biblioteca ---------- */

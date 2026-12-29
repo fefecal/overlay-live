@@ -35,6 +35,9 @@ pub struct Config {
     /// Galeria: valem em qualquer perfil, para o link de cada um nunca sumir.
     pub overlays: Vec<Overlay>,
     pub biblioteca: Biblioteca,
+    /// Animação guardada em cada presente, pelo endereço da imagem. Quem conhece
+    /// os campos são as páginas.
+    pub mimos: BTreeMap<String, Value>,
     pub teclas: Teclas,
     pub obs: Obs,
     pub metas: Vec<MetaDaTela>,
@@ -76,6 +79,7 @@ impl Default for Config {
             pontos: Pontos::default(),
             overlays: Vec::new(),
             biblioteca: Biblioteca::default(),
+            mimos: BTreeMap::new(),
             teclas: Teclas::default(),
             obs: Obs::default(),
             metas: Vec::new(),
@@ -246,6 +250,16 @@ impl Config {
                     return Err(format!("a mesa de sons tem lugar para {MAX_MESA} botões"));
                 }
                 self.biblioteca = nova;
+                Ok(())
+            }
+            "mimos" => {
+                let mut novos: BTreeMap<String, Value> = BTreeMap::new();
+                ler(&mut novos, valor)?;
+                let grande = |(k, v): (&String, &Value)| k.len() > 600 || v.to_string().len() > 300;
+                if novos.len() > 600 || novos.iter().any(grande) {
+                    return Err("animações demais nos presentes".into());
+                }
+                self.mimos = novos;
                 Ok(())
             }
             "teclas" => ler(&mut self.teclas, valor),
@@ -2225,6 +2239,8 @@ pub struct Local {
     /// Lembretes de "pronto para a live".
     pub link: bool,
     pub testado: bool,
+    /// Cada live nova começa do zero. Desligado, a contagem segue da anterior.
+    pub zerar_a_cada_live: bool,
 }
 
 impl Default for Local {
@@ -2238,6 +2254,7 @@ impl Default for Local {
             iniciar: false,
             link: false,
             testado: false,
+            zerar_a_cada_live: true,
         }
     }
 }

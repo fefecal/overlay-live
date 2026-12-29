@@ -136,9 +136,9 @@ impl Motor {
                 quanto(m.conta, &c.numeros, deste.unwrap_or(0))
             }
             None => {
-                let deste = self.sessao.por_presente.get(&m.presente);
-                let deste = deste.map_or(0, |c| c.quantidade);
-                quanto(m.conta, &self.sessao.numeros, deste)
+                let presentes = self.sessao.presentes_vistos();
+                let deste = presentes.get(&m.presente).map_or(0, |c| c.quantidade);
+                quanto(m.conta, &self.sessao.numeros_vistos(), deste)
             }
         };
         let antes = self.periodos.metas.get(&m.id);
@@ -149,6 +149,8 @@ impl Motor {
     fn chave_da_meta(&self, m: &MetaDaTela) -> String {
         let quando = match self.periodos.de(m.periodo) {
             Some(contas) => contas.chave.clone(),
+            // Sem zerar, a meta é a mesma de uma live para a outra.
+            None if !self.config.local.zerar_a_cada_live => "lives seguidas".into(),
             None => format!("live {} {}", self.sessao.sala, self.sessao.inicio),
         };
         // Contar outra coisa é começar outra meta.
