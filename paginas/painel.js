@@ -142,6 +142,8 @@ const areaDe = () => { const a = location.hash.split('/')[1] || 'inicio'; return
 const marcarArea = () => document.querySelectorAll('#lado a[data-area]').forEach(a => a.dataset.area === areaDe() ? (a.setAttribute('aria-current', 'page'), a.scrollIntoView({ block: 'nearest' })) : a.removeAttribute('aria-current'));
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) { e.preventDefault(); if (innerWidth <= 860) document.body.classList.add('lado-aberto'); lado.campo?.focus(); lado.campo?.select(); } });
 const contagem = () => { const c = $('.conta'); if (c) c.textContent = meus.filter(o => !o.solto).length; };
+/* a live começou: mostra o Ao vivo, uma vez por live */
+let noAr = false; Live.ouvir(() => { const e = Live.estado.conexao?.estado; if (e === 'ao_vivo') { if (!noAr && ajustes.irAoVivo !== false && !location.hash.startsWith('#/aovivo') && !document.querySelector('dialog[open]')) location.hash = '#/aovivo'; noAr = true; } else if (e === 'desligado' || e === 'fora_do_ar') noAr = false; });
 function vestir() { document.documentElement.dataset.tema = ajustes.tema; document.documentElement.dataset.cor = ajustes.cor; guardarAjustes(); }
 function topo() {
   const abre = botao('Simular', 'simular', () => abrirSimulador(), '.simula'); addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('lado-aberto'); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#lado,.sanduiche,.menu-c')) document.body.classList.remove('lado-aberto'); });

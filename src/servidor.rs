@@ -37,7 +37,7 @@ const MAX_VIDEO: usize = 100 * 1024 * 1024;
 const PEDACO: u64 = 256 * 1024;
 const FILA_DA_PAGINA: usize = 256;
 const POLITICA: &str = "default-src 'self'; img-src 'self' https: data: blob:; \
-     media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'";
+     media-src 'self' https: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'";
 
 /// Só a página do tocador fala com o YouTube, que exige saber de onde vem o pedido.
 const POLITICA_DO_TOCADOR: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; \

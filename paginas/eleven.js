@@ -16,16 +16,18 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
   const { h, ic, janela, avisar, num } = k, E = Voz.eleven;
   let aba = abrirEm || (/^ElevenLabs /.test(atual || '') ? 'conta' : 'gratis'), busca = '', pagina = 0, lista = [], mais = false, total = 0, bloqueado = false, erro = '', indo = false, vez = 0, som = null, tocando = '', ativa = atual || '';
   const conta = () => E?.ler() || {};
+  /* a janela fica por cima do aviso do app: o erro aparece aqui dentro */
+  const falha = h('p.falha', { role: 'status', hidden: true }), dizerFalha = t => { falha.textContent = t; falha.hidden = !t; };
   const calar = () => { som?.pause(); som = null; if (tocando.startsWith('app:')) Voz.parar?.(); tocando = ''; };
-  const ouvir = x => { const id = x.origem === 'app' ? 'app:' + x.id : x.id, era = tocando === id; calar(); if (!era) { tocando = id;
+  const ouvir = x => { dizerFalha(''); const id = x.origem === 'app' ? 'app:' + x.id : x.id, era = tocando === id; calar(); if (!era) { tocando = id;
       const fim = () => { if (tocando === id) { tocando = ''; pintar(); } };
-      if (x.origem === 'app') Voz.ouvir({ texto: FRASE, voz: x.voz }).catch(e => avisar(e?.message || 'Não deu para ouvir essa voz.')).finally(fim);
-      else if (!x.previa) { tocando = ''; avisar('Essa voz não tem amostra.'); }
-      else { som = new Audio(x.previa); som.onended = fim; som.play().catch(() => { avisar('Não deu para tocar a amostra.'); fim(); }); } } pintar(); };
+      if (x.origem === 'app') Voz.ouvir({ texto: FRASE, voz: x.voz }).catch(e => dizerFalha(e?.message || 'Não deu para ouvir essa voz.')).finally(fim);
+      else if (!x.previa) { tocando = ''; dizerFalha('Essa voz não tem amostra.'); }
+      else { som = new Audio(x.previa); som.onended = fim; som.play().catch(() => { dizerFalha('Não deu para tocar a amostra.'); fim(); }); } } pintar(); };
   const salvas = () => conta().favoritas || [], favorita = x => salvas().some(f => f.id === x.id);
   const guarda = x => { const { id, nome, voz, dono, genero, idade, lingua, sotaque, previa, origem } = x; return { id, nome, voz, dono, genero, idade, lingua, sotaque, previa, origem }; };
   const marcar = x => { E.gravar({ favoritas: favorita(x) ? salvas().filter(f => f.id !== x.id) : [guarda(x), ...salvas()] }); pintar(); };
-  const usar = async (x, b) => { b.disabled = true; b.textContent = 'Um momento'; try { const voz = x.voz ?? (await E.usar(x)).voz; calar(); E?.gravar({ recentes: [guarda({ ...x, voz }), ...(conta().recentes || []).filter(r => r.id !== x.id)].slice(0, 8) }); d.close(); escolher(voz); } catch (e) { avisar(e.message); pintar(); } };
+  const usar = async (x, b) => { b.disabled = true; b.textContent = 'Um momento'; try { const voz = x.voz ?? (await E.usar(x)).voz; calar(); E?.gravar({ recentes: [guarda({ ...x, voz }), ...(conta().recentes || []).filter(r => r.id !== x.id)].slice(0, 8) }); d.close(); escolher(voz); } catch (e) { dizerFalha(e.message); pintar(); } };
   const linha = x => { const eleita = x.voz !== undefined ? ativa === x.voz : ativa === 'ElevenLabs ' + x.nome, trancada = x.origem === 'catalogo' ? bloqueado : x.usavel === false, cara = x.custo > 1 ? `${String(x.custo).replace('.', ',')}× créditos` : '';
     const detalhes = [dizer(x.genero), dizer(x.idade), dizer(x.lingua), x.sotaque && x.sotaque !== 'standard' && dizer(x.sotaque), x.usos > 0 && num(x.usos) + ' salvaram', x.usavel === false && x.motivo].filter(Boolean).join(' · ');
     const b = trancada ? h('span.vz-tranca', { title: x.motivo || 'Pede plano pago' }, ic('cadeado')) : h('button.bt' + (eleita ? '' : '.forte'), { type: 'button', disabled: eleita, onclick: () => usar(x, b) }, eleita ? 'Em uso' : 'Usar');
@@ -52,20 +54,24 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
     if (precisa) return corpo.replaceChildren(conectar());
     const itens = aba === 'salvas' ? itensSalvos().filter(x => !busca || x.nome.toLowerCase().includes(busca.toLowerCase())) : aba === 'catalogo' ? lista : lista.filter(passa);
     const tranca = aba === 'catalogo' && bloqueado && h('div.vz-aviso', null, ic('cadeado'), h('span', null, h('b', null, `No plano ${nomePlano(E.agora.plano)} você só ouve a amostra. `), 'Para a voz falar no app, é preciso o Starter (US$ 6 por mês) ou acima.'), h('button.bt', { type: 'button', onclick: () => E.abrirSite('eleven_precos').catch(e => avisar(e.message)) }, 'Ver planos'));
+    olho?.disconnect();
     corpo.replaceChildren(...[tranca, erro && h('p.falha', null, erro), itens.length > 0 && h('ul', null, itens.map(linha)),
       !itens.length && !erro && h('p.nada', null, indo ? 'Procurando vozes' : aba === 'gratis' && !busca && !genero ? 'Nenhuma voz grátis neste computador ainda. Baixe as vozes de IA do app, na tela Voz do chat.' : aba === 'salvas' ? 'Toque no coração de uma voz para guardar aqui.' : 'Nenhuma voz com esses filtros.'),
-      aba === 'catalogo' && mais && h('button.bt', { type: 'button', disabled: indo, onclick: () => { pagina++; procurar(true); } }, indo ? 'Carregando' : 'Carregar mais')].filter(Boolean)); };
+      aba === 'catalogo' && mais && h('button.bt.vz-mais', { type: 'button', disabled: indo, onclick: () => { pagina++; procurar(true); } }, indo ? 'Carregando' : 'Carregar mais')].filter(Boolean));
+    /* chegou no fim da lista: já traz a próxima página. Com erro, só no toque. */
+    const fim = corpo.querySelector('.vz-mais'); if (fim && !indo && !erro) olho?.observe(fim); };
+  const olho = window.IntersectionObserver && new IntersectionObserver(l => { if (mais && !indo && !erro && l.some(x => x.isIntersecting)) { olho.disconnect(); pagina++; procurar(true); } });
   const doApp = async () => (await Voz.vozes()).filter(x => !x.conta).map(x => ({ id: x.nome, voz: x.nome, nome: nomeVoz(x.nome), genero: x.genero, lingua: x.lingua, origem: 'app', pt: /^pt/i.test(x.lingua), ia: x.ia })).sort((a, b) => (b.pt - a.pt) || (!!b.ia - !!a.ia));
   const procurar = async soma => { const minhaVez = ++vez, onde = aba; indo = true; erro = ''; if (!soma) { pagina = 0; lista = []; mais = false; total = 0; } pintar();
     try {
       if (onde === 'gratis') { const r = await doApp(); if (minhaVez !== vez) return; lista = r; }
       else if (onde === 'conta' && ligada(E)) { const r = await E.minhas({}); if (minhaVez !== vez) return; lista = (r.vozes || r).map(x => ({ ...x, origem: 'conta' })).sort((a, b) => (a.usavel === false) - (b.usavel === false)); }
-      else if (onde === 'catalogo' && ligada(E)) { const r = await E.catalogo({ ...filtro, search: busca, page: String(pagina) }); if (minhaVez !== vez) return; const novas = r.vozes.map(x => ({ ...x, origem: 'catalogo' })); lista = soma ? lista.concat(novas) : novas; mais = r.mais; total = r.total || 0; bloqueado = r.bloqueado ?? E.agora.plano === 'free'; }
+      else if (onde === 'catalogo' && ligada(E)) { const r = await E.catalogo({ ...filtro, search: busca, page: String(pagina) }); if (minhaVez !== vez) return; const novas = r.vozes.map(x => ({ ...x, origem: 'catalogo' })); lista = soma ? lista.concat(novas) : novas; mais = r.mais && novas.length > 0; total = r.total || 0; bloqueado = r.bloqueado ?? E.agora.plano === 'free'; }
     } catch (e) { if (minhaVez !== vez) return; erro = e.message; } indo = false; pintar(); };
   const trocar = a => { aba = a; calar(); lista = []; total = 0; pintarFiltros(); if (a === 'salvas') { vez++; indo = false; erro = ''; pintar(); } else procurar(); };
   let espera; const campo = h('input.de.largo', { type: 'search', placeholder: 'Buscar pelo nome', 'aria-label': 'Buscar voz', oninput: () => { busca = campo.value.trim(); clearTimeout(espera); espera = setTimeout(() => aba === 'catalogo' ? procurar() : pintar(), 400); } });
-  const d = janela(titulo, h('div.vz-corpo', null, h('p.vz-uso', null, 'Em uso agora: ', h('b', null, nomeVoz(atual))), h('div.vz-topo', null, abas, campo), filtros, sobre, corpo), '.larga.catalogo');
-  d.addEventListener('close', () => { calar(); clearTimeout(espera); vez++; });
+  const d = janela(titulo, h('div.vz-corpo', null, h('p.vz-uso', null, 'Em uso agora: ', h('b', null, nomeVoz(atual))), h('div.vz-topo', null, abas, campo), filtros, sobre, falha, corpo), '.larga.catalogo');
+  d.addEventListener('close', () => { calar(); clearTimeout(espera); olho?.disconnect(); vez++; });
   trocar(aba);
 }
 

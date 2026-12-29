@@ -14,6 +14,7 @@ def trocar(texto, lista, nome):
     return texto
 
 PAINEL = [
+    ("function vestir() { document.documentElement.dataset.tema = ajustes.tema;", "/* a live começou: mostra o Ao vivo, uma vez por live */\nlet noAr = false; Live.ouvir(() => { const e = Live.estado.conexao?.estado; if (e === 'ao_vivo') { if (!noAr && ajustes.irAoVivo !== false && !location.hash.startsWith('#/aovivo') && !document.querySelector('dialog[open]')) location.hash = '#/aovivo'; noAr = true; } else if (e === 'desligado' || e === 'fora_do_ar') noAr = false; });\nfunction vestir() { document.documentElement.dataset.tema = ajustes.tema;"),
     ("const avisar = (t, desfazer) => {", "const avisar = (t, desfazer, rotulo = 'Desfazer') => {"),
     ("desfazer(); a.remove(); } }, 'Desfazer'));", "desfazer(); a.remove(); } }, rotulo));"),
     ("const doCombo = { receber: m => v.peca?.receber(m), testar: i => v.peca?.testar(i) };",
