@@ -4,7 +4,7 @@ export const CORES_CHAMA = { ouro: ['#e8290b', '#ff8a00', '#ffc62b', '#fff4bd'],
 const alfa = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 export function chama(lado = 200, cores = CORES_CHAMA.ouro) {
   const e = document.createElement("canvas"), K = 1.5; e.width = e.height = lado * K; e.className = 'chama-1'; const g = e.getContext('2d');
-  const S = lado / 200, R = 56 * S, cx = lado / 2, cy = lado * .64; let pausada = false, antes = 0, q = 0, tintas;
+  const S = lado / 200, R = 56 * S, cx = lado / 2, cy = lado * .64; let pausada = false, antes = 0, q = 0, tintas, semHalo = false;
   /* cada língua nasce na borda da foto (ângulo a, 0 é o alto): [ângulo, altura, largura, para onde a ponta vira] */
   const linguas = [[-2.2, 22, 12, -1], [-1.72, 40, 14, -1], [-1.24, 50, 17, 1], [-.82, 70, 19, -1], [-.4, 58, 18, 1], [0, 94, 24, 1], [.42, 60, 18, -1], [.86, 74, 19, 1], [1.3, 48, 17, -1], [1.76, 40, 14, 1], [2.22, 22, 12, 1]];
   const brasas = Array.from({ length: 9 }, (_, i) => ({ f: (i * .618) % 1, x: Math.sin(i * 2.4) * 62, v: .42 + (i % 4) * .09, r: 2.2 + (i % 3) * .8 }));
@@ -24,7 +24,7 @@ export function chama(lado = 200, cores = CORES_CHAMA.ouro) {
   };
   const desenhar = t => {
     g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, lado, lado);
-    g.fillStyle = tintas.halo; g.globalAlpha = .85 + .15 * Math.sin(t * 4.3); g.fillRect(0, 0, lado, lado); g.globalAlpha = 1;
+    g.fillStyle = tintas.halo; g.globalAlpha = .85 + .15 * Math.sin(t * 4.3); if (!semHalo) g.fillRect(0, 0, lado, lado); g.globalAlpha = 1;
     [1, .76, .52, .3].forEach((escala, c) => { g.fillStyle = tintas.camadas[c]; g.beginPath(); g.arc(cx, cy, R + (8 - c * 2.6) * S, 0, 7); g.fill(); linguas.forEach((l, i) => lingua(l, t + c * .13, i, escala)); });
     g.globalCompositeOperation = 'lighter';
     for (const p of brasas) { const v = (t * p.v + p.f) % 1, x = cx + p.x * S * (1 - v * .35) + Math.sin(t * 3 + p.f * 9) * 6 * S, y = cy - R * .6 - v * 80 * S, r = p.r * S * (1 - v * .7); g.globalAlpha = Math.min(1, v * 6) * (1 - v); g.fillStyle = cores[1]; g.beginPath(); g.arc(x, y, r * 2.2, 0, 7); g.fill(); g.fillStyle = cores[3]; g.beginPath(); g.ellipse(x, y, r * .7, r * 1.3, 0, 0, 7); g.fill(); }
@@ -33,6 +33,7 @@ export function chama(lado = 200, cores = CORES_CHAMA.ouro) {
   const passo = agora => { if (pausada || !e.isConnected && q++ > 90) { antes = 0; return; } requestAnimationFrame(passo); if (!e.isConnected || agora - antes < 32) return; q = 0; antes = agora; desenhar(agora / 1000); };
   pintar(); desenhar(.4); requestAnimationFrame(passo);
   e._tela = { parar(v) { if (v === pausada) return; pausada = v; if (!v) { q = 0; requestAnimationFrame(passo); } } };
+  e.halo = v => { if (semHalo !== !v) { semHalo = !v; desenhar(performance.now() / 1000); } };
   e.cores = c => { if (c !== cores) { cores = c; pintar(); desenhar(performance.now() / 1000); } };
   return e;
 }

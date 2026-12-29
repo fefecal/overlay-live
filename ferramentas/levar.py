@@ -14,6 +14,8 @@ def trocar(texto, lista, nome):
     return texto
 
 PAINEL = [
+    ("const doCombo = { receber: m => v.peca?.receber(m), testar: i => v.peca?.testar(i) };",
+     "/* os tamanhos de combo também vão para a fonte aberta no OBS */\n  const doCombo = { receber(m) { v.peca?.receber(m); noObs({ m: m.t === 'evento' ? { t: 'evento', v: { soma: m.v.quantidade || 1, ...m.v, teste: true } } : m }); }, testar };"),
     ("import { TIPOS, INICIAIS, Exemplo, ler, guardar, link, catalogo, tocar, pararSom } from './fonte.js';",
      "import { TIPOS, INICIAIS, Exemplo, Live, NoObs, ler, guardar, link, catalogo, tocar, pararSom, aoMudar, aoFalhar } from './fonte.js';\nimport { versao, testesNoObs } from './ligacao.js';\nimport { folga } from './folga.js';"),
     ("const salvar = () => {", "aoMudar(v => { const antes = new Map(meus.map(o => [o.id, o])); meus = v.filter(o => MOD[o.tipo]).map(o => antes.has(o.id) ? Object.assign(antes.get(o.id), o) : o); contagem(); }); aoFalhar(t => avisar(t));\nconst salvar = () => {"),

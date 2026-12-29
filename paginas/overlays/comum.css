@@ -205,3 +205,70 @@
 
 /* o brilho da coroa: um piscar lento, bem abaixo de 3 por segundo */
 .cr-luz{transform-box:fill-box;transform-origin:center;animation:cr-pisca 3.2s ease-in-out infinite}@keyframes cr-pisca{0%,55%,100%{opacity:0;scale:.2}72%{opacity:1;scale:1.15}86%{opacity:0;scale:.3}}
+
+/* luz que passa (opção própria, com ou sem animação) */
+.luzp [data-t]::after{content:attr(data-t);position:absolute;inset:0;padding:inherit;color:#fff;-webkit-text-stroke:0;text-shadow:none;white-space:inherit;pointer-events:none}
+.luzp:not(.sinc) .metal canvas.luz,.luzp:not(.sinc) [data-t]::after{-webkit-mask:linear-gradient(105deg,#0000 43%,#000 50%,#0000 57%) no-repeat;mask:linear-gradient(105deg,#0000 43%,#000 50%,#0000 57%) no-repeat;-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:passa-luz var(--passa,4s) linear infinite}
+@keyframes passa-luz{0%{-webkit-mask-position:100% 0;mask-position:100% 0}30%,100%{-webkit-mask-position:0 0;mask-position:0 0}}
+.luzp.luz-top3 .metal canvas.luz{display:none}.luzp.luz-top3 li:is(.p1,.p2,.p3) .metal canvas.luz{display:block}
+.luzp:is(.luz-top3) li:is(.p1,.p2,.p3) .rosto-c::after,.luzp:not(.luz-top3) .rosto-c::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(105deg,#0000 43%,#fffb 50%,#0000 57%) 100% 0/300% 100% no-repeat;animation:passa-foto var(--passa,4s) linear infinite}
+@keyframes passa-foto{0%{background-position:100% 0}30%,100%{background-position:0 0}}
+/* sem luz em volta: letras com sombra escura no lugar do halo, sem brilho de caixa, reflexo do tema nem faíscas */
+.sem-halo,.sem-halo *{text-shadow:0 2px 4px #000b!important;box-shadow:none!important}.sem-halo [data-t]::after{text-shadow:none!important}
+.sem-halo :is(.halo,.raios,.brilhos,.cr-luz),.e-gala.sem-halo .caixa::after,.e-gala.sem-halo.caixa::after{display:none!important}
+.e-neon.sem-halo :is(svg,.val,.ico,.canto){filter:none}
+.sem-halo.tomou,.sem-halo .tomou{animation-name:toma}
+.sem-halo.sinc:not(.luzp) .metal canvas.luz,.sem-halo.sinc:not(.luzp) [data-t]::after{display:none!important}
+
+/* Contorno na medida da letra: espessura fixa comia o miolo das letras pequenas e finas e dobrava com a sombra do tema. */
+.enx :is(.tit,.nome,.val,.nome-m,.val-m),.enx :is(.tit,.nome,.val,.nome-m,.val-m) *{-webkit-text-stroke-width:min(.13em,7px)}
+.semcx,.semcx *{-webkit-text-stroke-width:min(.11em,5px)}
+.e-impacto.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:.09em .09em 0 var(--cor)}.e-impacto.enx .tit{text-shadow:.09em .09em 0 var(--cor2)}
+.e-pixel.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:.1em .1em 0 #000}
+.e-cordel.enx .tit{text-shadow:.09em .09em 0 var(--cor)}
+.e-magma.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 .08em .22em #000c,0 0 .35em color-mix(in srgb,var(--cor) 70%,#0000)}
+.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 0 .2em var(--lug),0 0 .5em color-mix(in srgb,var(--lug) 60%,#0000)}
+.e-neon.enx .tit{text-shadow:0 0 .2em var(--cor),0 0 .55em var(--cor)}
+
+/* Tarja do tema: o material de cada tema só do tamanho das letras, para o enxuto continuar com a cara dele.
+   --tg fundo, --tgh fundo do título, --tgb borda, --tgs sombra, --tgr cantos, --tgc cor do título, --tgi cor do nome, --tgv cor do número */
+.e-estadio.tarja{--tg:linear-gradient(180deg,#ffffff24,#0000 45%),repeating-linear-gradient(115deg,#ffffff0d 0 2px,#0000 2px 9px),color-mix(in srgb,var(--fundo) 94%,#0000);--tgh:linear-gradient(180deg,#ffffff55,#0000 55%),var(--cor);--tgb:0 solid #0000;--tgs:inset 0 -5px 0 var(--cor);--tghs:6px 6px 0 var(--cor2);--tgr:0px;--tgc:#0d1b2e;--tgi:var(--lug);--tgv:var(--cor);--tgclip:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.e-filete.tarja{--tg:linear-gradient(180deg,#ffffff14,#0000 50%),color-mix(in srgb,var(--fundo) 90%,#0000);--tgb:1px solid #ffffff1f;--tgs:inset 0 -3px 0 var(--cor),0 5px 14px #0007;--tgr:12px;--tgc:var(--cor);--tgi:var(--lug);--tgv:var(--cor)}
+.e-vidro.tarja{--tg:linear-gradient(110deg,color-mix(in srgb,var(--cor) 42%,#12162acc),color-mix(in srgb,var(--cor2) 48%,#12162acc));--tgb:1.5px solid #ffffff55;--tgs:inset 0 2px 1px #ffffff99,0 8px 22px #0006;--tgr:999px;--tgc:#fff;--tgi:#fff;--tgv:color-mix(in srgb,var(--cor) 55%,#fff)}
+.e-neon.tarja{--tg:color-mix(in srgb,var(--fundo) 90%,#0000);--tgb:3px solid color-mix(in srgb,var(--cor) 55%,#fff);--tgs:0 0 8px var(--cor),0 0 22px color-mix(in srgb,var(--cor) 60%,#0000),inset 0 0 0 3px var(--fundo),inset 0 0 0 4.5px var(--cor2),inset 0 0 12px var(--cor2);--tgr:14px;--tgc:color-mix(in srgb,var(--cor) 30%,#fff);--tgi:#fff;--tgv:var(--cor);--tgts:0 0 .3em var(--cor)}
+.e-gala.tarja{--tg:linear-gradient(160deg,#ffffff20,#0000 35%,#0000 70%,#ffffff12),color-mix(in srgb,var(--fundo) 96%,#0000);--tgb:2px solid var(--cor);--tgs:inset 0 0 0 4px var(--fundo),inset 0 0 0 5px var(--cor2),0 8px 18px #0008;--tgr:0px;--tgc:var(--cor);--tgi:var(--texto);--tgv:var(--cor)}
+.e-impacto.tarja{--tg:radial-gradient(circle,#0002 30%,#0000 34%) 0 0/10px 10px,var(--cor);--tgb:5px solid var(--fundo);--tgs:-3px -3px 0 var(--cor2),7px 8px 0 var(--fundo);--tgr:14px;--tgc:#fff;--tgi:#fff;--tgv:var(--cor2);--tgts:.08em .08em 0 var(--fundo)}
+.e-pixel.tarja{--tg:repeating-linear-gradient(0deg,#00000045 0 3px,#0000 3px 6px),var(--fundo);--tgb:4px solid var(--cor);--tgs:0 0 0 4px #000,8px 8px 0 4px var(--cor2);--tgr:0px;--tgc:var(--cor);--tgi:#fff;--tgv:var(--cor);--tgts:.08em .08em 0 #000}
+.e-cordel.tarja{--tg:radial-gradient(120% 120% at 50% 40%,#0000 55%,#7a4a1838),var(--fundo);--tgb:4px solid var(--texto);--tgs:inset 0 0 0 3px var(--fundo),inset 0 0 0 4px var(--texto),6px 6px 0 var(--cor);--tgr:3px;--tgc:var(--cor);--tgi:var(--texto);--tgv:var(--cor)}
+.e-magma.tarja{--tg:radial-gradient(90% 140% at 50% 120%,color-mix(in srgb,var(--cor) 55%,#0000),#0000 70%),linear-gradient(170deg,#3a2a22,var(--fundo) 55%);--tgb:2px solid #4a342a;--tgs:inset 0 -4px 0 var(--cor),inset 0 -12px 16px -8px var(--cor2),0 4px 20px color-mix(in srgb,var(--cor) 60%,#0000);--tgr:6px;--tgc:var(--cor2);--tgi:#fff4e8;--tgv:var(--cor2);--tgclip:polygon(0 6px,9px 0,52% 4px,calc(100% - 7px) 0,100% 9px,calc(100% - 4px) 100%,48% calc(100% - 3px),5px 100%)}
+.e-holo.tarja{--tg:linear-gradient(115deg,#ffd0f0,#d9d6ff 26%,#c4f1ff 50%,#d6ffe9 72%,#f4d9ff);--tgb:2.5px solid #fff;--tgs:-4px 0 0 #4fe0ff88,4px 0 0 #ff5cc888,0 8px 18px #0006;--tgr:16px;--tgc:var(--cor);--tgi:#17122b;--tgv:var(--cor)}
+.e-tatico.tarja{--tg:linear-gradient(var(--cor) 0 0) 0 0/18px 3px no-repeat,linear-gradient(var(--cor) 0 0) 0 0/3px 18px no-repeat,linear-gradient(var(--cor) 0 0) 100% 100%/18px 3px no-repeat,linear-gradient(var(--cor) 0 0) 100% 100%/3px 18px no-repeat,repeating-linear-gradient(90deg,#ffffff0b 0 1px,#0000 1px 14px),color-mix(in srgb,var(--fundo) 88%,#0000);--tgb:1px solid color-mix(in srgb,var(--cor) 35%,#0000);--tgs:none;--tgr:0px;--tgc:var(--cor);--tgi:var(--texto);--tgv:var(--cor)}
+.tarja:not(.e-limpo):not(.v-tema) :is(.tit,.perg,.per,.item,.palavra .cha,.chefe .cab .nome){flex-shrink:0;background:var(--tgh,var(--tg));color:var(--tgc)!important;border:var(--tgb);box-shadow:var(--tghs,var(--tgs));border-radius:var(--tgr);clip-path:var(--tghclip,none);-webkit-text-stroke:0!important;text-shadow:var(--tgts,none)!important;box-sizing:border-box;padding-inline:.45em;width:max-content;max-width:100%}
+.tarja:not(.e-limpo):not(.v-tema) :is(.tit,.perg,.per,.item) *{-webkit-text-stroke:0!important;text-shadow:var(--tgts,none)!important;color:inherit}
+.e-estadio.tarja:not(.v-tema) .tit{--tgts:none;font-style:italic}.e-estadio.tarja.ranking.enx .tit::after{display:none}.e-filete.tarja.ranking.enx .tit::after{display:none}
+.tarja:not(.e-limpo).ranking.enx .tit{height:auto;padding-block:.06em;line-height:1.25}
+.tarja:not(.e-limpo).ranking.enx.f-podiolivre .tit{margin-inline:auto}
+/* uma tarja por pessoa, do meio da foto até onde o nome acaba */
+.tarja:not(.e-limpo).ranking.enx:not(.f-podiolivre) li{position:relative;isolation:isolate;width:max-content;min-width:390px;max-width:100%;padding-right:34px;box-sizing:border-box}
+.tarja:not(.e-limpo).ranking.enx:not(.f-podiolivre) li::before{content:"";position:absolute;z-index:-1;left:52px;right:0;top:9px;bottom:9px;background:var(--tg);border:var(--tgb);box-shadow:var(--tgs);border-radius:var(--tgr);clip-path:var(--tgclip,none)}
+.tarja:not(.e-limpo).ranking.enx:not(.f-podiolivre) :is(.nome,.val){color:var(--tgi)!important;-webkit-text-stroke:0!important;text-shadow:var(--tgts,none)!important}
+.tarja:not(.e-limpo).ranking.enx:not(.f-podiolivre) .val{color:var(--tgv)!important}
+.tarja:not(.e-limpo).ranking.enx.f-podiolivre :is(.nome,.val){background:var(--tg);border:var(--tgb);box-shadow:var(--tgs);border-radius:var(--tgr);clip-path:var(--tgclip,none);color:var(--tgi)!important;-webkit-text-stroke:0!important;text-shadow:var(--tgts,none)!important;padding:0 14px}
+.tarja:not(.e-limpo).ranking.enx.f-podiolivre .val{color:var(--tgv)!important}
+/* presentes em destaque: título, nome e número cada um na sua tarja */
+.tarja:not(.e-limpo).joia.enx :is(.tit,.nome-m,.val-m){background:none;border:0;box-shadow:none;clip-path:none;width:auto;max-width:none;padding:0}
+.tarja:not(.e-limpo).joia.enx :is(.tit,.nome-m,.val-m) .liso{display:inline-block;background:var(--tg);border:var(--tgb);box-shadow:var(--tgs);border-radius:var(--tgr);clip-path:var(--tgclip,none);padding:.02em .4em;color:var(--tgi)!important;-webkit-text-stroke:0!important;text-shadow:var(--tgts,none)!important}
+.tarja:not(.e-limpo).joia.enx .tit .liso{background:var(--tgh,var(--tg));box-shadow:var(--tghs,var(--tgs));color:var(--tgc)!important}
+.tarja:not(.e-limpo).joia.enx .val-m .liso{color:var(--tgv)!important}
+.e-pixel.tarja:not(.e-limpo).ranking.enx:not(.f-podiolivre) li::before{top:1px;bottom:1px}
+.tarja:not(.e-limpo).palavra .cha{flex-shrink:0;background:var(--tgh,var(--tg));color:var(--tgc)!important;border:var(--tgb);box-shadow:var(--tghs,var(--tgs));border-radius:var(--tgr);-webkit-text-stroke:0;text-shadow:var(--tgts,none)!important;padding-inline:.45em;width:max-content;max-width:100%}
+.tarja:not(.e-limpo).ranking.enx.f-podiolivre :is(.nome,.val){width:max-content;max-width:none;overflow:visible;padding-inline:20px}
+/* onde o título divide a linha com o relógio ele quebra em vez de passar por cima; no placar não encurta */
+.tarja:not(.e-limpo):not(.v-tema) :is(.item,.perg){flex-shrink:1;min-width:0;width:fit-content}
+.tarja:not(.e-limpo).placar .tit{max-width:none;overflow:visible}
+.tarja:not(.e-limpo).ranking.enx.f-podiolivre .nome{font-size:calc(27px*var(--k)*var(--cabe,1));padding-inline:14px}
+.tarja:not(.e-limpo).leilao .cab>div{flex:1;min-width:0}.tarja:not(.e-limpo).leilao .item{white-space:normal}
+
+/* com milhar o número cede espaço para o nome */
+.seq.grandao .vezes.vezes{font-size:62px}.seq.grandao .mimo{width:110px;height:110px}.seq.grandao .quadro{gap:16px;padding:0 12px}
+.e-pixel.tarja .painel .tit,.e-pixel.tarja.maratona .tit{border-block-width:2px;margin-block:0 -4px;padding-block:0;line-height:.95}
