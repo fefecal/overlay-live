@@ -2281,7 +2281,7 @@ fn musica_explicita_nao_entra_e_chat_improprio_sai_dos_overlays() {
 
 #[test]
 fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
-    for (ligada, quantos) in [(false, 0), (true, 3)] {
+    for (ligada, quantos) in [(false, 0), (true, 4)] {
         let mut m = comunidade();
         let alertas = json!({"ativo": true,
             "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},

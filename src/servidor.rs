@@ -71,7 +71,7 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/painel", post(painel))
         .route("/api/versao", get(versao))
         .route("/api/lives", get(lives))
-        .route("/api/lives/planilha", get(planilha))
+        .route("/api/lives/planilha", get(planilha).post(salvar_planilha))
         .route("/api/disparar/{id}", get(disparar).post(disparar))
         .route("/api/pessoas", get(pessoas))
         .route("/api/pessoas/extrato", get(extrato))
@@ -348,6 +348,69 @@ struct Chave {
     chave: String,
 }
 
+/// A janela do app não mostra downloads: o próprio motor grava o arquivo na
+/// pasta de Downloads e diz onde ficou.
+async fn salvar_planilha(State(c): State<Contexto>) -> Response {
+    let (envio, resposta) = oneshot::channel();
+    let _ = c.comandos.send(Comando::Planilha(envio)).await;
+    let Ok(texto) = resposta.await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    // Só o cabeçalho: não há o que salvar.
+    if texto.lines().count() < 2 {
+        return recusar("ainda não há nenhuma live guardada");
+    }
+    match gravar_sem_apagar(&baixados(), "lives", "csv", texto.as_bytes()) {
+        Ok(caminho) => Json(json!({"caminho": caminho.to_string_lossy()})).into_response(),
+        Err(erro) => recusar(&format!("não consegui salvar a planilha: {erro}")),
+    }
+}
+
+/// Grava com um nome que ainda não existe: `lives.csv`, `lives (2).csv`...
+fn gravar_sem_apagar(
+    pasta: &std::path::Path,
+    nome: &str,
+    tipo: &str,
+    dados: &[u8],
+) -> std::io::Result<PathBuf> {
+    use std::io::{ErrorKind, Write};
+    std::fs::create_dir_all(pasta)?;
+    for numero in 1..1000 {
+        let arquivo = match numero {
+            1 => format!("{nome}.{tipo}"),
+            n => format!("{nome} ({n}).{tipo}"),
+        };
+        let caminho = pasta.join(arquivo);
+        match std::fs::File::create_new(&caminho) {
+            Ok(mut novo) => return novo.write_all(dados).map(|()| caminho),
+            Err(erro) if erro.kind() == ErrorKind::AlreadyExists => {}
+            Err(erro) => return Err(erro),
+        }
+    }
+    Err(std::io::Error::other("há arquivos demais com esse nome"))
+}
+
+/// A pasta de Downloads da pessoa, mesmo que ela a tenha mudado de lugar.
+#[cfg(windows)]
+fn baixados() -> PathBuf {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    let achada = unsafe {
+        SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None).ok().and_then(|texto| {
+            let pasta = texto.to_string().ok();
+            CoTaskMemFree(Some(texto.0 as *const _));
+            pasta
+        })
+    };
+    let perfil = || PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
+    achada.map_or_else(|| perfil().join("Downloads"), PathBuf::from)
+}
+
+#[cfg(not(windows))]
+fn baixados() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Downloads")
+}
+
 /// Para Stream Deck e outros programas deste computador.
 async fn disparar(
     State(c): State<Contexto>,
@@ -467,6 +530,7 @@ async fn abrir_sons(State(c): State<Contexto>) -> Response {
 /// Abre um site no navegador da pessoa: só os que o painel oferece.
 async fn abrir(Json(dados): Json<Value>) -> Response {
     match dados["site"].as_str() {
+        Some("baixados") => abrir_fora(baixados().as_os_str()),
         Some("myinstants") => abrir_fora("https://www.myinstants.com/".as_ref()),
         Some("spotify_painel") => abrir_fora("https://developer.spotify.com/dashboard".as_ref()),
         Some("google_api") => abrir_fora(

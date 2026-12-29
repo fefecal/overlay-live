@@ -14,6 +14,8 @@ def trocar(texto, lista, nome):
     return texto
 
 PAINEL = [
+    ("const avisar = (t, desfazer) => {", "const avisar = (t, desfazer, rotulo = 'Desfazer') => {"),
+    ("desfazer(); a.remove(); } }, 'Desfazer'));", "desfazer(); a.remove(); } }, rotulo));"),
     ("const doCombo = { receber: m => v.peca?.receber(m), testar: i => v.peca?.testar(i) };",
      "/* os tamanhos de combo também vão para a fonte aberta no OBS */\n  const doCombo = { receber(m) { v.peca?.receber(m); noObs({ m: m.t === 'evento' ? { t: 'evento', v: { soma: m.v.quantidade || 1, ...m.v, teste: true } } : m }); }, testar };"),
     ("import { TIPOS, INICIAIS, Exemplo, ler, guardar, link, catalogo, tocar, pararSom } from './fonte.js';",
@@ -72,6 +74,8 @@ PAGINAS = [
 ]
 # O mesmo overlay pode estar aberto em outro link: cada um sabe se é ele que faz som
 CENA = [("montar(o, mod, estado, conversa)", "montar(o, mod, typeof estado === 'function' ? estado(o.id) : estado, conversa)")]
+RESUMO = [("if (Lives.planilha) return Lives.planilha();",
+           "if (Lives.planilha) return Lives.planilha().then(c => avisar(`Planilha salva em ${c}`, Lives.abrirBaixados, 'Abrir pasta'), e => avisar(e.message));")]
 METAS = [("'Testar aqui:'", "'Testar aqui e no OBS:'")]
 # Os botões de simular do design viram eventos de teste no motor
 JOGOS = [("D.demo && botao('Encher de gente'", "botao('Encher de gente'"), ("D.demo && botao(['palavra', 'quiz']", "botao(['palavra', 'quiz']")]
@@ -101,7 +105,7 @@ for s in deles['sons']:
 for item in aqui.iterdir():
     alvo = destino / 'overlays' if item.stem == 'imagem' else destino
     shutil.copyfile(item, alvo / item.name)
-for nome, lista in (('painel.js', PAINEL), ('paginas.js', PAGINAS), ('peca.js', PECA), ('cena.js', CENA), ('metas-tela.js', METAS), ('jogos.js', JOGOS)):
+for nome, lista in (('painel.js', PAINEL), ('paginas.js', PAGINAS), ('peca.js', PECA), ('cena.js', CENA), ('metas-tela.js', METAS), ('jogos.js', JOGOS), ('resumo.js', RESUMO)):
     arquivo = destino / nome
     arquivo.write_text(trocar(arquivo.read_text(), lista, nome))
 inicio = destino / 'index.html'

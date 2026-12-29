@@ -200,7 +200,7 @@ export const Programas = {
   testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
 };
 export const Lives = {
-  listar: async () => (await pedir('lives', undefined, 'GET')).map(l => ({ ...l, momentos: l.momentos.map(m => ({ tipo: 'presente', ...m })) })), apagar: sala => acao('live_apagar', { sala }), planilha: () => { location.href = '/api/lives/planilha'; },
+  listar: async () => (await pedir('lives', undefined, 'GET')).map(l => ({ ...l, momentos: l.momentos.map(m => ({ tipo: 'presente', ...m })) })), apagar: sala => acao('live_apagar', { sala }), planilha: async () => (await pedir('lives/planilha')).caminho, abrirBaixados: () => abrirSite('baixados'),
   async cartao(blob) { const r = await fetch('/api/cartao', { method: 'POST', body: blob }); if (!r.ok) throw Error('Não consegui salvar a imagem.'); },
 };
 export const Arquivos = {

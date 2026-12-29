@@ -902,13 +902,13 @@ impl Motor {
         let mut quantidade = e.quantidade;
         let marcos: &[f64] = match e.tipo {
             Tipo::Presente if combo.presentes && combo.ligado => &combo.marcos,
-            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000 | 10_000) => {
-                &[100.0, 1_000.0, 10_000.0]
+            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000 | 10_000 | 100_000) => {
+                &[100.0, 1_000.0, 10_000.0, 100_000.0]
             }
             Tipo::Seguir if combo.seguidores => match self.sessao.numeros.seguidores {
-                n @ (100 | 1_000 | 10_000) if !e.teste => {
+                n @ (100 | 1_000 | 10_000 | 100_000) if !e.teste => {
                     quantidade = n as u32;
-                    &[100.0, 1_000.0, 10_000.0]
+                    &[100.0, 1_000.0, 10_000.0, 100_000.0]
                 }
                 _ => &[],
             },

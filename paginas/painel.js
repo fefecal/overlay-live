@@ -24,7 +24,7 @@ const $ = (q, r = document) => r.querySelector(q), pagina = $('#pagina');
 const ic = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ic'); s.innerHTML = ICONES[n] || ''; return s; }; // só os nossos desenhos
 const botao = (texto, icone, onclick, cls = '') => h('button.bt' + cls, { type: 'button', onclick }, icone && ic(icone), texto && h('span', null, texto));
 const soIcone = (nome, icone, onclick, cls = '') => h('button.so' + cls, { type: 'button', title: nome, 'aria-label': nome, onclick }, ic(icone));
-const avisar = (t, desfazer) => { const a = h('div.aviso', null, t, desfazer && h('button', { type: 'button', onclick: () => { desfazer(); a.remove(); } }, 'Desfazer')); $('#avisos').replaceChildren(a); setTimeout(() => a.remove(), desfazer || t.length > 60 ? 7000 : 3200); };
+const avisar = (t, desfazer, rotulo = 'Desfazer') => { const a = h('div.aviso', null, t, desfazer && h('button', { type: 'button', onclick: () => { desfazer(); a.remove(); } }, rotulo)); $('#avisos').replaceChildren(a); setTimeout(() => a.remove(), desfazer || t.length > 60 ? 7000 : 3200); };
 async function copiar(t, [w, a] = [1080, 1920]) { const m = `No OBS: Fontes, Navegador, cole o link e ponha ${w} de largura e ${a} de altura.`; try { await navigator.clipboard.writeText(t); avisar('Link copiado. ' + m); } catch { avisar(`Copie o link: ${t}. ${m}`); } }
 const CX = criarConexao({ ic, botao });
 /* o link de um overlay só, com o tamanho para pôr no OBS */

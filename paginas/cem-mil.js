@@ -5,9 +5,9 @@ import { letra } from './marcos.js';
 import { OURO } from './marcos-mais.js';
 import { tela, ceu } from './cenas-reais.js';
 const TAU = Math.PI * 2, X = 540, Y = 430, BOOM = 7.5, APICE = BOOM + 6.6, DURA = 21;
-const fr = x => x - Math.floor(x), acaso = i => fr(Math.sin(i * 127.1 + 3.7) * 43758.5453);
-const soma = (g, f) => { g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
-const ponto = (g, x, y, r, cor, al = 1) => { if (al < .01 || r < .5) return; g.globalAlpha = lim(al); g.drawImage(luz(cor), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+export const fr = x => x - Math.floor(x), acaso = i => fr(Math.sin(i * 127.1 + 3.7) * 43758.5453);
+export const soma = (g, f) => { g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
+export const ponto = (g, x, y, r, cor, al = 1) => { if (al < .01 || r < .5) return; g.globalAlpha = lim(al); g.drawImage(luz(cor), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
 /* a galáxia é pintada uma vez; depois só gira e achata */
 const galaxia = cores => tela(900, 900, g => {
   g.translate(450, 450); g.globalCompositeOperation = 'lighter';
@@ -15,8 +15,8 @@ const galaxia = cores => tela(900, 900, g => {
   for (let i = 0; i < 2600; i++) { const braco = i % 4, u = Math.pow(acaso(i), .7), a = braco * TAU / 4 + u * 4.6 + (acaso(i + 9) - .5) * (.9 - u * .5), r = 18 + u * 420 + (acaso(i + 5) - .5) * 44, t = 2 + acaso(i + 2) ** 6 * 17, cor = u < .25 ? '#fff0c0' : i % 7 ? (i % 2 ? cores[0] : '#9db8ff') : '#ffffff'; g.globalAlpha = .35 + acaso(i + 3) * .65; g.drawImage(luz(cor), Math.cos(a) * r - t, Math.sin(a) * r - t, t * 2, t * 2); }
 });
 /* os pontos onde as estrelas pousam: amostra das letras prontas */
-function alvos(ims, k, y) { const W = ims.reduce((q, c) => q + c._w, 0) * k, l = []; let x = X - W / 2; for (const c of ims) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, cx = x + c._w * k / 2; for (let j = 0; j < c.height; j += 11) for (let i = 0; i < c.width; i += 11) if (d[(j * c.width + i) * 4 + 3] > 200) l.push([cx + (i - c.width / 2 + (acaso(l.length) - .5) * 10) * k, y + (j - c.height / 2 + (acaso(l.length + 51) - .5) * 10) * k]); x += c._w * k; } return l; }
-const coroa = () => tela(460, 260, g => {
+export function alvos(ims, k, y) { const W = ims.reduce((q, c) => q + c._w, 0) * k, l = []; let x = X - W / 2; for (const c of ims) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, cx = x + c._w * k / 2; for (let j = 0; j < c.height; j += 11) for (let i = 0; i < c.width; i += 11) if (d[(j * c.width + i) * 4 + 3] > 200) l.push([cx + (i - c.width / 2 + (acaso(l.length) - .5) * 10) * k, y + (j - c.height / 2 + (acaso(l.length + 51) - .5) * 10) * k]); x += c._w * k; } return l; }
+export const coroa = () => tela(460, 260, g => {
   const d = g.createLinearGradient(0, 20, 0, 240); d.addColorStop(0, '#fff8d0'); d.addColorStop(.45, '#f7c340'); d.addColorStop(.6, '#fff0a8'); d.addColorStop(1, '#a96e0c');
   g.shadowColor = '#000a'; g.shadowBlur = 16; g.shadowOffsetY = 8; g.fillStyle = d; g.strokeStyle = '#5a3604'; g.lineWidth = 5; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(52, 214); g.lineTo(22, 70); g.quadraticCurveTo(80, 138, 128, 132); g.quadraticCurveTo(150, 100, 140, 40); g.quadraticCurveTo(188, 112, 230, 24); g.quadraticCurveTo(272, 112, 320, 40); g.quadraticCurveTo(310, 100, 332, 132); g.quadraticCurveTo(380, 138, 438, 70); g.lineTo(408, 214); g.quadraticCurveTo(230, 248, 52, 214); g.fill(); g.shadowColor = 'transparent'; g.stroke();
@@ -39,7 +39,7 @@ const planeta = (claro, meio, escuro, anel) => tela(220, 220, g => { g.translate
   const arco = (a0, a1) => { for (const [r, w, al] of [[100, 9, .9], [86, 5, .55], [76, 3, .4]]) { g.globalAlpha = al; g.strokeStyle = anel; g.lineWidth = w; g.beginPath(); g.ellipse(0, 0, r, r * .27, 0, a0, a1); g.stroke(); } g.globalAlpha = 1; };
   arco(Math.PI, TAU); const d = g.createRadialGradient(-22, -26, 4, 0, 0, 58); d.addColorStop(0, claro); d.addColorStop(.55, meio); d.addColorStop(1, escuro); g.fillStyle = d; g.beginPath(); g.arc(0, 0, 56, 0, TAU); g.fill(); g.save(); g.clip(); g.fillStyle = '#ffffff22'; for (const y of [-24, 2, 26]) { g.beginPath(); g.ellipse(0, y, 70, 6, .06, 0, TAU); g.fill(); } g.restore(); arco(0, Math.PI); });
 /* o contorno do presente, para desenhar a constelação gigante */
-function contorno(im) { const N = 90, c = tela(N, N, g => g.drawImage(im, 0, 0, N, N)), d = c.getContext('2d').getImageData(0, 0, N, N).data, a = (i, j) => i >= 0 && j >= 0 && i < N && j < N ? d[(j * N + i) * 4 + 3] : 0, borda = []; for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) if (a(i, j) > 140 && (a(i - 1, j) <= 140 || a(i + 1, j) <= 140 || a(i, j - 1) <= 140 || a(i, j + 1) <= 140)) borda.push([i / N - .5, j / N - .5]);
+export function contorno(im) { const N = 90, c = tela(N, N, g => g.drawImage(im, 0, 0, N, N)), d = c.getContext('2d').getImageData(0, 0, N, N).data, a = (i, j) => i >= 0 && j >= 0 && i < N && j < N ? d[(j * N + i) * 4 + 3] : 0, borda = []; for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) if (a(i, j) > 140 && (a(i - 1, j) <= 140 || a(i + 1, j) <= 140 || a(i, j - 1) <= 140 || a(i, j + 1) <= 140)) borda.push([i / N - .5, j / N - .5]);
   const l = []; for (const p of borda) if (l.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > .048)) l.push(p); return l; }
 /* o mundo que sobe por baixo, com as luzes das cidades */
 const mundo = () => tela(1500, 520, g => { const cx = 750, cy = 900, r = 860; const atm = g.createRadialGradient(cx, cy, r - 10, cx, cy, r + 70); atm.addColorStop(0, '#7fd4ffcc'); atm.addColorStop(.4, '#3a7aff55'); atm.addColorStop(1, '#00000000'); g.fillStyle = atm; g.beginPath(); g.arc(cx, cy, r + 70, 0, TAU); g.fill(); const d = g.createLinearGradient(0, 40, 0, 520); d.addColorStop(0, '#16325c'); d.addColorStop(.5, '#0a1530'); d.addColorStop(1, '#04060f'); g.fillStyle = d; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.save(); g.clip(); g.globalCompositeOperation = 'lighter';
