@@ -5,6 +5,7 @@ import { vez, pessoas, contar, provaFim, largarJogo } from '../jogo-base.js';
 /* Palavra secreta: uma dica, casas vazias e o chat tentando. As letras viram uma a uma até alguém acertar. */
 const amostra = c => { const g = pessoas(c, 4); return { qual: 'palavra', fase: 'vale', fim: Date.now() + 58e3, dica: 'Anda de lado', letras: ['C', null, null, 'A', null, null, 'U', null, 'J', null], rodada: 2, tentativas: 37, ultimas: g.map((p, i) => ({ nome: p.nome, foto: p.foto, texto: ['Caranguejos', 'Siri', 'Camarão', 'Lagosta'][i], perto: !i })), podio: [] }; }, INTEIRA = [...'CARANGUEJO'];
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Palavra secreta', grupo: 'Jogos', tamanho: [1000, 560], usa: ['jogo', 'toca'], resumo: 'Uma dica e casas vazias. As letras vão aparecendo, e quem escrever a palavra no chat primeiro vence.',
   estilos: estilos(), testes: ['Uma letra aparece', 'Quase acertaram', 'Alguém acerta', 'Ninguém acerta'],
   opcoes: [{ id: 'chamada', nome: 'Chamada', tipo: 'texto', padrao: 'Qual é a palavra?' }, { id: 'tentativas', nome: 'Mostrar as tentativas', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Sons do jogo', tipo: 'liga', padrao: true }],

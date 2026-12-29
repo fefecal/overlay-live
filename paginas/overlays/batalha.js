@@ -5,6 +5,7 @@ import { brilhos, meio, voar, pulo, subir, soar, festejar, novoSegundo, M } from
 const CORES = ['#ff3b5c', '#2f80ff', '#ffc02e', '#2fc98a'], T = { cabo: q => [900, q > 2 ? 300 : 290], torres: q => [Math.max(2, q) * 230 + 40, 560], fita: () => [900, 104] };
 const quantos = c => c.estado.batalha?.times?.length || 2, corDe = (o, t, i) => t.cor || [o.esq, o.dir][i] || CORES[i];
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Batalha', grupo: 'Dinâmicas', tamanho: c => T[c.o.formato](quantos(c)), usa: ['batalha', 'toca'], resumo: 'De dois a quatro lados disputam por presentes, em rodadas, com pontos em dobro no fim.',
   estilos: estilos(), testes: ['Presente na batalha', 'Pontos em dobro', 'Alguém vence'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['cabo', 'Cabo de guerra'], ['torres', 'Torres'], ['fita', 'Faixa fina']], padrao: 'cabo', refaz: true }, { id: 'esq', nome: 'Cor da esquerda', tipo: 'cor', padrao: '#ff3b5c' }, { id: 'dir', nome: 'Cor da direita', tipo: 'cor', padrao: '#2f80ff' }, { id: 'destaque', nome: 'Mostrar quem mais ajudou', tipo: 'liga', padrao: true }, { id: 'sempre', nome: 'Ficar na tela sem batalha', tipo: 'liga', padrao: false }, { id: 'som', nome: 'Sons da batalha', tipo: 'liga', padrao: true }],

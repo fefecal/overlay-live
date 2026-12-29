@@ -198,6 +198,7 @@
 .semcx.caixa::before,.semcx.caixa::after,.semcx .caixa::before,.semcx .caixa::after{display:none!important}
 .semcx svg{paint-order:normal}
 .e-cordel.semcx,.e-holo.semcx{--tinta:#1d130e;color:#fff6e6}.e-cordel.semcx *,.e-holo.semcx *{text-shadow:0 2px 5px #000b}
+.e-cordel.semcx,.e-cordel.semcx *,.e-holo.semcx,.e-holo.semcx *{-webkit-text-stroke-color:var(--tinta)}
 .e-cordel.semcx :is(.tit,.val,.onde,.alvo),.e-holo.semcx :is(.tit,.val,.onde,.alvo){color:color-mix(in srgb,var(--cor) 35%,#fff)}
 .e-neon.semcx{text-shadow:0 0 12px var(--cor)}
 .e-cordel.semcx,.e-holo.semcx{--texto:#fff6e6}.e-estadio.semcx.redes .onde,.e-estadio.semcx.placar .val{-webkit-text-stroke:0;text-shadow:none}

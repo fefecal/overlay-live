@@ -5,6 +5,7 @@ import { buscar, paleta } from '../emocao.js';
 const T = { cartao: () => [620, 220], disco: () => [440, 600], faixa: () => [900, 104], fila: ({ quantos }) => [560, 168 + quantos * 74] };
 const barras = () => h('i.eq', null, ...[0, 1, 2, 3].map(i => h('i', { style: `--i:${i}` })));
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Música', grupo: 'Comunidade', tamanho: ({ o }) => T[o.formato](o), usa: ['musica', 'comandos'], resumo: 'O que está tocando, com a capa e quem pediu, ou a fila de pedidos do chat.',
   estilos: estilos(), testes: ['Trocar de música'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['cartao', 'Cartão com a capa'], ['disco', 'Disco girando'], ['faixa', 'Faixa fina'], ['fila', 'Tocando e fila']], padrao: 'cartao', refaz: true }, { id: 'quantos', nome: 'Fila: quantas mostrar', tipo: 'faixa', min: 1, max: 6, padrao: 4, refaz: true }, { id: 'cores', nome: 'Usar as cores da capa', tipo: 'liga', padrao: true }, { id: 'pediu', nome: 'Mostrar quem pediu', tipo: 'liga', padrao: true }, { id: 'some', nome: 'Sumir quando nada toca', tipo: 'liga', padrao: true }],

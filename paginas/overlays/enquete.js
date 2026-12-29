@@ -4,6 +4,7 @@ import { brilhos, meio, pulo, soar, festejar, novoSegundo, M } from '../jogada.j
 const nq = e => Math.max(2, e?.opcoes?.length || 3), T = { barras: e => [640, 130 + 82 * nq(e)], colunas: e => [Math.max(560, nq(e) * 170 + 60), 520], duelo: () => [900, 210] };
 const deQual = c => c.o.formato === 'duelo' && nq(c.estado.enquete) !== 2 ? 'barras' : c.o.formato, CORES = ['var(--cor)', 'var(--cor2)', '#48c78e', '#5b9dff', '#ff8a3d', '#c77dff'];
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Enquete', grupo: 'Dinâmicas', tamanho: c => T[deQual(c)](c.estado.enquete), usa: ['enquete', 'toca'], resumo: 'O chat decide pelo número ou mandando o presente da opção. No fim, a vencedora ganha a festa.',
   estilos: estilos({ limpo: { opacidade: 60 } }), testes: ['Chegam votos', 'Fim da votação'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['barras', 'Barras'], ['colunas', 'Colunas'], ['duelo', 'Um contra outro (2 opções)']], padrao: 'barras', refaz: true }, { id: 'dica', nome: 'Dica embaixo (vazio = automática)', tipo: 'texto', padrao: '' }, { id: 'votos', nome: 'Mostrar', tipo: 'escolha', itens: [['%', 'Porcentagem'], ['n', 'Número de votos']], padrao: '%' }, { id: 'som', nome: 'Sons da enquete', tipo: 'liga', padrao: true }],

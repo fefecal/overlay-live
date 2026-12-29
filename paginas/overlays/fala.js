@@ -7,6 +7,7 @@ const FALAS = [['comentario', 'Marina Lopes', 'essa foi no limite, vai de novo q
 const semNome = f => { const t = String(f.texto || ''), n = f.nome || ''; if (f.tipo !== 'comentario' || !n || !t.toLowerCase().startsWith(n.toLowerCase())) return t; return t.slice(n.length).replace(/^\s*(disse|falou|diz)?\s*[:,]\s*/i, '').trim() || t; };
 const BARRAS = 28, serve = (o, f) => f && (o.quais === 'tudo' || (o.quais === 'comentarios') === (f.tipo === 'comentario'));
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Quem está falando', grupo: 'Chat', tamanho: ({ o }) => ({ balao: [780, 270], legenda: [980, 230], onda: [440, 520] })[o.formato] || [780, 270], usa: ['fala'], resumo: 'Mostra quem a voz do app está lendo, com as palavras acendendo no ritmo.',
   estilos: estilos({ vidro: { cantos: 28 } }), testes: ['Um comentário', 'Uma fala comprida', 'Um agradecimento'],
   opcoes: [

@@ -5,6 +5,7 @@ import { brilhos, meio, soar, festejar, subir, M } from '../jogada.js';
 const W = 780, A = 240;
 const MEDALHA = '<svg viewBox="0 0 200 200"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><path d="M100 4 183 52v96l-83 48-83-48V52Z" fill="#0b0d12"/><path d="m100 14 74 43v86l-74 43-74-43V57Z" style="fill:var(--m)"/><path d="m100 14 74 43v86l-74 43-74-43V57Z" fill="url(#a)"/><path d="m100 34 57 33v66l-57 33-57-33V67Z" fill="#0b0d12"/><path d="m100 34 57 33v66l-57 33-57-33V67Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><path d="m43 67 57-33 57 33-57 20Z" fill="#fff" fill-opacity=".1"/></svg>';
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Subiu de nível', grupo: 'Comunidade', tamanho: [W, A], usa: ['toca'], laco: 6800, resumo: 'A barra de quem participa enche e a medalha vira o número novo, com festa.',
   estilos: estilos(), testes: ['Subiu um nível', 'Nível com título novo'],
   opcoes: [{ id: 'frase', nome: 'O que dizer', tipo: 'texto', padrao: 'subiu de nível' }, { id: 'nivel', nome: 'Só a partir do nível (0 = todos)', tipo: 'numero', min: 0, padrao: 0 }, { id: 'dura', nome: 'Fica na tela', tipo: 'faixa', min: 4, max: 12, padrao: 6, unidade: ' s' }, { id: 'som', nome: 'Som', tipo: 'liga', padrao: true }],

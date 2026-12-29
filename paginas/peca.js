@@ -39,7 +39,7 @@ const COMUNS = [
 ];
 /* os de informação podem ficar sem a caixa do tema: só letras e figuras, ocupando menos da live */
 const SEM_CAIXA = { id: 'caixa_t', nome: 'Caixa atrás', tipo: 'liga', padrao: true };
-export const opcoesDe = mod => [...mod.enxuto ? [SEM_CAIXA] : [], ...mod.opcoes || [], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns)];
+export const opcoesDe = mod => [...mod.enxuto || mod.semCaixa ? [SEM_CAIXA] : [], ...mod.opcoes || [], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns)];
 export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).map(o => [o.id, o.padrao])), ...mod.estilos[estilo]?.opcoes });
 
 // Um só relógio para todas as peças, e só enquanto alguma conta tempo

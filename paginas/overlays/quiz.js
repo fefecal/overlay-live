@@ -5,6 +5,7 @@ import { vez, pessoas, contar, podio, pintarPodio, provaFim, largarJogo } from '
 /* Quiz: o chat responde A, B, C ou D. As barras mostram para onde a live foi e, no fim do tempo, a certa acende. */
 const amostra = c => { const g = pessoas(c, 5); return { qual: 'quiz', fase: 'vale', mostra: false, inicio: Date.now() - 7e3, fim: Date.now() + 13e3, pergunta: 'Quantos corações tem um polvo?', opcoes: ['Um', 'Dois', 'Três', 'Quatro'], rodada: 2, rodadas: 5, respostas: [6, 11, 24, 4], total: 45, certa: null, acertaram: [], top: g.map((p, i) => ({ ...p, pontos: [380, 345, 290, 180, 110][i] })), podio: [] }; };
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Quiz', grupo: 'Jogos', tamanho: [900, 800], usa: ['jogo', 'toca'], resumo: 'Perguntas suas, e o chat responde A, B, C ou D. Quem acerta mais rápido soma mais.',
   estilos: estilos(), testes: ['Chegam respostas', 'A resposta certa', 'Pódio do quiz'],
   opcoes: [{ id: 'dica', nome: 'Como responder', tipo: 'texto', padrao: 'Responda no chat: A, B, C ou D' }, { id: 'votos', nome: 'Mostrar as respostas antes do fim', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Sons do jogo', tipo: 'liga', padrao: true }],

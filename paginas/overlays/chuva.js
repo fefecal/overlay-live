@@ -5,6 +5,7 @@ import { meio, pulo, soar, festejar, novoSegundo, M } from '../jogada.js';
 /* Chuva de pontos: as moedas caem enquanto há vaga, e cada pessoa que pega ocupa um lugar no cartão. */
 const W = 900, A = 640;
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Chuva de pontos', grupo: 'Comunidade', tamanho: [W, A], usa: ['chuva', 'toca'], laco: 11500, resumo: 'Moedas caem na tela e os primeiros que digitarem o comando levam os pontos.',
   estilos: estilos(), testes: ['Soltar a chuva', 'Alguém pega', 'Acabou'],
   opcoes: [{ id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Chuva de pontos' }, { id: 'fim', nome: 'Quando acaba', tipo: 'texto', padrao: 'Acabou!' }, { id: 'moedas', nome: 'Moedas caindo', tipo: 'faixa', min: 0, max: 100, padrao: 60, unidade: '%' }, { id: 'som', nome: 'Sons', tipo: 'liga', padrao: true }],

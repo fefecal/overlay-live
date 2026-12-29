@@ -40,6 +40,7 @@ function quadro(n, c, g, dt) {
   return vivo;
 }
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Missão de presentes', grupo: 'Presentes', tamanho: ({ o }) => [larg(o), A], usa: ['por_presente', 'toca'], resumo: 'Cada presente voa até o anel dele. Com todos os anéis cheios, o baú do seu prêmio abre.',
   estilos: estilos(), opcoes: [
     { id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Missão de hoje' }, { id: 'premio', nome: 'Prêmio, quando completar', tipo: 'texto', padrao: 'Dança surpresa' }, { id: 'presentes', nome: 'Presentes e quantidades', tipo: 'presentes', padrao: 'Rose=50, Finger Heart=20, Doughnut=10, Lion=1', refaz: true },

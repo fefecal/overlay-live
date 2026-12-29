@@ -8,6 +8,7 @@ const CORES = ['#ff4d5e', '#3d8bff', '#ffc02e', '#2fc98a', '#b06bff', '#ff8a3d',
 const amostra = c => ({ qual: 'corrida', fase: 'vale', inicio: Date.now() - 2e4, fim: Date.now() + 32e3, entra: '!correr', vagas: 6, corredores: pessoas(c, 6).map((p, i) => ({ ...p, x: [.62, .71, .5, .44, .57, .33][i], turbo: i === 1 ? Date.now() + 9e8 : 0, lugar: 0 })), podio: [] });
 const raias = c => { const j = c.estado.jogo; return Math.min(12, Math.max(4, j?.qual === 'corrida' && j.fase !== 'parado' ? j.fase === 'entrada' ? j.vagas : j.corredores.length : 6)); };
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Corrida', grupo: 'Jogos', tamanho: c => c.o.formato === 'faixa' ? [1000, 210] : [1000, TOPO + raias(c) * RAIA + 24], usa: ['jogo', 'toca'], resumo: 'O chat escreve !correr e ganha uma raia. Curtir e comentar empurram, presente liga o turbo.',
   estilos: estilos(), testes: ['Alguém entra', 'Largada', 'Turbo', 'Chegada'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['pista', 'Pista com raias'], ['faixa', 'Uma raia só']], padrao: 'pista', refaz: true }, { id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Corrida do chat' }, { id: 'som', nome: 'Sons do jogo', tipo: 'liga', padrao: true }],

@@ -8,6 +8,7 @@ import { CHEFES, desenhoDoChefe } from '../chefes.js';
 const T = { arena: [1000, 1000], barra: [900, 170] };
 const amostra = c => { const g = pessoas(c, 5); return { qual: 'chefe', fase: 'vale', fim: Date.now() + 184e3, nome: { golem: 'Golem de Brasa', cavaleiro: 'Cavaleiro Sombrio', kraken: 'Olho do Abismo' }[c.o.amostra || 'golem'], cara: c.o.amostra || 'golem', nivel: 3, vida: 3120, vida_max: 5070, furia: false, castigo: '10 flexões', top: g.map((p, i) => ({ ...p, dano: [840, 512, 306, 170, 92][i] })), venceu: null }; };
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Chefão', grupo: 'Jogos', tamanho: ({ o }) => T[o.formato], usa: ['jogo', 'toca'], resumo: 'A live inteira contra um chefe. Presente, curtida e comentário tiram vida dele, antes que o tempo acabe.',
   estilos: estilos(), testes: ['Um golpe', 'Presente grande', 'Chefe furioso', 'Chefe cai', 'O tempo acaba'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['arena', 'Arena'], ['barra', 'Só a barra']], padrao: 'arena', refaz: true }, { id: 'quem', nome: 'Mostrar quem mais bateu', tipo: 'liga', padrao: true }, { id: 'treme', nome: 'Força dos golpes', tipo: 'faixa', min: 0, max: 100, padrao: 70, unidade: '%' }, { id: 'som', nome: 'Sons do jogo', tipo: 'liga', padrao: true }],

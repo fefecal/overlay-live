@@ -9,6 +9,7 @@ import * as Som from '../som-cena.js';
 const M = 150, T = { subiu: [760, 640], faixa: [760, 300], membros: [780, 240], coracao: [640, 640] }, CENA = o => o.formato !== 'membros' && o.formato !== 'coracao';
 const LUGAR = { subiu: [380, 246, 128], faixa: [634, 148, 80] }, BATE = [.55, .95, 1.3], CHEIO = 1.6, NASCE = 2.3, FIM = [6.6, 8], VOLTAS = 5;
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Clube de fãs', grupo: 'Rankings', tamanho: ({ o }) => T[o.formato] || T.subiu, usa: ['clube', 'toca'], resumo: 'O coração enche, rodopia e muda quando um fã sobe de nível, ou fica na tela com as fotos de todos em volta.',
   estilos: estilos(), testes: ['Subiu de nível', 'Entrou no clube', 'Mudou de coração'],
   opcoes: [

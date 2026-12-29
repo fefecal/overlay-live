@@ -2,6 +2,7 @@ import { h, num, txt } from '../peca.js';
 import { estilos } from '../familias.js';
 /* Loja do chat: os comandos ligados e o preço de cada um, de poucos em poucos. */
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Comandos e loja', grupo: 'Comunidade', tamanho: ({ o }) => o.formato === 'faixa' ? [860, 104] : [580, 108 + o.quantos * 84], usa: ['comandos', 'pontos'], resumo: 'Mostra ao chat o que dá para digitar e quanto custa em pontos.',
   estilos: estilos(),
   opcoes: [{ id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Use no chat' }, { id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['lista', 'Lista'], ['faixa', 'Um por vez']], padrao: 'lista', refaz: true }, { id: 'quais', nome: 'Mostrar', tipo: 'escolha', itens: [['todos', 'Todos'], ['preco', 'Com preço'], ['gratis', 'De graça']], padrao: 'todos' }, { id: 'quantos', nome: 'Lista: quantos por vez', tipo: 'faixa', min: 2, max: 8, padrao: 4, refaz: true }, { id: 'troca', nome: 'Trocar a cada', tipo: 'faixa', min: 3, max: 30, padrao: 7, unidade: ' s' }],

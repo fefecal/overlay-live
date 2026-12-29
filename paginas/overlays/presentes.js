@@ -1,6 +1,7 @@
 import { h, num, foto, imagem, nomePresente } from '../peca.js';
 import { estilos } from '../familias.js';
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Lista de presentes', grupo: 'Destaques', tamanho: ({ o }) => [600, o.linhas * 94 + 10], usa: ['evento'], resumo: 'Cada presente que chega vira uma linha e o combo cresce nela.',
   estilos: estilos({ limpo: { cor: '#ffd166' } }), opcoes: [{ id: 'linhas', nome: 'Linhas na tela', tipo: 'faixa', min: 1, max: 10, padrao: 4 }, { id: 'minimo', nome: 'Só a partir de (moedas)', tipo: 'numero', min: 0, padrao: 0 }, { id: 'some', nome: 'Sumir depois de (segundos, 0 = nunca)', tipo: 'numero', min: 0, padrao: 0 }],
   criar: () => h('div.presentes'),

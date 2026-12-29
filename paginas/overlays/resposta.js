@@ -4,6 +4,7 @@ import { soar } from '../jogada.js';
 /* Resposta do comando: o app não escreve no chat do TikTok, então a resposta aparece aqui, uma por vez. */
 const T = { balao: [760, 210], faixa: [900, 96] };
 export default {
+  enxuto: true, novo: { caixa_t: false },
   nome: 'Resposta do comando', grupo: 'Comunidade', tamanho: ({ o }) => T[o.formato], usa: ['toca'], laco: 5600, resumo: 'Responde na tela quem usou um comando no chat: pontos, nível, música e o que você criar.',
   estilos: estilos(), testes: ['Pontos', 'Texto', 'Texto longo'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['balao', 'Balão'], ['faixa', 'Faixa']], padrao: 'balao', refaz: true }, { id: 'dura', nome: 'Fica na tela', tipo: 'faixa', min: 2, max: 12, padrao: 5, unidade: ' s' }, { id: 'barra', nome: 'Mostrar a barra do nível', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som', tipo: 'liga', padrao: false }],
