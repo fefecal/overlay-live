@@ -455,7 +455,14 @@ impl Nucleo {
                     self.ligar_voicemod(!self.motor.voicemod_ligado());
                 }
                 if secao == "elevenlabs" {
-                    self.ligar_eleven();
+                    // Favoritar uma voz não pode derrubar a conta.
+                    let config = &self.motor.config.elevenlabs;
+                    let eleven = &self.voz.fora.eleven;
+                    if !config.ligado || eleven.precisa_ler(config) {
+                        self.ligar_eleven();
+                    } else {
+                        eleven.ajustar(config);
+                    }
                 }
                 if secao == "tikfinity" {
                     self.ligar_tikfinity();

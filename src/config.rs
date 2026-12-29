@@ -297,6 +297,8 @@ impl Config {
                 let mut novo = Elevenlabs::default();
                 ler(&mut novo, valor)?;
                 novo.chave = guardada.unwrap_or_else(|| novo.chave.trim().to_owned());
+                novo.favoritas.truncate(200);
+                novo.recentes.truncate(12);
                 self.elevenlabs = novo;
                 Ok(())
             }
@@ -504,6 +506,37 @@ pub enum Quem {
     Assinantes,
     Moderadores,
     Ninguem,
+    /// Quem for de algum dos grupos marcados.
+    Escolhidos,
+}
+
+/// Os grupos marcados em "Escolhidos": basta ser de um.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Grupos {
+    pub seguidores: bool,
+    pub apoiadores: bool,
+    pub assinantes: bool,
+    pub moderadores: bool,
+    /// Membros do clube de fãs, a partir de um nível.
+    pub clube: bool,
+    pub nivel: u32,
+    /// O @ de quem entra sempre.
+    pub pessoas: Vec<String>,
+}
+
+impl Default for Grupos {
+    fn default() -> Self {
+        Self {
+            seguidores: false,
+            apoiadores: false,
+            assinantes: false,
+            moderadores: true,
+            clube: false,
+            nivel: 1,
+            pessoas: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1005,6 +1038,7 @@ pub struct Voz {
     pub efeito: String,
     /// Quem tem o comentário lido em voz alta.
     pub chat: Quem,
+    pub grupos: Grupos,
     pub prefixo: String,
     pub modelo: String,
     pub max_letras: usize,
@@ -1035,6 +1069,7 @@ impl Default for Voz {
             tom: 1.0,
             efeito: String::new(),
             chat: Quem::Ninguem,
+            grupos: Grupos::default(),
             prefixo: String::new(),
             modelo: "{nome} disse: {texto}".into(),
             max_letras: 120,
@@ -1937,6 +1972,10 @@ pub struct Musica {
     pub sem_explicita: bool,
     /// Pedido espera a pessoa deixar.
     pub aprovar: bool,
+    pub quem: Quem,
+    pub grupos: Grupos,
+    /// Se o chat pode pular uma música que alguém pediu.
+    pub pular_pedidas: bool,
     pub max_fila: u32,
     /// Zero não limita.
     pub max_pessoa: u32,
@@ -2217,6 +2256,9 @@ impl Default for Musica {
         Self {
             ligado: false,
             sem_explicita: true,
+            quem: Quem::Todos,
+            grupos: Grupos::default(),
+            pular_pedidas: true,
             aprovar: false,
             max_fila: 30,
             max_pessoa: 2,
@@ -2466,7 +2508,7 @@ pub struct Voicemod {
 }
 
 /// A conta da pessoa na ElevenLabs. Não muda com o perfil.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Elevenlabs {
     pub ligado: bool,
@@ -2474,6 +2516,29 @@ pub struct Elevenlabs {
     pub chave: String,
     /// Usa o modelo que gasta menos, em vez do que mais se expressa.
     pub economico: bool,
+    /// O modelo escolhido; vazio deixa o app escolher.
+    pub modelo: String,
+    /// Como a voz se comporta: 0 solta, 1 sempre igual.
+    pub estabilidade: f32,
+    pub semelhanca: f32,
+    /// Fichas do catálogo que o painel guarda.
+    pub favoritas: Vec<serde_json::Value>,
+    pub recentes: Vec<serde_json::Value>,
+}
+
+impl Default for Elevenlabs {
+    fn default() -> Self {
+        Self {
+            ligado: false,
+            chave: String::new(),
+            economico: false,
+            modelo: String::new(),
+            estabilidade: 0.5,
+            semelhanca: 0.75,
+            favoritas: Vec::new(),
+            recentes: Vec::new(),
+        }
+    }
 }
 
 /// Atender os programas feitos para o TikFinity. Não muda com o perfil, e começa

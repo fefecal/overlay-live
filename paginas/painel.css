@@ -391,3 +391,16 @@ body.av-pequena .av-sala:not([data-so=mais]) .av-pedidos{padding:6px 10px}body.a
 body.av-pequena .av-sala:not([data-so=mais]) .av-lado{max-height:none;overflow:visible}
 /* com o Simulador aberto a coluna fica estreita: os botões de combo e as abas quebram em vez de sair da caixa */
 .teste-combo .campo,.teste-combo .linha{flex-wrap:wrap}.teste-combo .campo>span:first-child{flex:1 1 150px}.al-grade .troca.grande{flex-wrap:wrap;overflow:visible}
+/* grupos que podem, e a ElevenLabs */
+.gr{display:grid;gap:10px}.gr-de{display:flex;align-items:center;gap:6px;color:var(--suave)}.gr-nivel{width:64px}
+.el-atual{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--cor);border-radius:10px}.el-atual small,.el-atual b{display:block}.el-atual small{color:var(--suave);font-size:13px}
+.el-mais summary{cursor:pointer;color:var(--suave);font-weight:550}.el-planos{width:100%;margin:8px 0;border-collapse:collapse;font-size:14px}.el-planos th,.el-planos td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--linha)}.el-planos tr.meu{background:var(--passa)}
+.troca.el-quebra{flex-wrap:wrap}
+.janela.catalogo{width:min(940px,calc(100vw - 20px));max-height:none}.janela.catalogo[open]{display:flex;flex-direction:column;height:min(760px,calc(100dvh - 24px));overflow:hidden}
+.el-corpo{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;min-height:0;overflow:hidden}.el-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.el-topo input{flex:1;min-width:180px}
+.el-meio{display:flex;gap:14px;flex:1;min-height:0}.el-filtros{width:232px;flex:none;overflow:auto;display:grid;align-content:start;gap:12px;scrollbar-width:thin}.el-filtros[hidden]{display:none}
+.el-filtro{display:flex;flex-wrap:wrap;gap:5px}.el-filtro small{width:100%;color:var(--suave);font-weight:620}.el-filtro button{padding:4px 9px;border:1px solid var(--linha);border-radius:99px;background:none;font-size:13px}.el-filtro button[aria-pressed=true]{background:var(--cor);border-color:var(--cor);color:var(--na)}
+.el-lista{flex:1;min-width:0;overflow:auto;scrollbar-width:thin}.el-lista ul{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.el-lista li{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--linha);border-radius:10px}.el-lista li.eleita{border-color:var(--cor);box-shadow:inset 0 0 0 1px var(--cor)}.el-lista .toque{width:36px;height:36px;flex:none}
+.el-que{flex:1;min-width:0}.el-que b,.el-que small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.el-que small{color:var(--suave);font-size:13px}.el-selo{flex:none;padding:2px 8px;border-radius:99px;background:var(--passa);font-size:12px;font-weight:600}.el-fav{flex:none;width:34px;height:34px;border:0;background:none;font-size:18px;color:var(--cor)}
+@media(max-width:640px){.el-meio{flex-direction:column}.el-filtros{width:auto;max-height:150px}}
+.el-clone{display:grid;gap:12px}.el-marca{display:flex;gap:9px;align-items:center}.el-marca input{width:17px;height:17px;flex:none;accent-color:var(--cor)}

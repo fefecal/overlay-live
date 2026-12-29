@@ -242,6 +242,10 @@ impl Motor {
         Ok(Some(()))
     }
 
+    pub(super) fn tocando_pedida(&self) -> bool {
+        self.comunidade.toca.pediu.is_some()
+    }
+
     fn toca(&mut self) -> &mut Toca {
         &mut self.comunidade.toca
     }
@@ -268,6 +272,10 @@ impl Motor {
     ) -> Result<(), String> {
         if texto.is_empty() {
             return Err(format!("escreva {palavra} e o nome da música"));
+        }
+        let musica = &self.config.musica;
+        if !self.pode(musica.quem, &musica.grupos, e) {
+            return Err("os pedidos de música são só para alguns grupos".into());
         }
         // Sem presente escolhido, todo mundo que usa o comando pode pedir.
         let presente = self.config.musica.presente.trim();

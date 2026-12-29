@@ -11,7 +11,7 @@ use self::contas::{Clube, Membro, publico};
 use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
 use crate::alertas::{Alerta, Fila, nivel};
 use crate::config::{
-    Acao, AoBater, BotaoDeSom, Config, FimDeJogo, Gatilho, NoVoicemod, Quem, Regra, Tela,
+    Acao, AoBater, BotaoDeSom, Config, FimDeJogo, Gatilho, Grupos, NoVoicemod, Quem, Regra, Tela,
     TipoDeBotao, TipoMeta, VozDePessoa,
 };
 use crate::correio::{Carta, De};
@@ -371,7 +371,9 @@ impl Motor {
         let eleven = &self.config.elevenlabs;
         config["elevenlabs"] = json!({
             "ligado": eleven.ligado, "tem_chave": !eleven.chave.is_empty(),
-            "economico": eleven.economico,
+            "economico": eleven.economico, "modelo": eleven.modelo,
+            "estabilidade": eleven.estabilidade, "semelhanca": eleven.semelhanca,
+            "favoritas": eleven.favoritas, "recentes": eleven.recentes,
         });
         let contas = &self.config.contas;
         config["contas"] = json!({
@@ -1257,7 +1259,7 @@ impl Motor {
         if self.comando_do_chat(e, agora) {
             return;
         }
-        if livre && self.serve_para(self.config.voz.chat, e) {
+        if livre && self.pode(self.config.voz.chat, &self.config.voz.grupos, e) {
             self.ler_comentario(e, texto, agora);
         }
     }
@@ -1401,7 +1403,24 @@ impl Motor {
             Quem::Apoiadores => o.moderador || self.sessao.moedas.tem(&e.usuario),
             Quem::Assinantes => o.assinante || o.moderador,
             Quem::Moderadores => o.moderador,
+            // Precisa dos grupos: ver `pode`.
+            Quem::Escolhidos => false,
         }
+    }
+
+    pub(super) fn pode(&self, quem: Quem, grupos: &Grupos, e: &Evento) -> bool {
+        if quem != Quem::Escolhidos || e.teste {
+            return self.serve_para(quem, e);
+        }
+        let o = &e.origem;
+        let arroba = |a: &str| a.trim().trim_start_matches('@').to_lowercase();
+        let dela = arroba(&o.arroba);
+        (grupos.moderadores && o.moderador)
+            || (grupos.seguidores && o.seguidor)
+            || (grupos.assinantes && o.assinante)
+            || (grupos.apoiadores && self.sessao.moedas.tem(&e.usuario))
+            || (grupos.clube && e.clube >= grupos.nivel.max(1))
+            || (!dela.is_empty() && grupos.pessoas.iter().any(|p| arroba(p) == dela))
     }
 
     /// Confere as esperas e, se puder, já marca o disparo.

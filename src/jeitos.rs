@@ -67,7 +67,11 @@ const JEITOS: [(&[&str], &str); 22] = [
     (&["cantando", "canta"], "sings"),
 ];
 /// Sons, que ficam no lugar em que a pessoa pôs.
-const SONS: [(&[&str], &str); 7] = [
+const SONS: [(&[&str], &str); 11] = [
+    (&["sirene"], "siren"),
+    (&["tiro", "tiros"], "gunshot"),
+    (&["explosao", "bomba"], "explosion"),
+    (&["palmas", "aplausos"], "clapping"),
     (&["pausa"], "long pause"),
     (&["risada maligna", "risada do mal"], "evil laugh"),
     (&["choro", "chorando", "chora"], "crying"),

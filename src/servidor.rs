@@ -83,6 +83,10 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/vozes", get(vozes))
         .route("/api/vozes/detalhes", get(vozes_detalhes))
         .route("/api/ouvir", post(ouvir))
+        .route("/api/eleven/minhas", get(eleven_minhas))
+        .route("/api/eleven/catalogo", get(eleven_catalogo))
+        .route("/api/eleven/usar", post(eleven_usar))
+        .route("/api/eleven/clonar", post(eleven_clonar))
         .route("/api/overlays/{link}", get(overlays))
         .route("/api/modulos", get(modulos))
         .route("/api/sons", get(sons))
@@ -526,6 +530,47 @@ async fn ouvir(State(c): State<Contexto>, Json(prova): Json<Prova>) -> Response 
     }
 }
 
+async fn eleven_minhas(State(c): State<Contexto>) -> Response {
+    Json(c.voz.fora.eleven.minhas()).into_response()
+}
+
+async fn eleven_catalogo(
+    State(c): State<Contexto>,
+    Query(filtros): Query<Vec<(String, String)>>,
+) -> Response {
+    match c.voz.fora.eleven.catalogo(&filtros).await {
+        Ok(pagina) => Json(pagina).into_response(),
+        Err(erro) => recusar(&erro),
+    }
+}
+
+async fn eleven_usar(State(c): State<Contexto>, Json(dados): Json<Value>) -> Response {
+    let texto = |nome: &str| dados[nome].as_str().unwrap_or_default().to_owned();
+    let (dono, id, nome) = (texto("dono"), texto("id"), texto("nome"));
+    let eleven = c.voz.fora.eleven.clone();
+    match eleven.usar(&dono, &id, &nome, c.comandos.clone()).await {
+        Ok(voz) => Json(json!({ "voz": voz })).into_response(),
+        Err(erro) => recusar(&erro),
+    }
+}
+
+async fn eleven_clonar(
+    State(c): State<Contexto>,
+    cabecalhos: HeaderMap,
+    corpo: Bytes,
+) -> Response {
+    let tipo = cabecalhos.get(header::CONTENT_TYPE);
+    let tipo = tipo.and_then(|t| t.to_str().ok()).unwrap_or_default();
+    let eleven = c.voz.fora.eleven.clone();
+    match eleven
+        .clonar(tipo, corpo.into(), c.comandos.clone())
+        .await
+    {
+        Ok(feito) => Json(feito).into_response(),
+        Err(erro) => recusar(&erro),
+    }
+}
+
 async fn sons(State(c): State<Contexto>) -> Response {
     Json(disco::arquivos(&c.pasta, "sons")).into_response()
 }
@@ -548,6 +593,7 @@ async fn abrir(Json(dados): Json<Value>) -> Response {
         }
         Some("voicemod_chave") => abrir_fora("https://voicemod.typeform.com/to/Zh5ZHRED".as_ref()),
         Some("eleven_conta") => abrir_fora("https://elevenlabs.io/".as_ref()),
+        Some("eleven_precos") => abrir_fora("https://elevenlabs.io/pricing/api".as_ref()),
         Some("eleven_chave") => abrir_fora("https://elevenlabs.io/app/settings/api-keys".as_ref()),
         Some("google_console") => abrir_fora("https://console.cloud.google.com/".as_ref()),
         _ => recusar("site desconhecido"),

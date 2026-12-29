@@ -21,8 +21,22 @@ const SITE: &str = "https://api.elevenlabs.io";
 /// Um pouco menos do que a fila espera por uma fala.
 const DEMORA: Duration = Duration::from_secs(10);
 const TAXA: u32 = 24_000;
-const MAX_VOZES: usize = 60;
+const MAX_VOZES: usize = 300;
 const MAX_LETRAS: usize = 400;
+/// O que o painel pode pedir ao catálogo.
+const FILTROS: [&str; 11] = [
+    "search",
+    "language",
+    "accent",
+    "gender",
+    "age",
+    "category",
+    "use_cases",
+    "sort",
+    "page",
+    "featured",
+    "include_custom_rates",
+];
 /// Do melhor para o mais antigo: vale o primeiro que a conta oferecer.
 const EXPRESSIVOS: [&str; 3] = ["eleven_v4", "eleven_v3", "eleven_multilingual_v2"];
 /// Gastam a metade.
@@ -48,13 +62,35 @@ pub struct Situacao {
     /// Letras já usadas no mês e o limite do plano; zero quando a conta não diz.
     pub usadas: u64,
     pub limite: u64,
+    /// O nome do plano, como `free` ou `creator`; vazio se a chave não deixa ver.
+    pub plano: String,
+    /// Se o plano deixa clonar a voz; `None` se a conta não diz.
+    pub clona: Option<bool>,
+    /// Quando a conta volta a zero, em segundos desde 1970.
+    pub renova: u64,
+    /// O modelo que está falando e os que a conta oferece.
+    pub modelo: String,
+    pub modelos: Vec<Modelo>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Modelo {
+    pub id: String,
+    pub nome: String,
+    /// Créditos gastos por letra.
+    pub custo: f64,
+    /// Se entende risada e outras ordens no texto.
+    pub obedece: bool,
 }
 
 #[derive(Clone, Default)]
 struct Conta {
+    config: config::Elevenlabs,
     chave: String,
     modelo: String,
     vozes: Vec<(Instalada, String)>,
+    /// Os dados de cada voz da conta, para o catálogo.
+    fichas: Vec<Value>,
 }
 
 #[derive(Clone)]
@@ -126,13 +162,15 @@ impl Eleven {
             pedir("/v1/models"),
             pedir("/v1/user/subscription")
         );
-        let vozes = as_vozes(&vozes?);
+        let lidas = vozes?;
+        let vozes = as_vozes(&lidas);
         if vozes.is_empty() {
             return Err("a sua conta não tem nenhuma voz".into());
         }
+        let fichas = as_minhas(&lidas);
         // Uma chave limitada pode não deixar ver os modelos nem o plano.
         let modelos = modelos.unwrap_or_default();
-        let modelo = escolher_modelo(&modelos, config.economico);
+        let modelo = escolher_modelo(&modelos, &config.modelo, config.economico);
         let plano = plano.unwrap_or_default();
         let situacao = Situacao {
             estado: Estado::Ligado,
@@ -140,13 +178,131 @@ impl Eleven {
             vozes: vozes.len(),
             usadas: plano["character_count"].as_u64().unwrap_or(0),
             limite: plano["character_limit"].as_u64().unwrap_or(0),
+            plano: plano["tier"].as_str().unwrap_or_default().to_owned(),
+            clona: plano["can_use_instant_voice_cloning"].as_bool(),
+            renova: plano["next_character_count_reset_unix"]
+                .as_u64()
+                .unwrap_or(0),
+            modelo: modelo.clone(),
+            modelos: os_modelos(&modelos),
         };
         let conta = Conta {
+            config: config.clone(),
             chave: config.chave.clone(),
-            modelo: modelo.into(),
+            modelo,
             vozes,
+            fichas,
         };
         Ok((conta, situacao))
+    }
+
+    /// Se o que mudou na configuração pede ler a conta de novo.
+    pub fn precisa_ler(&self, config: &config::Elevenlabs) -> bool {
+        let conta = self.conta();
+        let atual = &conta.config;
+        conta.chave.is_empty()
+            || (&atual.chave, atual.economico, &atual.modelo)
+                != (&config.chave, config.economico, &config.modelo)
+    }
+
+    /// Guarda o que muda só a próxima fala.
+    pub fn ajustar(&self, config: &config::Elevenlabs) {
+        let mut conta = self.conta.lock().unwrap_or_else(PoisonError::into_inner);
+        conta.config = config.clone();
+    }
+
+    /// As vozes que já estão na conta.
+    pub fn minhas(&self) -> Vec<Value> {
+        self.conta().fichas
+    }
+
+    /// Uma página do catálogo público da ElevenLabs.
+    pub async fn catalogo(&self, filtros: &[(String, String)]) -> Result<Value, String> {
+        let chave = self.conta().chave;
+        if chave.is_empty() {
+            return Err("ligue a sua conta da ElevenLabs primeiro".into());
+        }
+        let aceitos: Vec<_> = filtros
+            .iter()
+            .filter(|(nome, valor)| FILTROS.contains(&nome.as_str()) && !valor.is_empty())
+            .collect();
+        let pedido = self.cliente.get(format!("{}/v1/shared-voices", site()));
+        let resposta = ler(pedido
+            .query(&[("page_size", "30")])
+            .query(&aceitos)
+            .header("xi-api-key", chave))
+        .await?;
+        let vozes: Vec<Value> = resposta["voices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(da_biblioteca)
+            .collect();
+        Ok(json!({"vozes": vozes, "mais": resposta["has_more"] == true,
+            "total": resposta["total_count"]}))
+    }
+
+    /// Põe uma voz do catálogo na conta, se ainda não estiver, e devolve o
+    /// nome com que o app a chama.
+    pub async fn usar(
+        &self,
+        dono: &str,
+        id: &str,
+        nome: &str,
+        comandos: Sender<Comando>,
+    ) -> Result<String, String> {
+        let conta = self.conta();
+        if let Some(voz) = conta.vozes.iter().find(|v| v.1 == id) {
+            return Ok(voz.0.nome.clone());
+        }
+        if !id_bom(id) || !id_bom(dono) {
+            return Err("essa voz não veio do catálogo".into());
+        }
+        let nome: String = nome.trim().chars().take(80).collect();
+        let endereco = format!("{}/v1/voices/add/{dono}/{id}", site());
+        let pedido = self
+            .cliente
+            .post(endereco)
+            .header("xi-api-key", &conta.chave)
+            .header("Content-Type", "application/json");
+        let resposta = ler(pedido.body(json!({"new_name": nome}).to_string())).await?;
+        let novo = resposta["voice_id"].as_str().unwrap_or(id).to_owned();
+        self.clone().ligar(conta.config, comandos).await;
+        let conta = self.conta();
+        let voz = conta.vozes.iter().find(|v| v.1 == novo);
+        voz.map(|v| v.0.nome.clone())
+            .ok_or_else(|| "a voz entrou na conta, mas não apareceu: aperte Atualizar".into())
+    }
+
+    /// Cria uma voz a partir de gravações. O painel monta o formulário com o
+    /// nome e os arquivos, e ele segue como veio para a ElevenLabs.
+    pub async fn clonar(
+        &self,
+        tipo: &str,
+        formulario: Vec<u8>,
+        comandos: Sender<Comando>,
+    ) -> Result<Value, String> {
+        let conta = self.conta();
+        if conta.chave.is_empty() {
+            return Err("ligue a sua conta da ElevenLabs primeiro".into());
+        }
+        if !tipo.starts_with("multipart/form-data") {
+            return Err("faltam as gravações".into());
+        }
+        // Mandar as gravações demora mais do que uma fala.
+        let pedido = self
+            .cliente
+            .post(format!("{}/v1/voices/add", site()))
+            .timeout(Duration::from_secs(120))
+            .header("xi-api-key", &conta.chave)
+            .header("Content-Type", tipo);
+        let resposta = ler(pedido.body(formulario)).await?;
+        let id = resposta["voice_id"].as_str().unwrap_or_default().to_owned();
+        self.clone().ligar(conta.config, comandos).await;
+        let conta = self.conta();
+        let voz = conta.vozes.iter().find(|v| v.1 == id);
+        Ok(json!({"voz": voz.map(|v| v.0.nome.clone()),
+            "verificar": resposta["requires_verification"] == true}))
     }
 
     /// Se a voz obedece, a risada e o jeito de falar vão escritos no texto.
@@ -171,6 +327,10 @@ impl Eleven {
             "model_id": conta.modelo,
             "voice_settings": {"speed": jeito.velocidade.clamp(0.7, 1.2)},
         });
+        // Sem os dois, a ElevenLabs quase ignora a velocidade.
+        corpo["voice_settings"]["stability"] = json!(conta.config.estabilidade.clamp(0.0, 1.0));
+        corpo["voice_settings"]["similarity_boost"] =
+            json!(conta.config.semelhanca.clamp(0.0, 1.0));
         if conta.modelo != "eleven_multilingual_v2" {
             corpo["language_code"] = json!("pt");
         }
@@ -208,7 +368,10 @@ async fn responder(pedido: RequestBuilder) -> Result<Vec<u8>, String> {
         return Ok(corpo.into());
     }
     let erro: Value = serde_json::from_slice(&corpo).unwrap_or_default();
-    let codigo = erro["detail"]["status"].as_str().unwrap_or_default();
+    let codigo = erro["detail"]["status"]
+        .as_str()
+        .or_else(|| erro["detail"]["code"].as_str())
+        .unwrap_or_default();
     Err(em_portugues(numero, codigo))
 }
 
@@ -218,6 +381,13 @@ fn em_portugues(numero: u16, codigo: &str) -> String {
         (_, "missing_permissions") => {
             "essa chave não tem permissão: ligue Text to Speech e Voices ao criar a chave".into()
         }
+        (_, "voice_limit_reached") => {
+            "a sua conta não aceita mais vozes: apague alguma no site da ElevenLabs".into()
+        }
+        (_, "can_not_use_instant_voice_cloning") => {
+            "o seu plano da ElevenLabs não deixa clonar a voz".into()
+        }
+        (_, "paid_plan_required") => "essa voz do catálogo só fala com um plano pago".into(),
         (401, _) => "a ElevenLabs não aceitou essa chave".into(),
         (402 | 403, _) => "o seu plano da ElevenLabs não deixa usar essa voz".into(),
         (429, _) => "a ElevenLabs está recebendo falas demais: a próxima tenta de novo".into(),
@@ -230,7 +400,7 @@ fn as_vozes(resposta: &Value) -> Vec<(Instalada, String)> {
     let uma = |v: &Value| {
         // O id vira parte de um endereço.
         let id = v["voice_id"].as_str()?;
-        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        if !id_bom(id) {
             return None;
         }
         let voz = Instalada {
@@ -246,19 +416,93 @@ fn as_vozes(resposta: &Value) -> Vec<(Instalada, String)> {
         };
         Some((voz, id.to_owned()))
     };
-    vozes.filter_map(uma).take(MAX_VOZES).collect()
+    let mut lista: Vec<(Instalada, String)> = vozes.filter_map(uma).take(MAX_VOZES).collect();
+    // O app chama a voz pelo nome: dois iguais precisam ficar diferentes.
+    for i in 1..lista.len() {
+        let mut n = 2;
+        let base = lista[i].0.nome.clone();
+        while lista[..i].iter().any(|v| v.0.nome == lista[i].0.nome) {
+            lista[i].0.nome = format!("{base} {n}");
+            n += 1;
+        }
+    }
+    lista
 }
 
-fn escolher_modelo(modelos: &Value, economico: bool) -> &'static str {
-    let tem = |id: &&&str| {
-        let mut l = modelos.as_array().into_iter().flatten();
-        l.any(|m| m["model_id"] == **id && m["can_do_text_to_speech"] != false)
+/// O id vira parte de um endereço.
+fn id_bom(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Só endereços seguros vão para o painel.
+fn endereco(v: &Value) -> &str {
+    v.as_str()
+        .filter(|u| u.starts_with("https://"))
+        .unwrap_or_default()
+}
+
+fn as_minhas(resposta: &Value) -> Vec<Value> {
+    let nomes = as_vozes(resposta);
+    let vozes = resposta["voices"].as_array().into_iter().flatten();
+    let uma = |v: &Value| {
+        let id = v["voice_id"].as_str()?;
+        let nome = &nomes.iter().find(|n| n.1 == id)?.0.nome;
+        let l = &v["labels"];
+        Some(json!({"id": id, "nome": nome.trim_start_matches("ElevenLabs "),
+            "voz": nome, "previa": endereco(&v["preview_url"]), "genero": l["gender"],
+            "idade": l["age"], "sotaque": l["accent"], "lingua": l["language"],
+            "uso": l["use_case"], "categoria": v["category"],
+            "descricao": v["description"], "conta": true}))
     };
-    let (lista, padrao): (&[&'static str], _) = match economico {
+    vozes.filter_map(uma).collect()
+}
+
+fn da_biblioteca(v: &Value) -> Option<Value> {
+    let id = v["voice_id"].as_str().filter(|i| id_bom(i))?;
+    let dono = v["public_owner_id"].as_str().filter(|i| id_bom(i))?;
+    Some(json!({"id": id, "dono": dono, "nome": v["name"].as_str()?.trim(),
+        "previa": endereco(&v["preview_url"]), "genero": v["gender"], "idade": v["age"],
+        "sotaque": v["accent"], "lingua": v["language"], "uso": v["use_case"],
+        "categoria": v["category"], "descricao": v["description"],
+        "usos": v["cloned_by_count"], "custo": v["rate"],
+        "gratis": v["free_users_allowed"]}))
+}
+
+fn os_modelos(modelos: &Value) -> Vec<Modelo> {
+    let lista = modelos.as_array().into_iter().flatten();
+    let um = |m: &Value| {
+        let id = m["model_id"].as_str()?;
+        if m["can_do_text_to_speech"] == false {
+            return None;
+        }
+        let metade = ["turbo", "flash", "conversational"]
+            .iter()
+            .any(|p| id.contains(p));
+        Some(Modelo {
+            id: id.to_owned(),
+            nome: m["name"].as_str().unwrap_or(id).to_owned(),
+            custo: m["model_rates"]["character_cost_multiplier"]
+                .as_f64()
+                .unwrap_or(if metade { 0.5 } else { 1.0 }),
+            obedece: OBEDECEM.contains(&id),
+        })
+    };
+    lista.filter_map(um).collect()
+}
+
+fn escolher_modelo(modelos: &Value, pedido: &str, economico: bool) -> String {
+    let tem = |id: &str| {
+        let mut l = modelos.as_array().into_iter().flatten();
+        l.any(|m| m["model_id"] == id && m["can_do_text_to_speech"] != false)
+    };
+    if !pedido.is_empty() && tem(pedido) {
+        return pedido.to_owned();
+    }
+    let (lista, padrao): (&[&str], _) = match economico {
         true => (&ECONOMICOS, "eleven_flash_v2_5"),
         false => (&EXPRESSIVOS, "eleven_v3"),
     };
-    lista.iter().find(tem).copied().unwrap_or(padrao)
+    lista.iter().find(|id| tem(id)).map_or(padrao, |id| *id).to_owned()
 }
 
 /// Fora do Windows os testes usam um servidor deles.
@@ -281,9 +525,35 @@ mod testes {
         let conta = json!([{"model_id": "eleven_v3", "can_do_text_to_speech": true},
             {"model_id": "eleven_v4", "can_do_text_to_speech": false},
             {"model_id": "eleven_v4_turbo"}]);
-        assert_eq!(escolher_modelo(&conta, false), "eleven_v3");
-        assert_eq!(escolher_modelo(&conta, true), "eleven_v4_turbo");
-        assert_eq!(escolher_modelo(&Value::Null, true), "eleven_flash_v2_5");
+        assert_eq!(escolher_modelo(&conta, "", false), "eleven_v3");
+        assert_eq!(escolher_modelo(&conta, "", true), "eleven_v4_turbo");
+        assert_eq!(escolher_modelo(&Value::Null, "", true), "eleven_flash_v2_5");
+    }
+
+    #[test]
+    fn o_modelo_escolhido_vale_se_a_conta_tiver() {
+        let conta = json!([{"model_id": "eleven_v3"}, {"model_id": "eleven_flash_v2_5",
+            "model_rates": {"character_cost_multiplier": 0.5}}]);
+        assert_eq!(
+            escolher_modelo(&conta, "eleven_flash_v2_5", false),
+            "eleven_flash_v2_5"
+        );
+        assert_eq!(escolher_modelo(&conta, "eleven_v9", false), "eleven_v3");
+        let m = os_modelos(&conta);
+        assert_eq!((m[0].custo, m[1].custo, m[0].obedece), (1.0, 0.5, true));
+    }
+
+    #[test]
+    fn catalogo_so_leva_endereco_e_id_seguros() {
+        let ruim = json!({"voice_id": "a/b", "public_owner_id": "x", "name": "A"});
+        assert!(da_biblioteca(&ruim).is_none());
+        let v = json!({"voice_id": "a1", "public_owner_id": "b2", "name": " A ",
+            "preview_url": "javascript:alert(1)"});
+        let v = da_biblioteca(&v).unwrap_or_default();
+        assert_eq!((v["nome"].as_str(), v["previa"].as_str()), (Some("A"), Some("")));
+        let iguais = json!({"voices": [{"voice_id": "a", "name": "Ana"},
+            {"voice_id": "b", "name": "Ana"}]});
+        assert_eq!(as_vozes(&iguais)[1].0.nome, "ElevenLabs Ana 2");
     }
 
     #[test]

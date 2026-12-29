@@ -610,6 +610,9 @@ impl Motor {
                 "{nome} tirou o pedido"
             }
             Faz::Pular => {
+                if !self.config.musica.pular_pedidas && self.tocando_pedida() {
+                    return Err(Recusa::Diz("música pedida não se pula".into()));
+                }
                 self.mandar_na_musica(crate::musica::Pedido::Proxima, agora)
                     .map_err(Recusa::Diz)?;
                 "Música pulada"

@@ -2473,3 +2473,24 @@ fn sem_zerar_a_contagem_segue_e_o_resumo_fica_so_com_a_live() {
     m.trocar_config("local", local, 5_000).unwrap();
     assert_eq!(m.sessao.numeros_vistos().moedas, 10);
 }
+
+#[test]
+fn escolhidos_vale_ser_de_um_grupo() {
+    let grupos = crate::config::Grupos {
+        moderadores: false,
+        clube: true,
+        nivel: 5,
+        pessoas: vec!["@Leo".into()],
+        ..Default::default()
+    };
+    let m = motor();
+    let mut e = crate::evento::Evento::default();
+    let pode = |e: &crate::evento::Evento| m.pode(crate::config::Quem::Escolhidos, &grupos, e);
+    e.clube = 4;
+    e.origem.moderador = true;
+    assert!(!pode(&e));
+    e.clube = 5;
+    assert!(pode(&e));
+    (e.clube, e.origem.arroba) = (0, "leo".into());
+    assert!(pode(&e));
+}
