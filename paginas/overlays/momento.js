@@ -6,6 +6,7 @@ import { GRANDES, marcoGrande, comecar, desenhar } from '../marcos.js';
 import { bauAtras, bauFrente, cadeado } from '../bau.js';
 import { grandes } from '../cenas-grandes.js';
 import { novas } from '../cenas-novas.js';
+import { reais } from '../cenas-reais.js';
 /* O palco dos alertas. Quem decide a cena, o texto, o som e a duração é o alerta que chega:
      { id, tipo, nome, foto, presente, imagem, imagem_propria, quantidade, moedas, nivel, fim, estilo (a cena), texto, som, volume, opcoes }
    som vazio = som feito em som-cena.js; 'nenhum' = mudo. c.toca (0 a 100) diz se esta página é a que toca.
@@ -72,6 +73,7 @@ export const CENAS = {
     const topo = y - rF - s.tam * .17; if (t < s.Ti) { const a = -1.57 + ent3(p) * 18.85 + t, r = passa(480, rF + s.tam * .17, p), x = X + Math.cos(a) * r, yy = y + Math.sin(a) * r * passa(.55, 1, p); for (let i = 0; i < 2 + s.n / 2; i++) T.por({ x: x + R(-14, 14), y: yy + R(-14, 14), cor: c[i % 3], luz: 1, r: R(12, 34), encolhe: 1, v: R(.3, .8) }); T.figura(s.im, x, yy, s.tam * .42, { ang: t * 5 }); } else inteiro(T, s, t, { y: topo - s.x * 160, k: passa(.9, .52, mola(vai(t, s.Ti, s.Ti + .6))), al });
   }, centro: 300 },
   ...novas({ cores, raioSol, inteiro, X, Y }), ...grandes({ cores, raioSol, inteiro, X, Y }),
+  ...reais({ inteiro }),
 };
 const caraRedonda = im => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.beginPath(); g.arc(120, 120, 118, 0, 7); g.clip(); const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); g.beginPath(); g.arc(120, 120, 114, 0, 7); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); return c; };
 export const frase = (t, a) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => ({ presente: nomePresente(a.presente), nome: a.nome, quantidade: num(a.quantidade), moedas: num(a.moedas), curtidas: num(a.curtidas) })[k] ?? '');
@@ -95,7 +97,7 @@ export default {
     const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - Date.now()) / 1000 : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (a.tipo === 'presente' || !rosto ? caixaPresente : caraRedonda(rosto));
     s = n._s = { a: { ...a }, n: nv, cena, Ti, t: 0, x: 0, k: 0, fim: Math.max(Ti + .8, dura - SAI), im: figura, foto: rosto, C: (c.o.coresdele && im && paleta(im)) || [c.o.cor, c.o.cor2], cor: c.o.cor, letra: c.o.letra, tam: (cena === CENAS.toque ? 250 : 300) + nv * 42, q: c.o.quanto / 100, tremor: c.o.tremor / 100, clarao: c.o.clarao / 60, pulso: 0, bate: 0, feito: new Set(), uma(id, em, f) { if (s.t >= em && !s.feito.has(id)) { s.feito.add(id); f(); } } };
     const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', ''); d.querySelector('.moedas').hidden = !c.o.moedas || !a.moedas;
-    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (!s.mudo) Som.subida(Ti, nv); n._t.rodar();
+    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (!s.mudo && !cena.trilha) Som.subida(Ti, nv); n._t.rodar();
   },
   largar(n) { n._t.largar(); },
 };
@@ -110,7 +112,7 @@ function bate(n, c, s, a) {
 function quadro(n, c, dt) {
   const s = n._s, T = n._t, { g } = T; s.t += dt; s.k++; s.pulso *= Math.exp(-dt * 7); if (s.t >= s.fim) { if (!s.x) { s.feito.delete('suga'); n.querySelector('.dizer').classList.add('sai'); n.querySelector('.combo').hidden = true; s.mudo || Som.saindo(s.n); } s.x = lim((s.t - s.fim) / SAI, .0001); }
   if (s.n > 2 && c.o.escurece) { const v = c.o.escurece / 100 * vai(s.t, 0, s.Ti) * (1 - s.x) * (s.n > 3 ? 1 : .7); g.globalAlpha = v; const L = luzEscura(); g.drawImage(L, 0, 0, 1080, 1080); g.globalAlpha = 1; }
-  s.uma('climax', s.Ti, () => { s.cena.suave || estoura(T, s, X, s.cena.centro || Y); const d = n.querySelector('.dizer'); d.hidden = false; if (!s.mudo) s.a.som ? Som.arquivo(s.a.som, c.fonteDoSom) : Som.impacto(s.n); if ((s.a.quantidade || 1) > 1) { const b = n.querySelector('.combo'); b.hidden = false; txt(b, 'b', '×' + num(s.a.quantidade)); } });
+  s.uma('climax', s.Ti, () => { s.cena.suave || estoura(T, s, X, s.cena.centro || Y); const d = n.querySelector('.dizer'); d.hidden = false; if (!s.mudo) s.a.som ? Som.arquivo(s.a.som, c.fonteDoSom) : s.cena.trilha || Som.impacto(s.n); if ((s.a.quantidade || 1) > 1) { const b = n.querySelector('.combo'); b.hidden = false; txt(b, 'b', '×' + num(s.a.quantidade)); } });
   if (s.n > 4 && !s.x && !s.cena.suave) s.uma('segundo', s.Ti + 1.5, () => { T.clarao = .7 * s.clarao; T.treme = 22 * s.tremor; for (let i = 0; i < 4; i++) T.anel(X, Y, 480 + i * 90, i % 2 ? '#fff' : s.C[1], 34, .8, i * .12); T.chuva(60 * s.q); T.chuva(16 * s.q, s.im); s.mudo || Som.impacto(4); });
   if (s.n > 2 && s.t > s.Ti && !s.x && s.k % (9 - s.n) === 0) T.brasas(X, Y + s.tam * .5, 380, 1, cores(s));
   if (s.t > s.Ti + .15 && s.a.moedas) { const q = sai3(vai(s.t, s.Ti + .15, s.Ti + .5 + s.n * .25)), v = Math.round(s.a.moedas * q); if (v !== s.v) { s.v = v; txt(n, '.moedas', num(v)); if (!s.mudo && q < 1 && s.k % 4 === 0 && s.n > 1) Som.tique(s.k); } }

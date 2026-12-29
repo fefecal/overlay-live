@@ -49,11 +49,19 @@ const contando = new Set(); let batida;
 const bater = () => { batida = contando.size && setTimeout(() => { contando.forEach(f => f()); bater(); }, 1000 - Date.now() % 1000); };
 
 const PARADA = new CSSStyleSheet(); PARADA.replaceSync(':host([data-parada]) *,:host([data-parada]) *::before,:host([data-parada]) *::after{animation-play-state:paused!important}');
+/* título comprido encolhe até caber na caixa e na peça; só depois disso corta com reticências */
+function cabeTitulos(no) {
+  for (const e of no.querySelectorAll('.tit')) {
+    const letras = e.querySelector('.liso,.metal'); e.style.fontSize = ''; if (letras) letras.style.zoom = ''; if (!e.clientWidth) continue;
+    const r = e.getBoundingClientRect(), p = no.getBoundingClientRect(), dentro = e.scrollWidth > e.clientWidth + 1 ? e.clientWidth / e.scrollWidth : 1, fora = r.width && p.width ? (r.width - Math.max(0, r.right - p.right - 1) - Math.max(0, p.left - r.left - 1)) / r.width : 1, k = Math.min(dentro, fora);
+    if (k < .995) { const q = Math.max(.45, k * .96); if (letras) letras.style.zoom = q; else e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * q + 'px'; }
+  }
+}
 export function montar(overlay, mod, estado, conversa = []) {
   const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); const base = estado.painel ? [...mod.folhas, PARADA] : mod.folhas; let deTema = ''; raiz.adoptedStyleSheets = base;
   let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
   const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
-  const pintar = () => { brilhar(no, o); mod.pintar?.(no, c); brilhar(no, o); no.classList.toggle('semcx', o.caixa_t === false); no.classList.toggle('tarja', o.tarja !== false); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); };
+  const pintar = () => { brilhar(no, o); mod.pintar?.(no, c); brilhar(no, o); no.classList.toggle('semcx', o.caixa_t === false); no.classList.toggle('tarja', o.tarja !== false); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); cabeTitulos(no); const n = no; requestAnimationFrame(() => cabeTitulos(n)); document.fonts?.ready.then(() => cabeTitulos(n)); clearTimeout(n._cabeTit); n._cabeTit = setTimeout(() => cabeTitulos(n), 600); };
   function atualizar(novo) {
     overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes }; mod.acertar?.(o, novo.opcoes || {});
     const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));

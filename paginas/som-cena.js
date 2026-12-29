@@ -81,3 +81,27 @@ const EFEITOS = {
   grau: (c, t, n) => [0, 2, 4].forEach((x, i) => nota(c, tom(x + n * 3), t + i * .05, .12, .5, 'triangle')),
 };
 export function efeito(nome, d = 1) { const c = liga(); if (c) EFEITOS[nome](c, c.currentTime + .01, d); }
+
+/* ---------- trilhas das cenas que cuidam do próprio som (cena.trilha) ---------- */
+/* sino: parciais fora da série, como metal ou cristal de verdade */
+const sino = (c, t, f, pico, cai) => [[1, 1], [2.76, .45], [5.4, .18], [8.9, .07]].forEach(([k, a]) => nota(c, f * k, t, pico * a, cai / Math.sqrt(k), 'sine', .003));
+const corda = (c, t, f, pico, cai = .9) => { nota(c, f, t, pico, cai, 'triangle', .003); nota(c, f * 3, t, pico * .18, cai * .25, 'sine', .002); banda(c, 'bandpass', f * 6, f * 3, t, .05, pico * .5, .002); };
+const manto = (c, t, fs, dura, pico, sobe, abre = 2400) => fs.forEach(f => { for (const x of [.996, 1.004]) banda(c, 'lowpass', 380, abre, t, dura, pico, sobe, f * x); });
+const gota = (c, t, f, pico) => { const o = nota(c, f, t, pico, .22, 'sine', .004); o.frequency.exponentialRampToValueAtTime(f * 2.6, t + .09); };
+const respingo = (c, t, f = 1) => { banda(c, 'bandpass', 2400, 500, t, .45, .3 * f, .004); banda(c, 'highpass', 3800, 7000, t + .03, .6, .1 * f, .02); nota(c, 110, t, .3 * f, .25).frequency.exponentialRampToValueAtTime(52, t + .2); for (let i = 0; i < 7; i++) gota(c, t + .08 + i * .055 + Math.random() * .04, 500 + Math.random() * 900, .045 * f); };
+Object.assign(EFEITOS, {
+  /* árvore de luz: a semente assobia, cai, a árvore sobe com madeira e sininhos, e floresce */
+  semente: (c, t, d) => { const o = nota(c, 1560, t + .08, .07, d - .1, 'sine', d * .5); o.frequency.exponentialRampToValueAtTime(390, t + d); banda(c, 'bandpass', 3000, 700, t, d, .07, d * .7); },
+  gota: (c, t) => { gota(c, t, 420, .4); gota(c, t + .14, 640, .16); nota(c, 90, t, .4, .7).frequency.exponentialRampToValueAtTime(44, t + .5); [0, 3, 5].forEach((n, i) => sino(c, t + .1 + i * .16, tom(n, 392), .07, 1.8)); },
+  cresce: (c, t, d) => { manto(c, t, [65.4, 98, 130.8, 164.8], d + .3, .03, d * .85); for (let i = 0; i < 11; i++) { const q = t + d * (.05 + i * .06 + Math.random() * .03); banda(c, 'bandpass', 380 + Math.random() * 500, 180, q, .12, .2, .006); } for (let i = 0; i < 30; i++) { const u = i / 30; sino(c, t + d * (.3 + .68 * u ** .7), tom(3 + (i % 9) + (i >> 3), 523.25), .012 + u * .022, .7); } },
+  florada: (c, t) => { manto(c, t, [130.8, 196, 261.6, 329.6, 392], 2, .034, .12); manto(c, t + 1.7, [174.6, 220, 261.6, 349.2, 440], 1.8, .03, .3); manto(c, t + 3.2, [130.8, 196, 261.6, 392, 523.3], 2.2, .03, .3); nota(c, 65, t, .5, 2).frequency.exponentialRampToValueAtTime(40, t + 1.5); for (let i = 0; i < 16; i++) corda(c, t + i * .055, tom(i, 261.6), .1, 1.1); for (let i = 0; i < 9; i++) sino(c, t + .9 + i * .34, tom(5 + (i * 7) % 9, 523.25), .045, 1.6); banda(c, 'bandpass', 600, 2400, t, 3.6, .07, .9); },
+  /* astrolábio: cada engrenagem trava com um tom, o relógio acelera, e o gongo abre */
+  trava: (c, t, i) => { banda(c, 'bandpass', 3400, 1400, t, .09, .3, .002); nota(c, 190 - i * 8, t, .28, .16, 'square').frequency.exponentialRampToValueAtTime(60, t + .12); sino(c, t + .02, tom(i, 293.7), .085, 1.3); },
+  relogio: (c, t, d) => { manto(c, t, [73.4, 110, 146.8], d + .2, .028, d * .9, 1700); for (let q = .3, p = .36; q < d; q += p, p = Math.max(.06, p * .92)) { nota(c, (q * 7 | 0) % 2 ? 2300 : 1800, t + q, .045, .035, 'square', .001); banda(c, 'highpass', 5000, 7000, t + q, .02, .08, .001); } banda(c, 'bandpass', 220, 3600, t + d * .45, d * .55, .13, d * .5); },
+  abreceu: (c, t) => { sino(c, t, 98, .3, 4.5); sino(c, t, 146.8, .16, 3.6); nota(c, 73, t, .6, 2).frequency.exponentialRampToValueAtTime(36, t + 1.4); banda(c, 'lowpass', 5200, 200, t, 1, .3, .004); manto(c, t + .05, [146.8, 220, 293.7, 370, 440], 2.4, .032, .3); manto(c, t + 2.1, [196, 246.9, 293.7, 392, 493.9], 1.6, .03, .4); manto(c, t + 3.4, [146.8, 220, 293.7, 440, 587.3], 2, .028, .4); for (let i = 0; i < 20; i++) sino(c, t + .25 + i * .17, tom([0, 2, 4, 7, 9][i % 5] + (i % 3) * 2, 587.3), .034, 1.1); },
+  /* lago das carpas: água e cordas, o salto, o lótus abrindo */
+  lago: (c, t, d) => { banda(c, 'lowpass', 500, 900, t, d, .07, 1); manto(c, t, [98, 146.8, 196], d, .016, d * .6, 1200); [0, 2, 4, 2, 5, 4, 7, 5, 9, 7, 10, 12].forEach((n, i) => corda(c, t + .35 + i * (d - .9) / 12, tom(n, 261.6), .1 + i * .006, 1.2)); for (let i = 0; i < 9; i++) gota(c, t + .4 + Math.random() * (d - 1), 700 + Math.random() * 900, .03); },
+  salto: (c, t) => { respingo(c, t, .9); banda(c, 'bandpass', 400, 2600, t, .6, .12, .4); },
+  mergulho: (c, t) => { respingo(c, t, 1.1); respingo(c, t + .11, .7); },
+  lotus: (c, t) => { sino(c, t, 130.8, .2, 4); nota(c, 65, t, .45, 1.8).frequency.exponentialRampToValueAtTime(40, t + 1.4); manto(c, t, [130.8, 196, 246.9, 329.6, 392], 2.2, .03, .35); manto(c, t + 1.9, [174.6, 220, 261.6, 329.6, 440], 1.8, .028, .4); manto(c, t + 3.4, [130.8, 196, 261.6, 392, 523.3], 2, .028, .4); for (let i = 0; i < 24; i++) corda(c, t + .1 + i * .09 + (i > 11 ? .7 : 0), tom(i < 12 ? i : 23 - i, 261.6), .075, 1); for (let i = 0; i < 7; i++) sino(c, t + 1 + i * .5, tom(7 + (i * 3) % 7, 523.25), .03, 1.4); },
+});
