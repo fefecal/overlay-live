@@ -38,6 +38,8 @@ pub struct Config {
     /// Animação guardada em cada presente, pelo endereço da imagem. Quem conhece
     /// os campos são as páginas.
     pub mimos: BTreeMap<String, Value>,
+    /// Nomes dos presentes marcados com estrela na tela Presentes.
+    pub presentes_favoritos: Vec<String>,
     pub teclas: Teclas,
     pub obs: Obs,
     pub metas: Vec<MetaDaTela>,
@@ -80,6 +82,7 @@ impl Default for Config {
             overlays: Vec::new(),
             biblioteca: Biblioteca::default(),
             mimos: BTreeMap::new(),
+            presentes_favoritos: Vec::new(),
             teclas: Teclas::default(),
             obs: Obs::default(),
             metas: Vec::new(),
@@ -252,11 +255,20 @@ impl Config {
                 self.biblioteca = nova;
                 Ok(())
             }
+            "presentes_favoritos" => {
+                let mut novos: Vec<String> = Vec::new();
+                ler(&mut novos, valor)?;
+                if novos.len() > 3000 || novos.iter().any(|n| n.len() > 200) {
+                    return Err("favoritos demais".into());
+                }
+                self.presentes_favoritos = novos;
+                Ok(())
+            }
             "mimos" => {
                 let mut novos: BTreeMap<String, Value> = BTreeMap::new();
                 ler(&mut novos, valor)?;
                 let grande = |(k, v): (&String, &Value)| k.len() > 600 || v.to_string().len() > 300;
-                if novos.len() > 600 || novos.iter().any(grande) {
+                if novos.len() > 3000 || novos.iter().any(grande) {
                     return Err("animações demais nos presentes".into());
                 }
                 self.mimos = novos;

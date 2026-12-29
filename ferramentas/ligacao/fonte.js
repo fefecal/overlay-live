@@ -60,6 +60,7 @@ const daqui = (nome, v) => { try { if (v === undefined) return JSON.parse(localS
 export function ler(nome, padrao) {
   if (nome === 'meus') return config.overlays.length || daqui('comecou') ? structuredClone(config.overlays) : padrao; // quem apagou tudo não recebe os iniciais de novo
   if (nome === 'mimos') return structuredClone(config.mimos || {});
+  if (nome === 'presentes_favoritos') return [...(config.presentes_favoritos || [])];
   if (nome === 'alertas') { const { ativo, ...resto } = config.alertas; return ativo ? structuredClone(resto) : padrao; }
   if (nome === 'ajustes') return { ...padrao, ...daqui('ajustes'), zerarLive: config.local.zerar_a_cada_live !== false, volume: config.local.volume, favoritos: [...config.biblioteca.favoritos], volumes: { ...config.biblioteca.volumes } };
   return daqui(nome) ?? padrao;
@@ -67,6 +68,7 @@ export function ler(nome, padrao) {
 export function guardar(nome, v) {
   if (nome === 'meus') { daqui('comecou', true); return gravar('overlays', v); }
   if (nome === 'mimos') return gravar('mimos', v);
+  if (nome === 'presentes_favoritos') return gravar('presentes_favoritos', v);
   if (nome === 'alertas') return gravar('alertas', { ...v, ativo: true });
   if (nome === 'ajustes') {
     const { volume, favoritos, volumes, zerarLive = true, ...resto } = v; daqui('ajustes', resto);

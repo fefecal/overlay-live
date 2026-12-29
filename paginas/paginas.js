@@ -14,6 +14,7 @@ import { criarComunidadeTela } from './comunidade.js';
 import { criarJogosTela } from './jogos.js';
 import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
 import { ANIMACOES, EFEITOS, tem, vigiar } from './mimo-anim.js';
+import { Lives } from './fonte.js';
 import { testesNoObs } from './ligacao.js';
 import { abrirSite, enviar, NoObs, Exemplo, ler, guardar, catalogo, presentes, tocar, nomeVm, Voicemod, pararSom, meusSons, carregarMeusSons, enviarSom, mudarSom, apagarSom } from './fonte.js';
 /* Alertas, Presentes, Sons e o simulador. k traz os ajudantes do painel.js. */
@@ -43,15 +44,19 @@ export function criarPaginas(k) {
   /* ---------- Escolhas ---------- */
   function janela(titulo, corpo, cls = '') { const d = h('dialog.janela' + cls, { 'aria-label': titulo }, h('div.linha', null, h('h2', null, titulo), soIcone('Fechar', 'fechar', () => d.close())), corpo); d.addEventListener('close', () => { d.remove(); pararSom(); }); d.addEventListener('click', e => { if (e.target === d) d.close(); }); document.body.append(d); d.showModal(); return d; }
   const FAIXAS = [['Todos', 0, 1e9], ['Até 9', 0, 9], ['10 a 99', 10, 99], ['100 a 999', 100, 999], ['1.000 a 9.999', 1000, 9999], ['10.000 ou mais', 10000, 1e9]];
+  /* favoritos vêm sempre na frente; "mais recebidos" soma o que chegou nas lives guardadas */
+  const favs = new Set(ler('presentes_favoritos', []));
+  const favoritar = n => { favs.has(n) ? favs.delete(n) : favs.add(n); guardar('presentes_favoritos', [...favs]); };
+  const recebidos = async () => { const soma = {}; for (const l of await Lives.listar().catch(() => [])) for (const x of l.presentes || []) soma[x.nome] = (soma[x.nome] || 0) + x.quantidade; return soma; };
   function grade(aoTocar, { marca, menu } = {}) { // catálogo com busca, faixa e ordem, igual na página e na escolha
-    const g = h('div.mimos'), conta = h('span.conta-p'), est = { q: '', f: 0, o: 'barato' }, abas = h('div.abas', { role: 'group', 'aria-label': 'Faixa de preço' });
+    const g = h('div.mimos'), conta = h('span.conta-p'), est = { q: '', f: 0, o: 'barato', fav: false, rec: {} }, abas = h('div.abas', { role: 'group', 'aria-label': 'Faixa de preço' });
     const pintar = () => {
-      abas.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === est.f)); const [, a, b] = FAIXAS[est.f], q = semAcento(est.q.trim()); let l = lista.filter(p => p.moedas >= a && p.moedas <= b && (!q || semAcento(p.nome + ' ' + nomePresente(p.nome)).includes(q) || String(p.moedas) === q.replace(/\D/g, '')));
-      l = [...l].sort((x, y) => est.o === 'nome' ? nomePresente(x.nome).localeCompare(nomePresente(y.nome)) : est.o === 'caro' ? y.moedas - x.moedas : x.moedas - y.moedas); if (est.o === 'meus') l = l.filter(p => cfg.presentes[p.nome]); conta.textContent = l.length === 1 ? '1 presente' : num(l.length) + ' presentes';
-      const cM = (e, p) => menu ? comMenu(e, () => menu(p), nomePresente(p.nome)) : e; g.replaceChildren(...l.map(p => cM(h('button.mimo' + (cfg.presentes[p.nome] ? '.tem' : ''), { type: 'button', 'data-p': p.nome, 'aria-pressed': marca?.() === p.nome, onclick: () => { aoTocar(p); g.querySelectorAll('.mimo').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === marca?.())); } }, desenho(p), h('b', null, nomePresente(p.nome)), h('small', null, num(p.moedas))), p))); if (!l.length) g.append(h('p.nada', null, est.o === 'meus' ? 'Nenhum presente tem animação própria ainda.' : 'Nenhum presente com esse nome ou preço.'));
+      abas.querySelectorAll('button:not(.favs)').forEach((b, i) => b.setAttribute('aria-pressed', i === est.f)); abas.querySelector('.favs').setAttribute('aria-pressed', est.fav); const [, a, b] = FAIXAS[est.f], q = semAcento(est.q.trim()); let l = lista.filter(p => p.moedas >= a && p.moedas <= b && (!q || semAcento(p.nome + ' ' + nomePresente(p.nome)).includes(q) || String(p.moedas) === q.replace(/\D/g, '')));
+      l = [...l].sort((x, y) => est.o === 'nome' ? nomePresente(x.nome).localeCompare(nomePresente(y.nome)) : est.o === 'caro' ? y.moedas - x.moedas : x.moedas - y.moedas); if (est.o === 'meus') l = l.filter(p => cfg.presentes[p.nome]); if (est.o === 'mais') l = l.filter(p => est.rec[p.nome]).sort((x, y) => est.rec[y.nome] - est.rec[x.nome]); if (est.fav) l = l.filter(p => favs.has(p.nome)); if (est.o !== 'mais') l.sort((x, y) => favs.has(y.nome) - favs.has(x.nome)); conta.textContent = l.length === 1 ? '1 presente' : num(l.length) + ' presentes';
+      const cM = (e, p) => menu ? comMenu(e, () => menu(p), nomePresente(p.nome)) : e; g.replaceChildren(...l.map(p => cM(h('div.mimo-cx', null, h('button.mimo' + (cfg.presentes[p.nome] ? '.tem' : ''), { type: 'button', 'data-p': p.nome, 'aria-pressed': marca?.() === p.nome, onclick: () => { aoTocar(p); g.querySelectorAll('.mimo').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === marca?.())); } }, desenho(p), h('b', null, nomePresente(p.nome)), h('small', null, num(p.moedas)), est.o === 'mais' && h('small.rec', null, num(est.rec[p.nome]) + (est.rec[p.nome] === 1 ? ' recebido' : ' recebidos'))), h('button.fav', { type: 'button', 'aria-pressed': favs.has(p.nome), 'aria-label': 'Favorito: ' + nomePresente(p.nome), title: favs.has(p.nome) ? 'Tirar dos favoritos' : 'Favoritar', onclick() { favoritar(p.nome); pintar(); } }, ic('estrela'))), p))); if (!l.length) g.append(h('p.nada', null, est.fav ? 'Nenhum favorito aqui. Toque na estrela de um presente.' : est.o === 'mais' ? 'Nenhum presente recebido nas lives guardadas ainda.' : est.o === 'meus' ? 'Nenhum presente tem animação própria ainda.' : 'Nenhum presente com esse nome ou preço.'));
     };
-    abas.append(...FAIXAS.map(([n], i) => h('button', { type: 'button', onclick() { est.f = i; pintar(); } }, n)));
-    const barra = h('div.barra.livre', null, abas, h('label.busca', null, ic('busca'), h('input', { type: 'search', placeholder: 'Nome ou preço', 'aria-label': 'Buscar presente', oninput: e => { est.q = e.target.value; pintar(); } })), h('select.sel', { 'aria-label': 'Ordem', onchange: e => { est.o = e.target.value; pintar(); } }, [['barato', 'Mais baratos'], ['caro', 'Mais caros'], ['nome', 'Por nome'], ['meus', 'Com animação própria']].map(([v, n]) => h('option', { value: v }, n))));
+    abas.append(...FAIXAS.map(([n], i) => h('button', { type: 'button', onclick() { est.f = i; pintar(); } }, n)), h('button.favs', { type: 'button', onclick() { est.fav = !est.fav; pintar(); } }, ic('estrela'), 'Favoritos'));
+    const barra = h('div.barra.livre', null, abas, h('label.busca', null, ic('busca'), h('input', { type: 'search', placeholder: 'Nome ou preço', 'aria-label': 'Buscar presente', oninput: e => { est.q = e.target.value; pintar(); } })), h('select.sel', { 'aria-label': 'Ordem', onchange: async e => { est.o = e.target.value; if (est.o === 'mais') { est.rec = await recebidos(); } pintar(); } }, [['barato', 'Mais baratos'], ['mais', 'Mais recebidos'], ['caro', 'Mais caros'], ['nome', 'Por nome'], ['meus', 'Com animação própria']].map(([v, n]) => h('option', { value: v }, n))));
     pronto.then(pintar); return { el: h('div', null, barra, conta, g), pintar };
   }
   const escolherPresente = f => { const d = janela('Escolher presente', grade(p => { d.close(); f(p); }).el, '.larga'); };
@@ -161,6 +166,12 @@ export function criarPaginas(k) {
   const mimos = ler('mimos', {}); Exemplo.porMimos(mimos);
   const guardarMimos = () => { guardar('mimos', mimos); Exemplo.porMimos(mimos); };
   function animar(p, depois) { janela('Animar ' + nomePresente(p.nome), animacaoDe(p), '.anim-jan').addEventListener('close', depois); }
+  function emTodos(p, escolha) {
+    const alvos = lista.filter(g => g.imagem && g.imagem !== p.imagem), k = v => tem(v) ? JSON.stringify([v.a, v.fx, v.c, v.v]) : '', outros = alvos.filter(g => tem(mimos[g.imagem]) && k(mimos[g.imagem]) !== k(escolha)).length;
+    const trocar = () => { const antes = { ...mimos }; for (const g of alvos) tem(escolha) ? mimos[g.imagem] = { ...escolha, fx: [...escolha.fx] } : delete mimos[g.imagem]; guardarMimos(); document.querySelector('dialog.anim-jan')?.close(); avisar(tem(escolha) ? `Animação de ${nomePresente(p.nome)} em todos os presentes.` : 'Todos os presentes sem animação.', () => { for (const c in mimos) delete mimos[c]; Object.assign(mimos, antes); guardarMimos(); }); };
+    if (!outros) return trocar();
+    const d = janela('Trocar em todos?', h('div.anim-conf', null, h('p', null, outros === 1 ? '1 presente já tem animação própria e vai ser trocada.' : `${num(outros)} presentes já têm animação própria e vão ser trocadas.`), h('div.linha', null, botao('Cancelar', 'fechar', () => d.close()), botao('Trocar em todos', 'presentes', () => { d.close(); trocar(); }, '.forte'))));
+  }
   function animacaoDe(p) {
     const x = () => mimos[p.imagem] || { a: '', fx: [], c: '', v: 1 }, caixa = h('section.anim-p'), palco = h('div.anim-ver'), raiz = palco.attachShadow({ mode: 'open' }), olho = vigiar(raiz, () => mimos);
     raiz.append(h('style', null, ':host{display:grid;place-items:center;position:relative}img{width:128px;height:128px;object-fit:contain}'), h('img', { src: p.imagem, alt: nomePresente(p.nome) }));
@@ -170,7 +181,8 @@ export function criarPaginas(k) {
     const cor = h('input', { type: 'color', 'aria-label': 'Cor do efeito', value: x().c || '#ffb23e', oninput: () => mudar({ c: cor.value }) }), vel = h('input', { type: 'range', min: .5, max: 2, step: .1, 'aria-label': 'Velocidade', value: x().v || 1, oninput: () => mudar({ v: +vel.value }) }), vv = h('output');
     const limpar = botao('Deixar sem animação', 'desfazer', () => { delete mimos[p.imagem]; guardarMimos(); olho.passar(); cor.value = '#ffb23e'; vel.value = 1; marcar(); });
     const marcar = () => { const y = x(); A.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === y.a)); F.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', y.fx.includes(b.dataset.k))); vv.textContent = String(y.v || 1).replace('.', ',') + '×'; limpar.disabled = !tem(y); };
-    caixa.append(h('div.anim-esq', null, palco, h('p.dica', null, 'Fica guardada neste presente e vale onde a figura dele aparece nos overlays.'), limpar), h('div.anim-dir', null, h('h4', null, 'Movimento'), A, h('h4', null, 'Efeitos'), F, h('div.campo', null, h('span', null, 'Cor do efeito'), cor), h('div.campo.larga', null, h('span', null, 'Velocidade'), vv, vel))); marcar(); requestAnimationFrame(olho.passar); return caixa;
+    const todos = botao('Usar em todos os presentes', 'presentes', () => emTodos(p, x()));
+    caixa.append(h('div.anim-esq', null, palco, h('p.dica', null, 'Fica guardada neste presente e vale onde a figura dele aparece nos overlays.'), todos, limpar), h('div.anim-dir', null, h('h4', null, 'Movimento'), A, h('h4', null, 'Efeitos'), F, h('div.campo', null, h('span', null, 'Cor do efeito'), cor), h('div.campo.larga', null, h('span', null, 'Velocidade'), vv, vel))); marcar(); requestAnimationFrame(olho.passar); return caixa;
   }
 
   /* ---------- Sons: a mesa, o que toca em cada alerta, os da pessoa e a biblioteca ---------- */

@@ -14,7 +14,7 @@ use crate::falas::sem_acento;
 const MAX_PESSOAS: usize = 20_000;
 const POR_PAGINA: usize = 50;
 const MAX_EXTRATO: usize = 2_000;
-const NO_TOP: usize = 10;
+const NO_TOP: usize = 23;
 /// Quem fica mais que isto sem comentar saiu da conversa.
 const CONVERSA_MS: u64 = 300_000;
 const ENTRE_COMENTARIOS_MS: u64 = 10_000;

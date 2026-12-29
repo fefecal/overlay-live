@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::evento::Evento;
 
-pub const TOP: usize = 10;
+pub const TOP: usize = 23;
 const MAX_MOMENTOS: usize = 30;
 const MAX_CURVA: usize = 720;
 const MAX_AGRADECER: usize = 100;
@@ -450,8 +450,8 @@ mod testes {
         r.somar("fora", "Fora", None, 5);
         assert!(!r.top.iter().any(|c| c.usuario == "fora"));
         // Soma aos 5 que ele já tinha.
-        r.somar("fora", "Fora", None, 20);
-        assert_eq!((r.top[0].usuario.as_str(), r.top[0].valor), ("fora", 25));
+        r.somar("fora", "Fora", None, 20 + TOP as u64);
+        assert_eq!((r.top[0].usuario.as_str(), r.top[0].valor), ("fora", 25 + TOP as u64));
         assert_eq!(r.top.len(), TOP);
     }
 }

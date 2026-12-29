@@ -39,3 +39,7 @@ li{position:relative;display:flex;align-items:center;gap:18px;height:88px;font-s
 /* escolhas da pessoa: sem foto, número do lugar, sem fogo e cores de medalha nos temas */
 .sem-foto .rosto-c{display:none!important}.f-medalhas.sem-foto li{grid-template-columns:0 auto 1fr}.f-medalhas.com-num li>.pos{display:grid!important;place-items:center;position:absolute;left:0;bottom:8px;z-index:2;width:36px;height:36px;border-radius:50%;background:var(--m2);color:var(--mc);box-shadow:0 0 0 3px var(--mc);font-size:22px;line-height:1}.f-medalhas.com-num.sem-foto li{grid-template-columns:44px auto 1fr}.f-medalhas.com-num.sem-foto li>.pos{bottom:auto;top:40px}
 .por-lugar .pos{color:#14171e!important;background:var(--lug)!important}.por-lugar:is(.f-lista,.f-trono):not(.e-estadio) .pos{height:1.35em;line-height:1.35em;border-radius:min(var(--cantos),10px)}.por-lugar .cara{box-shadow:0 0 0 4px var(--lug)!important}.por-lugar.f-podio .degrau{background:var(--lug)!important;color:#14171e!important}
+
+/* desfile do 4º em diante */
+.desfile{overflow:hidden}.desfile.gira{-webkit-mask:linear-gradient(#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(#0000,#000 14%,#000 86%,#0000)}.desfile.gira ol{animation:desfila var(--volta,20s) linear infinite;will-change:transform}@keyframes desfila{to{transform:translateY(-50%)}}
+.e-vidro.f-lista .desfile li,.e-impacto.f-lista .desfile li{margin:0 0 10px}
