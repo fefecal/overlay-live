@@ -1,6 +1,6 @@
 import { comMenu, maisDe, botoesDe } from './menu.js';
 import { h, num, nomePresente } from './peca.js';
-import { Contadores, Exemplo, Mesa, Vivo, Voz } from './fonte.js';
+import { Contadores, Dinamicas, Exemplo, Mesa, Vivo, Voz } from './fonte.js';
 /* Ao vivo: o que fica aberto enquanto a pessoa joga. Três colunas, quem falta agradecer e os botões de emergência. */
 export function criarAoVivo(k, { campoNumeros, dinamicas }) {
   const { ic, botao, soIcone, avisar, cabeca } = k; let quais = 'tudo', pequena = false;
@@ -19,9 +19,19 @@ export function criarAoVivo(k, { campoNumeros, dinamicas }) {
     const mesa = h('div.av-mesa'), porMesa = () => mesa.replaceChildren(...Mesa.ler().slice(0, 12).map(b => h('button', { type: 'button', style: `--c:${b.cor}`, onclick: () => Mesa.tocar(b.id).catch(e => avisar(e?.message || 'Não deu para tocar esse som.')) }, b.nome)), soIcone('Parar todos os sons', 'parar', () => Mesa.parar())); porMesa();
     const tam = botao('', 'tela', () => { pequena = !pequena; document.body.classList.toggle('av-pequena', pequena); Vivo.compacto?.(pequena); tam.lastChild.textContent = pequena ? 'Janela inteira' : 'Janela pequena'; }); tam.append(h('span', null, pequena ? 'Janela inteira' : 'Janela pequena'));
     const conta = h('div.av-conta'), porConta = () => conta.replaceChildren(...Contadores.ler().slice(0, 6).map(c => h('span', null, soIcone('Tirar de ' + c.nome, 'menos', () => Contadores.mudar(c.id, -(c.passo || 1))), h('small', null, c.nome), h('b', null, num(c.valor)), soIcone('Somar em ' + c.nome, 'mais', () => Contadores.mudar(c.id, c.passo || 1))))); porConta(); const largaC = Contadores.escutar(() => conta.isConnected ? porConta() : conta._foi && largaC()); requestAnimationFrame(() => { conta._foi = 1; });
+    /* pedidos de música à espera do sim; a faixa some quando não há nenhum */
+    const pedidos = h('section.cartao.av-pedidos', { hidden: true, 'aria-label': 'Pedidos de música para aprovar' }); let visto = '';
+    const porPedidos = () => {
+      const esperam = (Dinamicas.agora('musica')?.fila || []).filter(x => !x.aprovado), agoraE = JSON.stringify(esperam.map(x => [x.id, x.estado, x.achada?.titulo])); if (agoraE === visto) return; visto = agoraE; pedidos.hidden = !esperam.length; if (!esperam.length) return pedidos.replaceChildren();
+      const linha = x => { const a = x.achada, ruim = ['nao_achei', 'erro'].includes(x.estado), nome = a?.titulo || x.texto, sim = () => Dinamicas.acao('musica_aprovar', { id: x.id }), nao = () => Dinamicas.acao('musica_tirar', { id: x.id });
+        return comMenu(h('li', null, a?.capa ? h('img', { src: a.capa, alt: '', loading: 'lazy' }) : h('span.semimg', null, ic('musica')), h('p', null, h('b', null, nome), h('small', null, [a?.artista, 'pediu ' + x.nome, ruim && (x.motivo || 'Não achei')].filter(Boolean).join(', '))),
+          ruim ? botao('Ver', 'externo', () => { location.hash = '#/musica'; }) : botao('Aprovar', 'certo', sim, '.forte'), soIcone('Recusar ' + nome, 'fechar', nao)), () => [!ruim && ['Aprovar', 'certo', sim], ['Recusar', 'lixo', nao, { perigo: true }]], nome); };
+      pedidos.replaceChildren(...[h('div.linha', null, h('h2', null, ic('musica'), 'Músicas para aprovar'), h('small.quantos', null, num(esperam.length))), h('ul', null, esperam.slice(0, 3).map(linha)), esperam.length > 3 && h('a.av-mais', { href: '#/musica' }, `Ver os outros ${num(esperam.length - 3)}`)].filter(Boolean));
+    };
+    porPedidos(); const largaM = Dinamicas.escutar('musica', () => { if (pedidos.isConnected) porPedidos(); else if (pedidos._foi) largaM(); }); requestAnimationFrame(() => { pedidos._foi = 1; });
     const saiu = () => { if (location.hash.startsWith('#/aovivo')) return; removeEventListener('hashchange', saiu); if (!pequena) return; pequena = false; document.body.classList.remove('av-pequena'); Vivo.compacto?.(false); }; addEventListener('hashchange', saiu); // sair pelo menu volta à janela inteira na hora
     let espera; const larga = Vivo.escutar(() => { if (!cols.isConnected) { if (!cols._foi) return; saiu(); return larga(); } if (espera) return; espera = setTimeout(() => { espera = 0; pintar(); }, 120); }); requestAnimationFrame(() => { cols._foi = 1; }); pintar(); const t = setInterval(() => cols.isConnected ? pintar() : clearInterval(t), 30000);
-    return [cabeca('Ao vivo', 'Deixe aberto enquanto joga.', tam), h('div.av-botoes', null, pausa, botao('Pular o da vez', 'pular', () => Vivo.acao('pular')), botao('Repetir o último', 'desfazer', () => Vivo.acao('repetir')), cala, nums), h('div.av-tudo', null, h('div', null, abas, cols), h('aside.av-lado', { 'aria-label': 'Controles da live' }, [['Cena', k.cenas?.()], ['Rodando agora', dinamicas?.()], ['Contadores', conta], ['Mesa de som', mesa]].map(([n, e]) => e && h('section', null, h('h3', null, n), e))))];
+    return [cabeca('Ao vivo', 'Deixe aberto enquanto joga.', tam), h('div.av-botoes', null, pausa, botao('Pular o da vez', 'pular', () => Vivo.acao('pular')), botao('Repetir o último', 'desfazer', () => Vivo.acao('repetir')), cala, nums), pedidos, h('div.av-tudo', null, h('div', null, abas, cols), h('aside.av-lado', { 'aria-label': 'Controles da live' }, [['Cena', k.cenas?.()], ['Rodando agora', dinamicas?.()], ['Contadores', conta], ['Mesa de som', mesa]].map(([n, e]) => e && h('section', null, h('h3', null, n), e))))];
   }
   return { pagina };
 }
