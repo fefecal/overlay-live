@@ -87,6 +87,9 @@ pub enum Comando {
     /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
     Spotify(String, Option<String>, oneshot::Sender<Result<(), String>>),
     EntrouNoSpotify(String, Result<String, String>),
+    /// O que a janela do modo leve mostra.
+    #[cfg(windows)]
+    Leve(std::sync::mpsc::Sender<crate::leve::Resumo>),
     Planilha(oneshot::Sender<String>),
     Encerrar,
 }
@@ -395,6 +398,10 @@ impl Nucleo {
                     let pronto = Comando::EntrouNoSpotify(entrada.cliente, feito);
                     let _ = comandos.send(pronto).await;
                 });
+            }
+            #[cfg(windows)]
+            Comando::Leve(resposta) => {
+                let _ = resposta.send(self.motor.resumo_leve());
             }
             Comando::Planilha(resposta) => {
                 let _ = resposta.send(self.motor.planilha());

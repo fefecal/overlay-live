@@ -2317,6 +2317,45 @@ fn marco_com_cena_toca_mesmo_com_aviso_de_mil_em_mil() {
 }
 
 #[test]
+fn variar_sorteia_uma_vez_por_combo_e_o_teste_traz_a_escolha() {
+    let mut m = comunidade();
+    let alertas = json!({"ativo": true,
+        "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},
+        "combo": {"ligado": true, "curtidas": true, "cenas": {"100": "variar"}}});
+    m.config.trocar("alertas", alertas).unwrap();
+    let mut cena = |id: &str, escolha: Option<&str>, agora: u64| {
+        let mut e = de(Tipo::Curtidas, "ana", "");
+        (e.quantidade, e.soma, e.teste) = (100, 100, true);
+        e.cenas = escolha.map(|c| [("100".to_owned(), c.to_owned())].into());
+        e.id = id.to_owned();
+        m.fila.atual = None;
+        m.evento(e, agora);
+        let atual = m.fila.atual.as_ref().expect("alerta");
+        atual.opcoes["cenas"]["100"].as_str().unwrap().to_owned()
+    };
+    let a = cena("um", None, 100_000);
+    let b = cena("dois", None, 200_000);
+    assert_ne!(a, "variar");
+    assert_ne!(a, b);
+    assert_eq!(cena("tres", Some("chamas"), 300_000), "chamas");
+}
+
+#[test]
+fn resumo_do_modo_leve_tem_o_que_a_janela_mostra() {
+    let mut m = comunidade();
+    m.evento(de(Tipo::Comentario, "ana", "boa noite"), 1_000);
+    m.evento(de(Tipo::Comentario, "bia", "que p0rra"), 2_000);
+    m.evento(presente("c", "Rose", 3, 1, true), 3_000);
+    let r = m.resumo_leve();
+    let quem: Vec<&str> = r.recentes.iter().map(|x| x.0.as_str()).collect();
+    assert_eq!(r.recentes.len(), 2, "o impróprio não aparece: {quem:?}");
+    assert!(r.recentes[0].2 && r.recentes[0].1.ends_with("×3"));
+    assert!(!r.muda);
+    m.acao("calar", &json!({}), 4_000).unwrap();
+    assert!(m.resumo_leve().muda);
+}
+
+#[test]
 fn alerta_com_som_do_voicemod_toca_la_uma_vez() {
     use crate::voicemod::{Estado, Item, Pedido, Situacao};
     let mut m = motor();

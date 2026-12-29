@@ -1,7 +1,7 @@
 //! Coração do app: recebe o que aconteceu e decide o que mostrar, tocar e
 //! falar. Não faz rede nem disco, e a hora sempre vem de fora.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -229,8 +229,19 @@ struct Combo {
     disparadas: Vec<String>,
 }
 
+/// Os mesmos nomes de `paginas/marcos.js`.
+const CENAS_QUE_VARIAM: [(u32, [&str; 3]); 4] = [
+    (100, ["orbita", "velocimetro", "chamas"]),
+    (1_000, ["coracao", "enxame", "cofre"]),
+    (10_000, ["eclipse", "subida", "guardiao"]),
+    (100_000, ["galaxia", "drones", "vulcao"]),
+];
+
 #[derive(Default)]
 pub struct Motor {
+    /// (combo, marco, cena) dos últimos "variar", e a vez de cada marco.
+    sorteadas: VecDeque<(String, u32, &'static str)>,
+    vez_da_cena: HashMap<u32, usize>,
     pub config: Config,
     pub sessao: Sessao,
     pub lives: Vec<Live>,
@@ -919,7 +930,15 @@ impl Motor {
             _ => &[],
         };
         let mut opcoes = json!({"marcos": marcos, "sobe": combo.sobe});
-        if let Some(cenas) = &combo.cenas {
+        let mut cenas = combo.cenas.clone().unwrap_or_default();
+        if !marcos.is_empty() {
+            self.sortear_cenas(&mut cenas, &e.id, quantidade);
+        }
+        // O teste do Simulador já vem com a escolha que a prévia mostrou.
+        if let Some(escolhidas) = e.cenas.as_ref().filter(|_| e.teste) {
+            cenas.extend(escolhidas.clone());
+        }
+        if !cenas.is_empty() {
             opcoes["cenas"] = json!(cenas);
         }
         let alerta = Alerta {
@@ -955,6 +974,31 @@ impl Motor {
         };
         self.fila.por(alerta, agora);
         self.mostrar_alerta();
+    }
+
+    /// "variar" é decidido aqui, uma vez por combo, para todas as fontes do OBS
+    /// tocarem a mesma cena. Em rodízio, então nunca repete a anterior.
+    fn sortear_cenas(&mut self, cenas: &mut BTreeMap<String, String>, combo: &str, quantidade: u32) {
+        for (marco, ids) in CENAS_QUE_VARIAM {
+            let chave = marco.to_string();
+            if quantidade < marco || cenas.get(&chave).map(String::as_str) != Some("variar") {
+                continue;
+            }
+            let ja = self.sorteadas.iter().find(|(c, m, _)| c == combo && *m == marco);
+            let escolhida = if let Some((.., id)) = ja {
+                *id
+            } else {
+                let vez = self.vez_da_cena.entry(marco).or_insert_with(|| fastrand::usize(..ids.len()));
+                *vez = (*vez + 1) % ids.len();
+                let id = ids[*vez];
+                self.sorteadas.push_back((combo.to_owned(), marco, id));
+                if self.sorteadas.len() > 40 {
+                    self.sorteadas.pop_front();
+                }
+                id
+            };
+            cenas.insert(chave, escolhida.to_owned());
+        }
     }
 
     /// O alerta sai no começo do combo e a contagem sobe nele.
@@ -1298,6 +1342,58 @@ impl Motor {
             v["oculto"] = true.into();
         }
         v
+    }
+
+    /// O essencial do Ao vivo, para a janela do modo leve.
+    #[cfg(any(windows, test))]
+    pub fn resumo_leve(&self) -> crate::leve::Resumo {
+        let numeros = self.sessao.numeros_vistos();
+        let voz = &self.config.voz;
+        let recentes = self.historico.iter().rev().filter_map(|e| match e.tipo {
+            Tipo::Comentario if !improprio(&format!("{} {}", e.nome, e.texto), voz) => {
+                Some((e.nome.clone(), e.texto.clone(), false))
+            }
+            Tipo::Presente => {
+                let vezes = match e.quantidade {
+                    0 | 1 => String::new(),
+                    n => format!(" ×{}", com_milhar(n)),
+                };
+                let que = format!("mandou {}{vezes}", nome_do_presente(&e.presente));
+                Some((e.nome.clone(), que, true))
+            }
+            _ => None,
+        });
+        let atual = self.fila.atual.as_ref().filter(|a| !a.saindo);
+        crate::leve::Resumo {
+            ao_vivo: self.estado == Estado::AoVivo,
+            estado: match self.estado {
+                Estado::Desligado => "Desconectado",
+                Estado::Conectando => "Conectando",
+                Estado::AoVivo => "Ao vivo",
+                Estado::ForaDoAr => "Fora do ar",
+                Estado::Reconectando => "Reconectando",
+                Estado::Erro => "Erro na conexão",
+            },
+            usuario: self.config.usuario.clone(),
+            assistindo: numeros.assistindo,
+            moedas: numeros.moedas,
+            curtidas: numeros.curtidas,
+            seguidores: numeros.seguidores,
+            pausada: self.fila.pausada,
+            muda: self.muda,
+            limpa: self.limpa,
+            agora: atual.map(|a| {
+                let que = match (a.presente.as_str(), a.quantidade) {
+                    ("", _) => a.texto.clone(),
+                    (p, 0 | 1) => nome_do_presente(p).to_owned(),
+                    (p, n) => format!("{} ×{}", nome_do_presente(p), com_milhar(n)),
+                };
+                (a.nome.clone(), que)
+            }),
+            na_fila: self.fila.espera.len(),
+            musica: self.musica_por_aprovar(),
+            recentes: recentes.take(12).collect(),
+        }
     }
 
     fn publicar(&mut self, e: &Evento) {

@@ -4,7 +4,7 @@ import MIMOS from './mimos.js';
 import { completar, regra } from './regras.js';
 import { nivel } from './emocao.js';
 import { calcular, feita } from './metas.js';
-import { marcoGrande, tempoDoMarco } from './marcos.js';
+import { marcoGrande, tempoDoMarco, escolhaDoMarco, CENAS_COMBO } from './marcos.js';
 const svg = s => 'data:image/svg+xml,' + encodeURIComponent(s);
 const TONS = [['#2b5876', '#a8d5e2', '#17324a'], ['#8a4b38', '#f0bf98', '#4a2318'], ['#3d5a45', '#c9dda6', '#1d3324'], ['#6b4a86', '#e2bfe8', '#34204a'], ['#9b7a2c', '#f6dfa0', '#4d3a0d'], ['#a13e52', '#f7b9bd', '#521625'], ['#356a72', '#b4e6de', '#143a40'], ['#50586b', '#d5dbe8', '#232936']];
 const retrato = ([a, b, c], i) => svg(`<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient></defs><path fill="url(#g)" d="M0 0h96v96H0z"/><g fill="${c}"><path d="M10 100c0-22 16-33 38-33s38 11 38 33z"/><ellipse cx="48" cy="43" rx="18" ry="21"/>${['<path d="M27 45c-3-22 9-32 22-32 15 0 23 11 20 33-3-9-6-14-10-17-9 5-22 4-26 3-3 4-4 8-6 13Z"/>', '<path d="M28 40c0-18 8-26 20-26s20 8 20 26z"/>', '<path d="M26 72c-6-30-2-58 22-58s28 28 22 58z"/>', ''][i % 4]}</g></svg>`);
@@ -76,7 +76,14 @@ function soltar(tipo, dados) {
 export function encher(conta, valor) { const g = CATALOGO.find(x => x.nome === 'Galaxy'), antes = estado.numeros[conta] || 0; estado.numeros[conta] = Math.round(valor); contarMetas(); parte('numeros'); if (valor > antes) emitir({ t: 'evento', v: { id: id++, tipo: 'presente', ...um(PESSOAS), hora: Date.now(), presente: g.nome, imagem: g.imagem, quantidade: 1, moedas: g.moedas } }); }
 /* Fila de alertas como a do motor: escolhe a regra, junta combos, deixa os grandes passarem na frente */
 let alerta, some; const espera = [];
-const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : (e.tipo === 'curtidas' && cfg.combo.curtidas || e.tipo === 'seguir' && cfg.combo.seguidores) && [100, 1000, 10000, 100000].includes(e.quantidade) ? [100, 1000, 10000, 100000] : [], sobe: cfg.combo.sobe, cenas: cfg.combo.cenas } });
+/* "variar" é sorteado uma vez só, por quem cria o alerta: a prévia e o OBS tocam a mesma cena. A escolha também fica no evento, para o motor */
+const sorteadas = new Map();
+function cenasDe(e) {
+  const c = { ...cfg.combo.cenas }; let ja = sorteadas.get(e.id); if (!ja) { if (sorteadas.size > 40) sorteadas.clear(); sorteadas.set(e.id, ja = {}); }
+  for (const m in CENAS_COMBO) if ((e.quantidade || 1) >= +m && c[m] === 'variar') c[m] = ja[m] ||= escolhaDoMarco(+m, 'variar');
+  return c;
+}
+const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : (e.tipo === 'curtidas' && cfg.combo.curtidas || e.tipo === 'seguir' && cfg.combo.seguidores) && [100, 1000, 10000, 100000].includes(e.quantidade) ? [100, 1000, 10000, 100000] : [], sobe: cfg.combo.sobe, cenas: (e.cenas = cenasDe(e)) } });
 const marcarFim = () => { clearTimeout(some); some = setTimeout(() => { emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 300 + cfg.fila.pausa * 1e3); }, Math.max(0, alerta.fim - Date.now())); };
 const mostrar = a => { alerta = { ...a, fim: Date.now() + (a.dura + tempoDoMarco(marcoGrande(1, a.quantidade || 1, a.opcoes.marcos))) * 1e3 }; emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); };
 function proximo() { alerta = null; const x = parado ? null : espera.shift(); x ? mostrar(x) : emitir({ t: 'alerta', v: null }); }
@@ -84,7 +91,7 @@ let parado = false; export const pausar = v => { parado = v; if (!v && !alerta) 
 export const alertar = e => { const r = regra(cfg, e); if (r) alertarCom(e, r); };
 export function alertarCom(e, r) { // a ação "alerta" escolhe a própria animação
   const a = vestirAlerta(e, r), f = cfg.fila;
-  if (alerta?.id === e.id && f.junta) { alerta = { ...alerta, quantidade: e.quantidade, moedas: e.moedas, nivel: a.nivel, fim: Math.max(alerta.fim, Date.now() + 2600, Date.now() + 1e3 * tempoDoMarco(marcoGrande(alerta.quantidade, e.quantidade, a.opcoes.marcos))) }; emitir({ t: 'alerta', v: alerta }); return marcarFim(); }
+  if (alerta?.id === e.id && f.junta) { alerta = { ...alerta, quantidade: e.quantidade, moedas: e.moedas, nivel: a.nivel, opcoes: a.opcoes, fim: Math.max(alerta.fim, Date.now() + 2600, Date.now() + 1e3 * tempoDoMarco(marcoGrande(alerta.quantidade, e.quantidade, a.opcoes.marcos))) }; emitir({ t: 'alerta', v: alerta }); return marcarFim(); }
   const i = espera.findIndex(x => x.id === e.id); if (i >= 0 && f.junta) return void (espera[i] = a); if (!alerta && !parado) return mostrar(a);
   if (alerta && f.fura && (e.moedas || 0) >= f.fura && (alerta.moedas || 0) < f.fura) { clearTimeout(some); return mostrar(a); }
   espera.push(a); if (f.ordem === 'maior') espera.sort((x, y) => (y.moedas || 0) - (x.moedas || 0)); if (espera.length > f.max) espera.splice(espera.reduce((m, x, k) => (x.moedas || 0) < (espera[m].moedas || 0) ? k : m, 0), 1); emitir({ t: 'fila', v: espera.length });

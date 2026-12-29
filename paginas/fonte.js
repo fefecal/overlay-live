@@ -91,8 +91,8 @@ const noMotor = (nome, dados) => { acao(nome, dados).catch(falhou); };
 export const Exemplo = {
   ...Demo,
   disparar(tipo, dados = {}) {
-    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1 } = e;
-    testar({ tipo, nome, usuario, foto, texto, presente, quantidade, ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); return e; // com id é um combo: o motor encerra quando ele para
+    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas } = e;
+    testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); return e; // com id é um combo: o motor encerra quando ele para
   },
   girar: id => noMotor('roleta', { roleta: id }), // a prévia gira junto com a de verdade
   pular() { Demo.pular(); noMotor('pular'); },
@@ -272,6 +272,8 @@ export const Vivo = {
   escutar: f => Live.ouvir(m => { if (['evento', 'historico'].includes(m.t) || (m.t === 'parte' && ['agradecer', 'fila', 'falas'].includes(m.n))) f(); }),
   acao: (nome, dados) => acao(nome, dados).catch(falhou),
   compacto: window.ipc ? sim => window.ipc.postMessage(sim ? 'compacto' : 'completo') : null,
+  /* troca o painel pela janela leve, sem navegador */
+  leve: window.ipc ? () => pedir('leve').catch(falhou) : null,
 };
 
 /* ---------- Galeria ---------- */

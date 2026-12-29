@@ -7,19 +7,23 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use global_hotkey::hotkey::{HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use serde_json::Value;
 use tao::dpi::LogicalSize;
-use tao::event::{Event, StartCause, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
-use tao::platform::windows::WindowBuilderExtWindows;
+use tao::event::{ElementState, Event, MouseButton as MouseDaJanela, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
+use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
 use tao::window::{Icon as IconeDaJanela, ResizeDirection, Window, WindowBuilder};
 use tokio::sync::mpsc::Sender;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, ReleaseDC, SetDIBitsToDevice,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, IsIconic, MB_ICONERROR, MB_OK, MessageBoxW, SW_RESTORE, SetForegroundWindow,
     ShowWindow,
@@ -29,8 +33,10 @@ use wry::{
     MemoryUsageLevel, WebContext, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows,
 };
 
+use crate::leve::{ALTURA, LARGURA, Letras, Resumo, Toque};
 use crate::nucleo::{Atalho, Comando};
 use crate::servidor::PORTA;
+use crate::uso::Medidor;
 
 const TITULO: PCWSTR = w!("Overlay Live");
 /// Ações da bandeja, que mostram ao lado a tecla escolhida.
@@ -86,18 +92,7 @@ pub fn aviso(texto: &str) {
 
 /// A porta está ocupada: se for por outra cópia nossa, pede o painel a ela.
 pub fn ja_aberto(erro: &std::io::Error) {
-    let pedir = || -> std::io::Result<bool> {
-        let mut conexao = TcpStream::connect(("127.0.0.1", PORTA))?;
-        conexao.set_read_timeout(Some(Duration::from_secs(3)))?;
-        write!(
-            conexao,
-            "POST /api/painel HTTP/1.1\r\nHost: 127.0.0.1:{PORTA}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-        )?;
-        let mut resposta = String::new();
-        conexao.read_to_string(&mut resposta)?;
-        Ok(resposta.contains("overlay-live"))
-    };
-    if !pedir().unwrap_or(false) {
+    if !pedir_ao_motor("painel").unwrap_or(false) {
         aviso(&format!(
             "Outro programa está usando a porta {PORTA}, que é a do link do OBS.\n\n\
              Feche o Hype ou o Overlay Live antigo, se algum estiver aberto, e tente de novo.\n\n({erro})"
@@ -105,8 +100,23 @@ pub fn ja_aberto(erro: &std::io::Error) {
     }
 }
 
+/// Um pedido ao processo que tem o motor. Diz se quem respondeu somos nós.
+fn pedir_ao_motor(caminho: &str) -> std::io::Result<bool> {
+    let mut conexao = TcpStream::connect(("127.0.0.1", PORTA))?;
+    conexao.set_read_timeout(Some(Duration::from_secs(3)))?;
+    write!(
+        conexao,
+        "POST /api/{caminho} HTTP/1.1\r\nHost: 127.0.0.1:{PORTA}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut resposta = String::new();
+    conexao.read_to_string(&mut resposta)?;
+    Ok(resposta.contains("overlay-live"))
+}
+
 pub enum Aviso {
     AbrirPainel,
+    /// Fecha o painel, com o navegador junto, e abre a janela do modo leve.
+    AbrirLeve,
     /// Todas as teclas de atalho, no lugar das de antes.
     Atalhos(Vec<Atalho>),
     Menu(MenuEvent),
@@ -159,10 +169,11 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
     }
 
     let mut painel: Option<Child> = None;
+    let mut leve: Option<Leve> = None;
     let mut motor = Some(motor);
     let mut icone = None;
     let itens = DA_BANDEJA.map(|(acao, texto)| MenuItem::with_id(acao, texto, true, None));
-    laco.run(move |evento, _, controle| {
+    laco.run(move |evento, alvo, controle| {
         *controle = ControlFlow::Wait;
         match evento {
             Event::NewEvents(StartCause::Init) => {
@@ -171,7 +182,42 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                     abrir_painel(&mut painel);
                 }
             }
-            Event::UserEvent(Aviso::AbrirPainel) => abrir_painel(&mut painel),
+            Event::UserEvent(Aviso::AbrirPainel) => {
+                leve = None;
+                abrir_painel(&mut painel);
+            }
+            Event::UserEvent(Aviso::AbrirLeve) => abrir_leve(&mut leve, &mut painel, alvo),
+            Event::WindowEvent {
+                window_id,
+                ref event,
+                ..
+            } if leve.as_ref().is_some_and(|l| l.janela.id() == window_id) => {
+                let aberta = leve.as_mut().expect("conferido acima");
+                match aberta.acontecimento(event) {
+                    Some(Toque::Acao(nome, dados)) => {
+                        let _ = comandos.blocking_send(Comando::Acao(nome.to_owned(), dados));
+                        aberta.proxima = Instant::now();
+                    }
+                    // Voltando do modo leve, o painel abre no Ao vivo.
+                    Some(Toque::Painel) => {
+                        leve = None;
+                        abrir_painel_em(&mut painel, "aovivo");
+                    }
+                    Some(Toque::Fechar) => leve = None,
+                    Some(Toque::Fixar) => {
+                        aberta.fixada = !aberta.fixada;
+                        aberta.janela.set_always_on_top(aberta.fixada);
+                        aberta.janela.request_redraw();
+                    }
+                    Some(Toque::Minimizar) => aberta.janela.set_minimized(true),
+                    None => {}
+                }
+            }
+            Event::RedrawRequested(id) => {
+                if let Some(aberta) = leve.as_mut().filter(|l| l.janela.id() == id) {
+                    aberta.pintar();
+                }
+            }
             Event::UserEvent(Aviso::Atalhos(novos)) => {
                 for (item, (acao, texto)) in itens.iter().zip(DA_BANDEJA) {
                     let tecla = novos.iter().find(|a| a.acao == acao);
@@ -188,7 +234,11 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 let _ = comandos.try_send(Comando::TeclasRecusadas(recusadas));
             }
             Event::UserEvent(Aviso::Menu(evento)) => match evento.id.as_ref() {
-                "abrir" => abrir_painel(&mut painel),
+                "abrir" => {
+                    leve = None;
+                    abrir_painel(&mut painel);
+                }
+                "leve" => abrir_leve(&mut leve, &mut painel, alvo),
                 "sair" => {
                     icone = None;
                     if let Some(mut painel) = painel.take() {
@@ -207,6 +257,15 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 }
             },
             _ => {}
+        }
+        // Com a janela leve aberta, ela pergunta ao motor de tempos em tempos.
+        if let Some(aberta) = leve.as_mut() {
+            if Instant::now() >= aberta.proxima {
+                aberta.atualizar(&comandos);
+            }
+            if *controle == ControlFlow::Wait {
+                *controle = ControlFlow::WaitUntil(aberta.proxima);
+            }
         }
         let _ = &icone;
     });
@@ -261,6 +320,7 @@ fn montar_icone(itens: &[MenuItem; 3]) -> Option<tray_icon::TrayIcon> {
     let item = |id: &str, texto: &str| MenuItem::with_id(id, texto, true, None);
     let menu = Menu::with_items(&[
         &item("abrir", "Abrir painel"),
+        &item("leve", "Modo leve (gasta menos)"),
         &PredefinedMenuItem::separator(),
         &itens[0],
         &itens[1],
@@ -280,6 +340,10 @@ fn montar_icone(itens: &[MenuItem; 3]) -> Option<tray_icon::TrayIcon> {
 }
 
 fn abrir_painel(painel: &mut Option<Child>) {
+    abrir_painel_em(painel, "");
+}
+
+fn abrir_painel_em(painel: &mut Option<Child>, tela: &str) {
     if let Some(aberto) = painel
         && matches!(aberto.try_wait(), Ok(None))
     {
@@ -295,10 +359,196 @@ fn abrir_painel(painel: &mut Option<Child>) {
         }
         return;
     }
-    let novo = std::env::current_exe().and_then(|exe| Command::new(exe).arg("--painel").spawn());
+    let novo = std::env::current_exe().and_then(|exe| Command::new(exe).arg("--painel").arg(tela).spawn());
     match novo {
         Ok(processo) => *painel = Some(processo),
         Err(erro) => aviso(&format!("Não consegui abrir o painel: {erro}")),
+    }
+}
+
+/// A janela do modo leve: o mesmo processo do motor, sem navegador.
+struct Leve {
+    janela: Window,
+    letras: Letras,
+    resumo: Resumo,
+    botoes: Vec<crate::leve::Botao>,
+    /// Onde o mouse está, antes da escala.
+    mouse: (f32, f32),
+    fixada: bool,
+    medidor: Medidor,
+    ram: Option<f32>,
+    medir: Instant,
+    proxima: Instant,
+}
+
+fn abrir_leve(
+    leve: &mut Option<Leve>,
+    painel: &mut Option<Child>,
+    alvo: &EventLoopWindowTarget<Aviso>,
+) {
+    // Fechar o processo do painel é o que devolve a memória do navegador.
+    if let Some(mut aberto) = painel.take() {
+        let _ = aberto.kill();
+        let _ = aberto.wait();
+    }
+    if let Some(aberta) = leve {
+        aberta.janela.set_minimized(false);
+        aberta.janela.set_focus();
+        return;
+    }
+    let Some(letras) = Letras::do_sistema() else {
+        aviso("O modo leve não achou as letras do Windows.");
+        return;
+    };
+    let icone = IconeDaJanela::from_rgba(ICONE.to_vec(), LADO_DO_ICONE, LADO_DO_ICONE).ok();
+    let janela = WindowBuilder::new()
+        .with_title("Overlay Live - Modo leve")
+        .with_window_icon(icone)
+        .with_inner_size(LogicalSize::new(LARGURA, ALTURA))
+        .with_resizable(false)
+        .with_maximizable(false)
+        .with_decorations(false)
+        .with_always_on_top(true)
+        .with_background_color((20, 22, 27, 255))
+        .build(alvo);
+    match janela {
+        Ok(janela) => {
+            *leve = Some(Leve {
+                janela,
+                letras,
+                resumo: Resumo::default(),
+                botoes: Vec::new(),
+                mouse: (-1.0, -1.0),
+                fixada: true,
+                medidor: Medidor::novo(),
+                ram: None,
+                medir: Instant::now(),
+                proxima: Instant::now(),
+            });
+        }
+        Err(erro) => aviso(&format!("Não consegui abrir o modo leve: {erro}")),
+    }
+}
+
+impl Leve {
+    fn atualizar(&mut self, comandos: &Sender<Comando>) {
+        let agora = Instant::now();
+        self.proxima = agora + Duration::from_millis(400);
+        // Minimizada, não desenha nem pergunta.
+        if self.janela.is_minimized() {
+            return;
+        }
+        let mut mudou = false;
+        if agora >= self.medir {
+            self.medir = agora + Duration::from_secs(2);
+            let ram = self.medidor.medir().map(|u| u.ram_mb.round());
+            let ram = ram.filter(|mb| *mb >= 1.0);
+            mudou = ram != self.ram;
+            self.ram = ram;
+        }
+        let (envio, resposta) = std::sync::mpsc::channel();
+        if comandos.blocking_send(Comando::Leve(envio)).is_ok()
+            && let Ok(resumo) = resposta.recv_timeout(Duration::from_secs(1))
+            && resumo != self.resumo
+        {
+            self.resumo = resumo;
+            mudou = true;
+        }
+        if mudou {
+            self.janela.request_redraw();
+        }
+    }
+
+    fn em_cima(&self) -> Option<usize> {
+        let (x, y) = self.mouse;
+        self.botoes.iter().position(|b| b.tem(x, y))
+    }
+
+    fn acontecimento(&mut self, evento: &WindowEvent) -> Option<Toque> {
+        match evento {
+            WindowEvent::CloseRequested => return Some(Toque::Fechar),
+            WindowEvent::CursorMoved { position, .. } => {
+                let antes = self.em_cima();
+                let p = position.to_logical::<f32>(self.janela.scale_factor());
+                self.mouse = (p.x, p.y);
+                if antes != self.em_cima() {
+                    self.janela.request_redraw();
+                }
+            }
+            WindowEvent::CursorLeft { .. } => {
+                self.mouse = (-1.0, -1.0);
+                self.janela.request_redraw();
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseDaJanela::Left,
+                ..
+            } => match (state, self.em_cima()) {
+                (ElementState::Released, Some(i)) => return Some(self.botoes[i].toque.clone()),
+                // Pela barra de cima a janela anda.
+                (ElementState::Pressed, None) if self.mouse.1 < 42.0 => {
+                    let _ = self.janela.drag_window();
+                }
+                _ => {}
+            },
+            WindowEvent::ScaleFactorChanged { .. } => self.janela.request_redraw(),
+            _ => {}
+        }
+        None
+    }
+
+    fn pintar(&mut self) {
+        let escala = self.janela.scale_factor() as f32;
+        let Some((mut imagem, botoes)) = crate::leve::desenhar(
+            &self.resumo,
+            &self.letras,
+            escala,
+            self.mouse,
+            self.fixada,
+            self.ram,
+        ) else {
+            return;
+        };
+        self.botoes = botoes;
+        // O Windows quer azul, verde, vermelho.
+        for ponto in imagem.data_mut().chunks_exact_mut(4) {
+            ponto.swap(0, 2);
+        }
+        let (largura, altura) = (imagem.width(), imagem.height());
+        let formato = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: largura as i32,
+                // Negativa: a primeira linha é a de cima.
+                biHeight: -(altura as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let janela = HWND(self.janela.hwnd() as *mut _);
+        // SAFETY: a janela é desta thread e a imagem tem o tamanho que o
+        // cabeçalho diz.
+        unsafe {
+            let tela = GetDC(Some(janela));
+            SetDIBitsToDevice(
+                tela,
+                0,
+                0,
+                largura,
+                altura,
+                0,
+                0,
+                0,
+                altura,
+                imagem.data().as_ptr().cast(),
+                &formato,
+                DIB_RGB_COLORS,
+            );
+            ReleaseDC(Some(janela), tela);
+        }
     }
 }
 
@@ -354,7 +604,10 @@ pub fn painel() {
         .expect("janela do painel");
     let mut dados = WebContext::new(Some(pasta_local().join("painel")));
     let pagina = WebViewBuilder::new_with_web_context(&mut dados)
-        .with_url(format!("http://127.0.0.1:{PORTA}/"))
+        .with_url(format!(
+            "http://127.0.0.1:{PORTA}/#/{}",
+            std::env::args().nth(2).unwrap_or_default()
+        ))
         .with_background_color((28, 18, 20, 255))
         .with_additional_browser_args(
             "--disable-features=msWebOOUI,msPdfOOUI,Translate \

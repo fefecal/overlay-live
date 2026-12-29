@@ -1,6 +1,6 @@
 [package]
 name = "overlay-live"
-version = "4.18.1"
+version = "4.19.0"
 edition = "2024"
 description = "Overlays do TikTok LIVE em um único link local para o OBS"
 
@@ -23,13 +23,16 @@ bzip2 = "0.6"
 tar = { version = "0.4", default-features = false }
 zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
 flate2 = "1"
+# Desenham a janela do modo leve, sem navegador.
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
+ab_glyph = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"
 wry = "0.58"
 tray-icon = "0.29"
 global-hotkey = "0.8"
-windows = { version = "0.62", features = ["Win32_Foundation","Win32_Globalization","Win32_System_ProcessStatus","Win32_System_Threading","Win32_System_Com","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_System_LibraryLoader", "Win32_System_Registry","Win32_System_SystemInformation","Media_Core","Media_Control","Media_SpeechSynthesis","Storage_Streams","Foundation_Collections"] }
+windows = { version = "0.62", features = ["Win32_Foundation","Win32_Globalization","Win32_Graphics_Gdi","Win32_System_ProcessStatus","Win32_System_Threading","Win32_System_Com","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_System_LibraryLoader", "Win32_System_Registry","Win32_System_SystemInformation","Media_Core","Media_Control","Media_SpeechSynthesis","Storage_Streams","Foundation_Collections"] }
 
 [build-dependencies]
 winresource = "0.1"

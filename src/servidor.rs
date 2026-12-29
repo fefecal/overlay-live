@@ -69,6 +69,7 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/conectar", post(conectar))
         .route("/api/desconectar", post(desconectar))
         .route("/api/painel", post(painel))
+        .route("/api/leve", post(leve))
         .route("/api/versao", get(versao))
         .route("/api/lives", get(lives))
         .route("/api/lives/planilha", get(planilha).post(salvar_planilha))
@@ -322,6 +323,12 @@ async fn versao() -> &'static str {
 async fn painel() -> &'static str {
     #[cfg(windows)]
     crate::janela::avisar(crate::janela::Aviso::AbrirPainel);
+    "overlay-live"
+}
+
+async fn leve() -> &'static str {
+    #[cfg(windows)]
+    crate::janela::avisar(crate::janela::Aviso::AbrirLeve);
     "overlay-live"
 }
 

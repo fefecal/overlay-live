@@ -9,6 +9,8 @@ mod eleven;
 mod evento;
 mod falas;
 mod jeitos;
+#[cfg(any(windows, test))]
+mod leve;
 mod minecraft;
 mod mods;
 mod motor;

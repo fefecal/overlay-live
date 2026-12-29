@@ -100,6 +100,9 @@ pub struct Evento {
     pub meta: Option<MetaBatida>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resultado: Option<Resultado>,
+    /// Só em testes: as cenas de combo que a prévia do painel já sorteou.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cenas: Option<std::collections::BTreeMap<String, String>>,
     #[serde(skip)]
     pub origem: Origem,
 }
