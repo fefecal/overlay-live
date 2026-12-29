@@ -22,7 +22,7 @@ const orbita = { nome: 'Em órbita', frase: 'Os presentes giram em volta do núm
 const coracao = { nome: 'Coração', frase: 'Tudo apaga, o coração bate e os algarismos caem um a um', som: () => Som.mil(), quadro: (...a) => mil(...a), prepara(G, s, fonte) { G.im = [...'1000'].map(x => letra(x, 330, fonte, [[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604')); } };
 const M = mais({ letra, raio, escurece: (...a) => escurece(...a), dura: m => GRANDES[m].dura, X, Y });
 /* 100.000 usa o desenho de cem-mil.js, que tem o próprio relógio e a própria lista de momentos */
-const grande = cena => ({ nome: cena.nome, frase: cena.frase, som() {}, prepara(G, s) { const S = G.s = { ...s, t: 0, x: 0, k: 0, mudo: G.mudo, cm: null, feito: new Set(), uma(id, em, f) { if (S.t >= em && !S.feito.has(id)) { S.feito.add(id); f(); } } }; cena.prepara(S); }, quadro(T, s, G, dt) { const S = G.s; S.t = G.t; S.k++; S.pulso = s.pulso; cena.quadro(T, S, G.t, dt); } });
+const grande = cena => ({ nome: cena.nome, frase: cena.frase, som() {}, prepara(G, s, fonte) { const S = G.s = { ...s, fonte, t: 0, x: 0, k: 0, mudo: G.mudo, cm: null, feito: new Set(), uma(id, em, f) { if (S.t >= em && !S.feito.has(id)) { S.feito.add(id); f(); } } }; cena.prepara(S); }, quadro(T, s, G, dt) { const S = G.s; S.t = G.t; S.k++; S.pulso = s.pulso; cena.quadro(T, S, G.t, dt); } });
 /* as animações de cada marco; a primeira é a que vale quando nada foi escolhido */
 export const CENAS_COMBO = { 100: { orbita, ...M[100] }, 1000: { coracao, ...M[1000] }, 10000: M[10000], 100000: { galaxia: grande(cemmil), drones: grande(drones), vulcao: grande(vulcao) } };
 /* 'variar' passa pelas três em ordem embaralhada, sem repetir a que acabou de sair */
@@ -56,4 +56,5 @@ const mil = (T, s, G) => {
 };
 let noite; const escurece = (g, al) => { if (al < .01) return; if (!noite) { noite = document.createElement('canvas'); noite.width = noite.height = 256; const q = noite.getContext('2d'), d = q.createRadialGradient(128, 128, 0, 128, 128, 128); d.addColorStop(0, '#07060d'); d.addColorStop(.62, '#07060dd9'); d.addColorStop(1, '#07060d00'); q.fillStyle = d; q.fillRect(0, 0, 256, 256); } for (; al > 0; al -= 1) { g.globalAlpha = Math.min(1, al); g.drawImage(noite, -60, -100, 1200, 1100); } g.globalAlpha = 1; };
 /* desenha por cima da cena; devolve true enquanto dura */
-export function desenhar(T, s, dt) { const G = s.grande; G.t += dt; G.cena.quadro(T, s, G, dt); if (G.t >= GRANDES[G.m].dura) s.grande = null; return !!s.grande; }
+export const durou = G => G.dura || GRANDES[G.m].dura;
+export function desenhar(T, s, dt) { const G = s.grande; G.t += dt; G.cena.quadro(T, s, G, dt); if (G.t >= durou(G)) s.grande = null; return !!s.grande; }

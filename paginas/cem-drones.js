@@ -5,7 +5,8 @@ import { letra } from './marcos.js';
 import { OURO } from './marcos-mais.js';
 import { tela, ceu } from './cenas-reais.js';
 import { acaso, fr, soma, ponto, alvos, contorno, coroa } from './cem-mil.js';
-const TAU = Math.PI * 2, X = 540, BOOM = 7.5, APICE = 13.6, DURA = 21, N = 620, F = '"Barlow Condensed",sans-serif';
+const TAU = Math.PI * 2, X = 540, BOOM = 7.5, APICE = 13.6, DURA = 21, N = 620, PADRAO = '"Barlow Condensed",sans-serif';
+let F = PADRAO; // a letra escolhida no alerta
 /* a cidade é pintada uma vez: prédios, janelas e o reflexo na água; a outra camada é a mesma cidade acesa */
 const cidade = acesa => tela(1080, 380, g => {
   for (let camada = 0; camada < 2; camada++) for (let i = 0, x = 90 - camada * 30; x < 990; i++) {
@@ -27,7 +28,7 @@ const pontilhado = (txt, larg, y) => { const c = tela(1080, 440, g => { g.textAl
 const forma = (f, n, rx) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i)).map(([x, y]) => [x * rx, y * rx]);
 export const drones = {
   nome: 'Show de drones', frase: 'Luzes sobre a cidade desenham o número entre fogos', dura: DURA, tensao: BOOM, semCartao: true, trilha: true, legenda: 'COMBO DE 100.000',
-  prepara(s) {
+  prepara(s) { F = s.fonte || PADRAO;
     const cont = contorno(s.im), fim = escrito('100.000', 900, 610), nPontos = pontilhado('100.000', 920, 610);
     const chao = Array.from({ length: N }, (_, i) => [140 + acaso(i) * 800, 860 + acaso(i + 1) * 60]);
     const bola = Array.from({ length: N }, (_, i) => { const a = i * 2.39996, r = 40 * Math.sqrt(i / N); return [X + Math.cos(a) * r, 430 + Math.sin(a) * r]; });
@@ -39,6 +40,7 @@ export const drones = {
       coracao: forma(a => [16 * Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))], 36, 1 / 16), presente: cont.filter((_, i) => i % Math.ceil(cont.length / 40) === 0) };
   },
   quadro(T, s, t) {
+    F = s.fonte || PADRAO;
     const { g } = T, G = s.cm, C = s.C, sai = vai(t, DURA - 1.3, DURA), al = 1 - ent3(vai(sai, .55, 1)), some = ent3(vai(sai, 0, .8)), f = t - BOOM;
     ceu(g, vai(t, 0, .5) * al, '#0e1c4a', '#03040e', 480, 690);
     soma(g, () => { for (let i = 0; i < 90; i++) ponto(g, 90 + acaso(i + 200) * 900, 40 + acaso(i + 300) * 620, 2 + acaso(i) * 4, '#cfe4ff', (.25 + .35 * Math.sin(t * 2 + i)) * al * vai(t, 0, 1)); });

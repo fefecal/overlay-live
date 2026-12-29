@@ -1,7 +1,7 @@
 /* Uma live de mentira, com o mesmo formato de mensagens do motor (CONTRATO.md). Serve às prévias e ao botão Simular.
    No app, as prévias continuam usando isto; só "Na live" e os overlays do OBS recebem o motor de verdade. */
 import MIMOS from './mimos.js';
-import { completar, regra } from './regras.js';
+import { completar, regra, marcoAtravessado } from './regras.js';
 import { nivel } from './emocao.js';
 import { calcular, feita } from './metas.js';
 import { marcoGrande, tempoDoMarco, escolhaDoMarco, CENAS_COMBO } from './marcos.js';
@@ -29,7 +29,7 @@ export const estado = {
   batalha: { modo: 'apoiadores', ativa: true, inicio: agora, fim: agora + 180e3, rodada: 2, rodadas: 3, vencedor: null, campeao: null, times: [{ ...PESSOAS[0], pontos: 1240, vitorias_agora: 1 }, { ...PESSOAS[1], pontos: 980, vitorias_agora: 0 }], destaque: { ...PESSOAS[4], pontos: 610 } },
   enquete: { id: 'q1', ativa: true, total: 86, vencedora: null, voto: 'chat', pergunta: 'Qual fase agora?', fim: agora + 90e3, opcoes: [{ texto: 'Castelo', votos: 41 }, { texto: 'Floresta', votos: 28 }, { texto: 'Chefe final', votos: 17 }] },
   leilao: { ativo: true, item: 'Jogar uma partida comigo', inicio: agora, fim: agora + 95e3, minimo: 50, esticou: 0, vencedor: null, lances: [[4, 520], [7, 480], [1, 310], [5, 120]].map(([i, valor]) => ({ ...PESSOAS[i], valor })) },
-  por_presente: {}, fila: {}, demo: true, catalogo: CATALOGO, sequencia: { ...PESSOAS[7], id: 0, presente: 'Rose', imagem: CATALOGO[0].imagem, quantidade: 48, moedas: 48 }, toca: 0,
+  por_presente: {}, fila: {}, demo: true, conta: { seguidores: 8420, tocados: {} }, /* totais da conta, de mentira */ catalogo: CATALOGO, sequencia: { ...PESSOAS[7], id: 0, presente: 'Rose', imagem: CATALOGO[0].imagem, quantidade: 48, moedas: 48 }, toca: 0,
 };
 /* Etapa 4: metas da página Metas, contadores da pessoa, rankings por período e clube de fãs */
 const somar = (l, f, desloca) => l.map((x, i) => ({ ...l[(i + desloca) % l.length], valor: Math.round(x.valor * f * (1 + ((i * 7) % 5) / 40)) })).sort((a, b) => b.valor - a.valor);
@@ -60,17 +60,17 @@ export function disparar(tipo, dados = {}) {
   if (!dados.quieto || calado) return soltar(tipo, dados); calado++; try { return soltar(tipo, dados); } finally { calado--; }
 }
 function soltar(tipo, dados) {
-  const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros;
+  const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros; let social;
   if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
-  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; const cena = cfg.combo.curtidas && [100000, 10000, 1000, 100].find(m => antesC < m && n.curtidas >= m); if (cena) e.marcoC = cena; /* o marco com cena vale mesmo que o aviso seja de mil em mil */ subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
-  if (tipo === 'seguir') { n.seguidores++; estado.ultimo.seguidor = p; parte('ultimo'); } if (tipo === 'compartilhar') { n.compartilhamentos++; estado.ultimo.compartilhou = p; parte('ultimo'); }
+  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; social = marcoAtravessado(cfg, 'curtidas', [antesC, n.curtidas]); subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
+  if (tipo === 'seguir') { n.seguidores++; social = marcoAtravessado(cfg, 'seguidores', [n.seguidores - 1, n.seguidores], [estado.conta.seguidores, ++estado.conta.seguidores]); estado.ultimo.seguidor = p; parte('ultimo'); } if (tipo === 'compartilhar') { n.compartilhamentos++; estado.ultimo.compartilhou = p; parte('ultimo'); }
   if (tipo === 'assinar') n.assinantes++;
   if (tipo === 'presente') {
     const g = CATALOGO.find(x => x.nome === dados.presente) || PRESENTES[0]; Object.assign(e, { presente: g.nome, imagem: g.imagem, quantidade: dados.quantidade || 1 }); e.moedas = g.moedas * e.quantidade; const ja = vistos.get(e.id) || 0, q = e.quantidade - ja, mo = g.moedas * q; if (vistos.size > 40) vistos.clear(); vistos.set(e.id, e.quantidade); if (e.quantidade > estado.sequencia.quantidade) estado.sequencia = e; e.somou = mo;
     n.moedas += mo; n.presentes += q; subir(estado.top.moedas, p, mo); estado.ultimo.presente = e; if (!estado.ultimo.maior || e.moedas >= estado.ultimo.maior.moedas) estado.ultimo.maior = e;
     const c = estado.por_presente[g.nome] ||= { quantidade: 0, imagem: g.imagem }; c.quantidade += q; ['top', 'ultimo', 'por_presente'].forEach(parte);
   }
-  contarMetas(p); parte('numeros'); emitir({ t: 'evento', v: e }); if (['presente', 'seguir', 'compartilhar', 'assinar'].includes(tipo) && !dados.quieto) alertar(tipo === 'seguir' && cfg.combo.seguidores && [100, 1000, 10000, 100000].includes(n.seguidores) ? { ...e, quantidade: n.seguidores } : e); /* o seguidor de número redondo leva o número, para a cena dele */ if (e.marcoC && !dados.quieto) alertar({ ...e, curtidas: e.marcoC, quantidade: e.marcoC }); /* como no motor, o alerta do marco leva o número da live */ return e;
+  contarMetas(p); parte('numeros'); emitir({ t: 'evento', v: e }); if (['presente', 'seguir', 'compartilhar', 'assinar'].includes(tipo) && !dados.quieto && !social) alertar(e); if (social && !dados.quieto) alertar({ ...e, ...social }); /* o marco de seguidores ou curtidas entra no lugar do aviso comum */ else if (e.marcoC && !dados.quieto) alertar({ ...e, curtidas: e.marcoC, quantidade: e.marcoC }); /* como no motor, o alerta do marco leva o número da live */ return e;
 }
 /* leva uma conta até um valor, para testar metas */
 export function encher(conta, valor) { const g = CATALOGO.find(x => x.nome === 'Galaxy'), antes = estado.numeros[conta] || 0; estado.numeros[conta] = Math.round(valor); contarMetas(); parte('numeros'); if (valor > antes) emitir({ t: 'evento', v: { id: id++, tipo: 'presente', ...um(PESSOAS), hora: Date.now(), presente: g.nome, imagem: g.imagem, quantidade: 1, moedas: g.moedas } }); }
@@ -83,7 +83,7 @@ function cenasDe(e) {
   for (const m in CENAS_COMBO) if ((e.quantidade || 1) >= +m && c[m] === 'variar') c[m] = ja[m] ||= escolhaDoMarco(+m, 'variar');
   return c;
 }
-const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : (e.tipo === 'curtidas' && cfg.combo.curtidas || e.tipo === 'seguir' && cfg.combo.seguidores) && [100, 1000, 10000, 100000].includes(e.quantidade) ? [100, 1000, 10000, 100000] : [], sobe: cfg.combo.sobe, cenas: (e.cenas = cenasDe(e)) } });
+const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : [], sobe: cfg.combo.sobe, cenas: (e.cenas = cenasDe(e)) } });
 const marcarFim = () => { clearTimeout(some); some = setTimeout(() => { emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 300 + cfg.fila.pausa * 1e3); }, Math.max(0, alerta.fim - Date.now())); };
 const mostrar = a => { alerta = { ...a, fim: Date.now() + (a.dura + tempoDoMarco(marcoGrande(1, a.quantidade || 1, a.opcoes.marcos))) * 1e3 }; emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); };
 function proximo() { alerta = null; const x = parado ? null : espera.shift(); x ? mostrar(x) : emitir({ t: 'alerta', v: null }); }

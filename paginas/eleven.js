@@ -66,7 +66,7 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
     try {
       if (onde === 'gratis') { const r = await doApp(); if (minhaVez !== vez) return; lista = r; }
       else if (onde === 'conta' && ligada(E)) { const r = await E.minhas({}); if (minhaVez !== vez) return; lista = (r.vozes || r).map(x => ({ ...x, origem: 'conta' })).sort((a, b) => (a.usavel === false) - (b.usavel === false)); }
-      else if (onde === 'catalogo' && ligada(E)) { const r = await E.catalogo({ ...filtro, search: busca, page: String(pagina) }); if (minhaVez !== vez) return; const novas = r.vozes.map(x => ({ ...x, origem: 'catalogo' })); lista = soma ? lista.concat(novas) : novas; mais = r.mais && novas.length > 0; total = r.total || 0; bloqueado = r.bloqueado ?? E.agora.plano === 'free'; }
+      else if (onde === 'catalogo' && ligada(E)) { const r = await E.catalogo({ ...filtro, search: busca, page: String(pagina) }); if (minhaVez !== vez) return; const ja = new Set(soma ? lista.map(x => x.id) : []), novas = r.vozes.filter(x => !ja.has(x.id)).map(x => ({ ...x, origem: 'catalogo' })); /* página repetida não duplica voz */ lista = soma ? lista.concat(novas) : novas; mais = r.mais && novas.length > 0; total = r.total || 0; bloqueado = r.bloqueado ?? E.agora.plano === 'free'; }
     } catch (e) { if (minhaVez !== vez) return; erro = e.message; } indo = false; pintar(); };
   const trocar = a => { aba = a; calar(); lista = []; total = 0; pintarFiltros(); if (a === 'salvas') { vez++; indo = false; erro = ''; pintar(); } else procurar(); };
   let espera; const campo = h('input.de.largo', { type: 'search', placeholder: 'Buscar pelo nome', 'aria-label': 'Buscar voz', oninput: () => { busca = campo.value.trim(); clearTimeout(espera); espera = setTimeout(() => aba === 'catalogo' ? procurar() : pintar(), 400); } });
@@ -102,7 +102,8 @@ function ajustes(k, E, mudou) {
 function clonar(k, E, v, salvar, mudou) {
   const { h, janela, avisar } = k;
   const nome = h('input.de.largo', { type: 'text', maxLength: 60, placeholder: 'Minha voz', 'aria-label': 'Nome da voz' });
-  const arqs = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', multiple: true, 'aria-label': 'Gravações' });
+  const quais = h('small', null, 'Nenhuma gravação escolhida'), arqs = h('input', { type: 'file', hidden: true, accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', multiple: true, 'aria-label': 'Gravações', onchange: () => { quais.textContent = [...arqs.files].map(a => a.name).join(', ') || 'Nenhuma gravação escolhida'; } });
+  const envio = h('div.vz-envio', null, h('button.bt', { type: 'button', onclick: () => arqs.click() }, k.ic('enviar'), h('span', null, 'Escolher gravações')), quais, arqs);
   const limpar = h('input', { type: 'checkbox' }), minha = h('input', { type: 'checkbox' }), falha = h('p.falha', { hidden: true }), ir = h('button.bt.forte', { type: 'submit' }, 'Clonar a voz');
   const errar = t => { falha.textContent = t; falha.hidden = false; };
   const d = janela('Clonar a sua voz', h('form.form.vz-clone', { async onsubmit(e) { e.preventDefault(); falha.hidden = true; const lista = [...arqs.files];
@@ -113,7 +114,7 @@ function clonar(k, E, v, salvar, mudou) {
       ir.disabled = true; ir.textContent = 'Enviando';
       try { const r = await E.clonar(f); if (r.voz) { v.voz = r.voz; salvar(); } d.close(); mudou(); avisar(r.verificar ? 'Voz criada. A ElevenLabs pede uma confirmação no site antes de ela falar.' : 'Voz clonada e escolhida para o chat.'); }
       catch (x) { errar(x.message); ir.disabled = false; ir.textContent = 'Clonar a voz'; } } },
-    h('p.dica', null, 'Grave de 30 segundos a 2 minutos falando normalmente, num lugar quieto, sem música. O Gravador de Som do Windows serve.'), nome, arqs,
+    h('p.dica', null, 'Grave de 30 segundos a 2 minutos falando normalmente, num lugar quieto, sem música. O Gravador de Som do Windows serve.'), nome, envio,
     h('label.vz-marca', null, limpar, 'Tirar ruído de fundo (só se a gravação tiver ruído)'), h('label.vz-marca', null, minha, 'É a minha voz, ou tenho autorização de quem é.'), h('p.dica', null, 'As gravações são enviadas para a ElevenLabs e a voz fica na sua conta de lá, onde você também pode apagar.'), falha, ir));
 }
 

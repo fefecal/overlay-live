@@ -2,7 +2,8 @@ import { encaixa, h, num, txt, foto, nomePresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, TEMPOS, R, lim, vai, sai3, ent3, mola, passa, nivel, paleta, buscar, caixaPresente, hexa, luz } from '../emocao.js';
 import * as Som from '../som-cena.js';
-import { GRANDES, marcoGrande, comecar, desenhar } from '../marcos.js';
+import { GRANDES, durou, marcoGrande, comecar, desenhar } from '../marcos.js';
+import { marcoSocial, comecarSocial } from '../marcos-social.js';
 import { bauAtras, bauFrente, cadeado } from '../bau.js';
 import { grandes } from '../cenas-grandes.js';
 import { novas } from '../cenas-novas.js';
@@ -92,20 +93,21 @@ export default {
   },
   pintar(n, c) { n._c = c; if (n._s) n._s.cor = c.o.cor; },
   async alerta(n, c, a) {
-    let s = n._s; const resta = s?.grande ? GRANDES[s.grande.m].dura - s.grande.t : 0; /* o marco grande sempre termina */ if (!a) { if (s && !s.x) s.fim = s.t + resta; return; } if (a.saindo) { if (s?.a.id === a.id && !s.x) s.fim = Math.min(s.fim, s.t) + resta; return; }
-    if (s && s.a.id === a.id) { if (a.quantidade > (s.a.quantidade || 1)) bate(n, c, s, a); if (a.fim) s.fim = Math.max(s.t + (a.fim - Date.now()) / 1000 - SAI, s.t + (s.grande ? GRANDES[s.grande.m].dura - s.grande.t : 0)); return; } if ((c.o.quais === 'presente' && a.tipo !== 'presente') || (c.o.quais === 'outros' && a.tipo === 'presente')) return;
+    let s = n._s; const resta = s?.grande ? durou(s.grande) - s.grande.t : 0; /* o marco grande sempre termina */ if (!a) { if (s && !s.x) s.fim = s.t + resta; return; } if (a.saindo) { if (s?.a.id === a.id && !s.x) s.fim = Math.min(s.fim, s.t) + resta; return; }
+    if (s && s.a.id === a.id) { if (a.quantidade > (s.a.quantidade || 1)) bate(n, c, s, a); if (a.fim) s.fim = Math.max(s.t + (a.fim - Date.now()) / 1000 - SAI, s.t + (s.grande ? durou(s.grande) - s.grande.t : 0)); return; } if ((c.o.quais === 'presente' && a.tipo !== 'presente') || (c.o.quais === 'outros' && a.tipo === 'presente')) return;
     const vez = n._vez = (n._vez || 0) + 1, [im, rosto] = await Promise.all([buscar(a.imagem_propria || a.imagem), buscar(a.foto)]); if (vez !== n._vez || n._t.fim) return;
     const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - Date.now()) / 1000 : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (a.tipo === 'presente' || !rosto ? caixaPresente : caraRedonda(rosto));
     s = n._s = { a: { ...a }, n: nv, cena, Ti, t: 0, x: 0, k: 0, fim: Math.max(Ti + .8, dura - SAI), im: figura, foto: rosto, C: (c.o.coresdele && im && paleta(im)) || [c.o.cor, c.o.cor2], cor: c.o.cor, letra: c.o.letra, tam: (cena === CENAS.toque ? 250 : 300) + nv * 42, q: c.o.quanto / 100, tremor: c.o.tremor / 100, clarao: c.o.clarao / 60, pulso: 0, bate: 0, feito: new Set(), uma(id, em, f) { if (s.t >= em && !s.feito.has(id)) { s.feito.add(id); f(); } } };
     const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); encaixa(nome); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', ''); d.querySelector('.moedas').hidden = !c.o.moedas || !a.moedas; encaixa(nome); cartao(n, c, a);
-    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (!s.mudo && !cena.trilha) Som.subida(Ti, nv); n._t.rodar();
+    s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; n._t.escala(resolucao(s)); if (marcoSocial(a)) { /* marco de seguidores ou curtidas: a cena é outra, com ícone, número e nome próprios */ s.cena = VAZIA; s.n = 2; s.marcou = 1; s.feito.add('climax'); s.fim = durou(comecarSocial(s, a, `"${c.o.letra}",sans-serif`, s.mudo)); n._t.escala(.8); n.classList.add('marcando'); } else if (!s.mudo && !cena.trilha) Som.subida(Ti, nv); n._t.rodar();
   },
   largar(n) { n._t.largar(); },
 };
+const VAZIA = { suave: true, quadro() {} };
 /* cena cheia desenha em menos pontos: o OBS amplia, e o peso fica perto do das outras */
 const resolucao = s => s.cena.forte ? .62 : s.n > 4 ? .7 : 1;
 /* o cartão do nome tapa o pé da animação: dá para tirar, e no de 100.000 ele já vem fora */
-const cartao = (n, c, a) => n.classList.toggle('sem-cartao', c.o.cartao === false || (!c.o.cartao_100k && marcoGrande(99999, a.quantidade || 1, a.opcoes?.marcos) === 100000));
+const cartao = (n, c, a) => n.classList.toggle('sem-cartao', c.o.cartao === false || (!c.o.cartao_100k && a.tipo === 'presente' && marcoGrande(99999, a.quantidade || 1, a.opcoes?.marcos) === 100000));
 function grande(n, c, s, m) { s.x = 0; s.fim = Math.max(s.fim, s.t + GRANDES[m].dura); n.classList.add('marcando'); comecar(s, m, `"${c.o.letra}",sans-serif`, s.mudo, s.a.opcoes?.cenas?.[m], CENAS); n._t.escala(m > 10000 ? .62 : m > 100 ? .75 : .8); }
 function bate(n, c, s, a) {
   cartao(n, c, a); const antes = s.a.quantidade || 1; s.a = { ...s.a, ...a }; s.pulso = 1; s.bate++; const T = n._t, q = a.quantidade, nv = a.nivel || nivel(a.moedas), lm = a.opcoes?.marcos || [10, 25, 50, 100, 500, 1000, 10000, 100000], gr = s.t > s.Ti ? marcoGrande(antes, q, lm) : 0, marco = !gr && !s.grande && lm.findLast(m => antes < m && q >= m); if (gr && !(s.grande?.m > gr)) grande(n, c, s, gr); if (nv > s.n) { s.n = nv; n.dataset.n = nv; s.tam += 30; }
@@ -119,7 +121,7 @@ function quadro(n, c, dt) {
   if (s.n > 4 && !s.x && !s.cena.suave) s.uma('segundo', s.Ti + 1.5, () => { T.clarao = .7 * s.clarao; T.treme = 22 * s.tremor; for (let i = 0; i < 4; i++) T.anel(X, Y, 480 + i * 90, i % 2 ? '#fff' : s.C[1], 34, .8, i * .12); T.chuva(60 * s.q); T.chuva(16 * s.q, s.im); s.mudo || Som.impacto(4); });
   if (s.n > 2 && s.t > s.Ti && !s.x && s.k % (9 - s.n) === 0) T.brasas(X, Y + s.tam * .5, 380, 1, cores(s));
   if (s.t > s.Ti + .15 && s.a.moedas) { const q = sai3(vai(s.t, s.Ti + .15, s.Ti + .5 + s.n * .25)), v = Math.round(s.a.moedas * q); if (v !== s.v) { s.v = v; txt(n, '.moedas', num(v)); if (!s.mudo && q < 1 && s.k % 4 === 0 && s.n > 1) Som.tique(s.k); } }
-  const g0 = marcoGrande(1, s.a.quantidade || 1, s.a.opcoes?.marcos); if (g0) s.uma('chegou' + g0, s.Ti + .7, () => { if (!s.grande && !s.marcou) grande(n, c, s, g0); }); if (s.grande) s.marcou = 1;
-  if (!(s.grande?.m > 100 && s.grande.t > .3 && s.grande.t < GRANDES[s.grande.m].dura - .7)) s.cena.quadro(T, s, s.t, dt); if (s.grande && !desenhar(T, s, dt)) { n.classList.remove('marcando'); T.escala(resolucao(s)); } if (s.x >= 1) { n._s = null; n.classList.remove('marcando'); n.querySelector('.dizer').hidden = true; } return true;
+  const g0 = s.a.tipo === 'presente' && marcoGrande(1, s.a.quantidade || 1, s.a.opcoes?.marcos); /* combo é só de presente */ if (g0) s.uma('chegou' + g0, s.Ti + .7, () => { if (!s.grande && !s.marcou) grande(n, c, s, g0); }); if (s.grande) s.marcou = 1;
+  if (!(s.grande?.m > 100 && s.grande.t > .3 && s.grande.t < durou(s.grande) - .7)) s.cena.quadro(T, s, s.t, dt); if (s.grande && !desenhar(T, s, dt)) { n.classList.remove('marcando'); T.escala(resolucao(s)); } if (s.x >= 1) { n._s = null; n.classList.remove('marcando'); n.querySelector('.dizer').hidden = true; } return true;
 }
 let esc; const luzEscura = () => { if (!esc) { esc = document.createElement('canvas'); esc.width = esc.height = 256; const g = esc.getContext('2d'), d = g.createRadialGradient(128, 128, 20, 128, 128, 128); d.addColorStop(0, '#05060ce6'); d.addColorStop(.55, '#05060c99'); d.addColorStop(1, '#05060c00'); g.fillStyle = d; g.fillRect(0, 0, 256, 256); } return esc; };

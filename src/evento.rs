@@ -121,6 +121,8 @@ pub struct Origem {
     pub moderador: bool,
     /// Total de curtidas da sala, quando o TikTok informa.
     pub curtidas_da_sala: u64,
+    /// Total de seguidores da conta, que vem junto de quem segue.
+    pub seguidores_da_conta: u64,
     /// Nível do clube antes de subir.
     pub clube_antes: u32,
 }

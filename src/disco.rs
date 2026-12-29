@@ -87,6 +87,7 @@ impl Disco {
             }
         }
         motor.periodos = ler(&self.pasta.join("periodos.json")).unwrap_or_default();
+        motor.conta = ler(&self.pasta.join("conta.json")).unwrap_or_default();
         motor.clube = ler(&self.pasta.join("clube.json")).unwrap_or_default();
         motor.lives = ler(&self.pasta.join("lives.json")).unwrap_or_default();
         motor.espectadores = ler(&self.pasta.join("pontos.json")).unwrap_or_default();
@@ -116,6 +117,7 @@ impl Disco {
             || motor.salvar_lives
             || motor.salvar_periodos
             || motor.salvar_clube
+            || motor.salvar_conta
     }
 
     pub fn salvar(&mut self, motor: &mut Motor) {
@@ -139,6 +141,10 @@ impl Disco {
         if motor.salvar_clube {
             let feito = gravar(&self.pasta.join("clube.json"), &motor.clube);
             guardar(&mut motor.salvar_clube, feito, "o clube");
+        }
+        if motor.salvar_conta {
+            let feito = gravar(&self.pasta.join("conta.json"), &motor.conta);
+            guardar(&mut motor.salvar_conta, feito, "o total da conta");
         }
         if motor.salvar_espectadores {
             let feito = gravar(&self.pasta.join("pontos.json"), &motor.espectadores);

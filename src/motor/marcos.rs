@@ -1,0 +1,150 @@
+//! Marcos de follow e curtida nesta live, e os do total de seguidores da conta.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{Motor, Parte, com_milhar};
+use crate::config::Tela;
+use crate::evento::{Evento, Tipo};
+
+pub const MARCOS: [u32; 4] = [100, 1_000, 10_000, 100_000];
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Conta {
+    /// O último total que o TikTok informou; zero enquanto não se sabe.
+    pub seguidores: u64,
+    pub tocados: Tocados,
+}
+
+/// Marcos da conta que já apareceram.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tocados {
+    pub seguidores: BTreeSet<u32>,
+}
+
+/// O maior marco ligado que a contagem acabou de atravessar.
+fn cruzou(antes: u64, depois: u64, ligados: &[u32]) -> Option<u32> {
+    let passou = |m: &u32| ligados.contains(m) && antes < u64::from(*m) && depois >= u64::from(*m);
+    MARCOS.iter().rev().copied().find(passou)
+}
+
+impl Motor {
+    fn marco_da_conta(&mut self, antes: u64, depois: u64) -> Option<u32> {
+        let marco = cruzou(antes, depois, &self.config.alertas.marcos.seguidores.conta)?;
+        // Sem onde aparecer, o marco não se gasta.
+        if !self.config.alertas.ativo || !self.aviso_ligado(Tipo::Seguir) {
+            return None;
+        }
+        self.conta.tocados.seguidores.insert(marco).then_some(marco)
+    }
+
+    fn contou(&mut self) {
+        self.salvar_conta = true;
+        self.sujar(Parte::Conta);
+    }
+
+    /// Verdadeiro quando um marco tomou o lugar do aviso comum.
+    pub(super) fn marco_das_curtidas(
+        &mut self,
+        e: &Evento,
+        antes: u64,
+        depois: u64,
+        agora: u64,
+    ) -> bool {
+        let live = cruzou(antes, depois, &self.config.alertas.marcos.curtidas.live);
+        live.is_some_and(|m| self.por_marco(e, m, "live", agora))
+    }
+
+    pub(super) fn marco_do_seguidor(&mut self, e: &Evento, agora: u64) -> bool {
+        // O teste do Simulador não soma, então não atravessa marco nenhum.
+        if e.teste {
+            return false;
+        }
+        let n = self.sessao.numeros.seguidores;
+        let ligados = &self.config.alertas.marcos.seguidores.live;
+        let live = cruzou(n.saturating_sub(1), n, ligados);
+        let total = e.origem.seguidores_da_conta;
+        let era = self.conta.seguidores;
+        if total == 0 && era == 0 {
+            return live.is_some_and(|m| self.por_marco(e, m, "live", agora));
+        }
+        let depois = if total > 0 { total } else { era + 1 };
+        // Na primeira notícia não dá para saber de onde a conta vinha.
+        let antes = if era == 0 { depois - 1 } else { era };
+        self.conta.seguidores = depois;
+        self.contou();
+        let conta = self.marco_da_conta(antes, depois);
+        self.um_so(e, live, conta, agora)
+    }
+
+    /// Se os dois batem juntos, aparece um: o maior, e no empate o da conta.
+    fn um_so(&mut self, e: &Evento, live: Option<u32>, conta: Option<u32>, agora: u64) -> bool {
+        match (live, conta) {
+            (Some(l), Some(c)) if l > c => self.por_marco(e, l, "live", agora),
+            (_, Some(c)) => self.por_marco(e, c, "conta", agora),
+            (Some(l), None) => self.por_marco(e, l, "live", agora),
+            (None, None) => false,
+        }
+    }
+
+    /// Não depende do aviso comum de follow ou curtida estar ligado.
+    fn por_marco(&mut self, e: &Evento, marco: u32, escopo: &str, agora: u64) -> bool {
+        if !self.config.alertas.ativo {
+            return false;
+        }
+        let (chave, que) = match e.tipo {
+            Tipo::Seguir => ("seguir", "seguidores"),
+            _ => ("curtidas", "curtidas"),
+        };
+        let onde = if escopo == "conta" { "conta" } else { "live" };
+        // A cena e o som são da página; o texto serve aos overlays simples.
+        let tela = Tela {
+            cena: "toque".into(),
+            som: "cena".into(),
+            volume: self.config.alertas.marcos.volume,
+            texto: format!("a {onde} chegou a {} {que}", com_milhar(marco.into())),
+            ..Default::default()
+        };
+        let marcado = Evento {
+            id: format!("marco-{chave}-{escopo}-{marco}-{agora}"),
+            quantidade: marco,
+            ..e.clone()
+        };
+        self.por_tela_com(&tela, &marcado, &marcado.id, chave, Some(escopo), agora);
+        true
+    }
+
+    pub(super) fn repetir_marcos(&mut self) {
+        self.conta.tocados = Tocados::default();
+        self.contou();
+    }
+
+    /// `{tipo: "seguir"|"curtidas", marco, escopo}`: mostra sem contar nada.
+    pub(super) fn testar_marco(&mut self, dados: &Value, agora: u64) -> Result<(), String> {
+        let marco = dados["marco"].as_u64().and_then(|m| u32::try_from(m).ok());
+        let marco = marco.filter(|m| MARCOS.contains(m)).ok_or("marco desconhecido")?;
+        let e = Evento {
+            tipo: match dados["tipo"].as_str() {
+                Some("seguir") => Tipo::Seguir,
+                Some("curtidas") => Tipo::Curtidas,
+                _ => return Err("tipo desconhecido".into()),
+            },
+            nome: "Pessoa de teste".into(),
+            usuario: "teste".into(),
+            teste: true,
+            ..Default::default()
+        };
+        let escopo = match dados["escopo"].as_str() {
+            Some("conta") if e.tipo == Tipo::Seguir => "conta",
+            _ => "live",
+        };
+        if !self.por_marco(&e, marco, escopo, agora) {
+            return Err("os alertas estão desligados".into());
+        }
+        Ok(())
+    }
+}

@@ -121,9 +121,10 @@ pub enum Parte {
     Mimos,
     Tikfinity,
     Eleven,
+    Conta,
 }
 
-pub const PARTES: [(Parte, &str); 36] = [
+pub const PARTES: [(Parte, &str); 37] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -160,6 +161,7 @@ pub const PARTES: [(Parte, &str); 36] = [
     (Parte::Mimos, "mimos"),
     (Parte::Tikfinity, "tikfinity"),
     (Parte::Eleven, "elevenlabs"),
+    (Parte::Conta, "conta"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -293,6 +295,9 @@ pub struct Motor {
     pub salvar_config: bool,
     pub salvar_periodos: bool,
     pub salvar_clube: bool,
+    /// Totais da conta e os marcos que já tocaram.
+    pub conta: marcos::Conta,
+    pub salvar_conta: bool,
 }
 
 impl Motor {
@@ -469,6 +474,7 @@ impl Motor {
             Parte::Ocultos => json!(self.acoes.ocultos),
             Parte::Metas => json!(self.metas()),
             Parte::Contadores => json!(self.config.contadores),
+            Parte::Conta => json!(self.conta),
             Parte::Tops => self.tops(),
             Parte::Clube => self.parte_clube(),
         }
@@ -895,11 +901,7 @@ impl Motor {
             (antes, depois)
         };
         let multiplo = (depois / cada > antes / cada).then(|| depois / cada * cada);
-        // O marco com cena própria vale mesmo com o aviso de mil em mil.
-        let cena = [100_000, 10_000, 1_000, 100]
-            .into_iter()
-            .find(|&m| self.config.alertas.combo.curtidas && antes < m && depois >= m);
-        if let Some(valor) = cena.or(multiplo) {
+        if let Some(valor) = multiplo {
             let marco = Evento {
                 id: format!("marco-{valor}-{agora}"),
                 quantidade: valor.try_into().unwrap_or(u32::MAX),
@@ -910,34 +912,39 @@ impl Motor {
     }
 
     fn por_tela(&mut self, tela: &Tela, e: &Evento, id: &str, chave: &str, agora: u64) {
+        self.por_tela_com(tela, e, id, chave, None, agora);
+    }
+
+    /// `marco` é o alcance ("live" ou "conta") do alerta de um marco.
+    fn por_tela_com(
+        &mut self,
+        tela: &Tela,
+        e: &Evento,
+        id: &str,
+        chave: &str,
+        marco: Option<&str>,
+        agora: u64,
+    ) {
         if !self.aviso_ligado(e.tipo) {
             return;
         }
         let combo = &self.config.alertas.combo;
-        // Só presente faz combo. Nos outros, a cena só entra se a pessoa pediu
-        // e a conta é exatamente a que a cena mostra.
-        let mut quantidade = e.quantidade;
-        let marcos: &[f64] = match e.tipo {
-            Tipo::Presente if combo.presentes && combo.ligado => &combo.marcos,
-            Tipo::Curtidas if combo.curtidas && matches!(quantidade, 100 | 1_000 | 10_000 | 100_000) => {
-                &[100.0, 1_000.0, 10_000.0, 100_000.0]
-            }
-            Tipo::Seguir if combo.seguidores => match self.sessao.numeros.seguidores {
-                n @ (100 | 1_000 | 10_000 | 100_000) if !e.teste => {
-                    quantidade = n as u32;
-                    &[100.0, 1_000.0, 10_000.0, 100_000.0]
-                }
-                _ => &[],
-            },
-            _ => &[],
+        // Só presente faz combo. A lista vazia também vai: sem ela, a página usa
+        // a de fábrica e follow ou curtida ganharia a cena do combo.
+        let presente = e.tipo == Tipo::Presente;
+        let quantidade = e.quantidade;
+        let marcos: &[f64] = if presente && combo.presentes && combo.ligado {
+            &combo.marcos
+        } else {
+            &[]
         };
         let mut opcoes = json!({"marcos": marcos, "sobe": combo.sobe});
-        let mut cenas = combo.cenas.clone().unwrap_or_default();
+        let mut cenas = combo.cenas.clone().filter(|_| presente).unwrap_or_default();
         if !marcos.is_empty() {
             self.sortear_cenas(&mut cenas, &e.id, quantidade);
         }
         // O teste do Simulador já vem com a escolha que a prévia mostrou.
-        if let Some(escolhidas) = e.cenas.as_ref().filter(|_| e.teste) {
+        if let Some(escolhidas) = e.cenas.as_ref().filter(|_| e.teste && presente) {
             cenas.extend(escolhidas.clone());
         }
         if !cenas.is_empty() {
@@ -955,6 +962,7 @@ impl Motor {
             },
             imagem_propria: tela.imagem.clone(),
             opcoes,
+            escopo: marco.unwrap_or_default().to_owned(),
             tipo: e.tipo,
             nome: e.nome.clone(),
             foto: e.foto.clone(),
@@ -1123,7 +1131,9 @@ impl Motor {
             self.pontos_das_curtidas(&e, agora);
         }
         self.jogo_curtidas(&e, agora);
-        self.tela_das_curtidas(&e, antes, depois, agora);
+        if !self.marco_das_curtidas(&e, antes, depois, agora) {
+            self.tela_das_curtidas(&e, antes, depois, agora);
+        }
         for i in 0..self.config.regras.len() {
             let regra = &self.config.regras[i];
             let Gatilho::Curtidas { cada } = regra.gatilho else {
@@ -1231,7 +1241,9 @@ impl Motor {
             self.sujar(Parte::Ultimo);
         }
 
-        self.tela_do_evento(&e, agora);
+        if !(e.tipo == Tipo::Seguir && self.marco_do_seguidor(&e, agora)) {
+            self.tela_do_evento(&e, agora);
+        }
         let mut regras = Vec::new();
         for i in self.regras_que_servem(&e) {
             if self.pode_disparar(i, &e, agora) {
@@ -2041,6 +2053,8 @@ impl Motor {
             "disparar" => return self.por_fora(dados, agora),
             "obs_fazer" => return self.fazer_no_obs(dados, agora),
             "voicemod_fazer" => return self.testar_no_voicemod(dados, agora),
+            "marcos_repetir" => self.repetir_marcos(),
+            "marcos_testar" => self.testar_marco(dados, agora)?,
             "obs_criar" => return self.criar_no_obs(dados),
             _ => {
                 let feito = self.acao_da_comunidade(nome, dados, agora);
@@ -2288,6 +2302,7 @@ pub mod dinamicas;
 mod jogos;
 #[cfg(any(windows, test))]
 mod leve;
+pub mod marcos;
 mod minecraft;
 pub mod no_tikfinity;
 mod no_voicemod;

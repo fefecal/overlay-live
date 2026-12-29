@@ -902,9 +902,62 @@ pub struct Alertas {
     pub presentes: BTreeMap<String, Tela>,
     pub eventos: TelasDeEvento,
     pub combo: Combo,
+    pub marcos: MarcosSociais,
     pub fila: FilaDeAlertas,
     /// Ajustes que só a página conhece.
     pub geral: Value,
+}
+
+/// Os marcos ligados (100, 1.000, 10.000 ou 100.000) de cada contagem.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LadosDoMarco {
+    /// O que se ganhou nesta live.
+    pub live: Vec<u32>,
+    /// O total da conta, que dispara uma vez só.
+    pub conta: Vec<u32>,
+}
+
+impl Default for LadosDoMarco {
+    fn default() -> Self {
+        Self {
+            live: vec![10_000, 100_000],
+            conta: vec![10_000, 100_000],
+        }
+    }
+}
+
+/// Curtida só tem marco da live.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SoDaLive {
+    pub live: Vec<u32>,
+}
+
+impl Default for SoDaLive {
+    fn default() -> Self {
+        Self {
+            live: LadosDoMarco::default().live,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MarcosSociais {
+    pub seguidores: LadosDoMarco,
+    pub curtidas: SoDaLive,
+    pub volume: f64,
+}
+
+impl Default for MarcosSociais {
+    fn default() -> Self {
+        Self {
+            seguidores: LadosDoMarco::default(),
+            curtidas: SoDaLive::default(),
+            volume: 80.0,
+        }
+    }
 }
 
 /// O que aparece: a animação, o texto, o som e por quanto tempo. Os números
@@ -958,11 +1011,9 @@ pub struct TelasDeEvento {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Combo {
-    /// Quem ganha a cena de 100 e de 1.000: o combo de presente, o seguidor
-    /// de número 100 ou 1.000 da live e o marco de curtidas.
+    /// O combo de presente ganha as cenas de 100, 1.000, 10.000 e 100.000.
+    /// Follow e curtida têm os próprios marcos, em [`MarcosSociais`].
     pub presentes: bool,
-    pub seguidores: bool,
-    pub curtidas: bool,
     /// Explosão extra em cada marco.
     pub ligado: bool,
     pub marcos: Vec<f64>,
@@ -978,8 +1029,6 @@ impl Default for Combo {
     fn default() -> Self {
         Self {
             presentes: true,
-            seguidores: false,
-            curtidas: false,
             ligado: false,
             marcos: Vec::new(),
             sobe: false,

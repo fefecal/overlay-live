@@ -2281,55 +2281,132 @@ fn musica_explicita_nao_entra_e_chat_improprio_sai_dos_overlays() {
     assert!(marcado);
 }
 
-#[test]
-fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
-    for (ligada, quantos) in [(false, 0), (true, 4)] {
-        let mut m = comunidade();
-        let alertas = json!({"ativo": true,
-            "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},
-            "combo": {"ligado": true, "marcos": [100, 1000], "curtidas": ligada}});
-        m.config.trocar("alertas", alertas).unwrap();
-        let mut e = de(Tipo::Curtidas, "ana", "");
-        e.quantidade = 1000;
-        e.teste = true;
-        m.evento(e, 100_000);
-        let atual = m.fila.atual.as_ref().expect("o marco aparece");
-        assert_eq!(atual.quantidade, 1000);
-        assert_eq!(atual.opcoes["marcos"].as_array().unwrap().len(), quantos);
-    }
+/// Alertas ligados, com um overlay onde aparecer e os marcos pedidos.
+fn com_marcos(marcos: Value) -> Motor {
+    let mut m = comunidade();
+    let overlays = json!([{"id": "a", "tipo": "alerta"}]);
+    m.config.trocar("overlays", overlays).unwrap();
+    let alertas = json!({"ativo": true, "marcos": marcos,
+        "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5},
+                    "seguir": {"ligado": false, "cena": "x", "dura": 5}},
+        "combo": {"ligado": true, "marcos": [100, 1000, 10000], "cenas": {"100": "variar", "1000": "cofre"}}});
+    m.config.trocar("alertas", alertas).unwrap();
+    m
+}
+
+fn curtiu(m: &mut Motor, quantas: u32, teste: bool, agora: u64) -> Option<Alerta> {
+    let mut e = de(Tipo::Curtidas, "ana", "");
+    (e.quantidade, e.teste, e.id) = (quantas, teste, format!("c{agora}"));
+    m.fila.atual = None;
+    m.evento(e, agora);
+    m.fila.atual.clone()
+}
+
+fn seguiu(m: &mut Motor, total: u64, agora: u64) -> Option<Alerta> {
+    let mut e = de(Tipo::Seguir, &format!("p{agora}"), "");
+    e.id = format!("s{agora}");
+    e.origem.seguidores_da_conta = total;
+    m.fila.atual = None;
+    m.evento(e, agora);
+    m.fila.atual.clone()
 }
 
 #[test]
-fn marco_com_cena_toca_mesmo_com_aviso_de_mil_em_mil() {
-    let mut m = comunidade();
-    let alertas = json!({"ativo": true,
-        "eventos": {"curtidas": {"ligado": true, "cena": "x", "texto": "chegamos a {curtidas}",
-                                 "cada": 1000, "dura": 5}},
-        "combo": {"ligado": true, "curtidas": true}});
-    m.config.trocar("alertas", alertas).unwrap();
-    let mut e = de(Tipo::Curtidas, "ana", "");
-    e.quantidade = 120;
-    e.teste = true;
-    e.soma = 120;
-    m.evento(e, 100_000);
-    let atual = m.fila.atual.as_ref().expect("o marco de 100 aparece");
-    assert_eq!(atual.quantidade, 100);
+fn follow_e_curtida_nunca_levam_cena_de_combo() {
+    let tudo = json!([100, 1000, 10000, 100_000]);
+    let nada = json!({"live": [], "conta": []});
+    let lados = json!({"live": tudo, "conta": tudo});
+    for (marcos, escopo) in [(&nada, ""), (&lados, "live")] {
+        let mut m = com_marcos(json!({"curtidas": marcos, "seguidores": marcos}));
+        for (teste, agora) in [(true, 100_000), (false, 200_000)] {
+            let a = curtiu(&mut m, 1000, teste, agora).expect("aviso de mil");
+            assert_eq!(a.quantidade, 1000);
+            assert_eq!(a.opcoes["marcos"], json!([]));
+            assert!(a.opcoes.get("cenas").is_none());
+            assert_eq!(a.escopo.is_empty(), escopo.is_empty());
+        }
+    }
     assert_eq!(com_milhar(100_000), "100.000");
     assert_eq!(com_milhar(999), "999");
+}
+
+#[test]
+fn de_fabrica_so_tocam_os_marcos_de_dez_e_cem_mil() {
+    let mut m = com_marcos(json!({}));
+    let a = curtiu(&mut m, 1000, false, 100_000).expect("aviso comum");
+    assert_eq!(a.escopo, "");
+    let a = curtiu(&mut m, 9000, false, 200_000).expect("dez mil");
+    assert_eq!((a.quantidade, &*a.escopo), (10_000, "live"));
+    assert_eq!(a.fim, 209_400, "espera a cena acabar");
+    assert_eq!(a.texto, "a live chegou a 10.000 curtidas");
+    // Outra live conta de novo.
+    m.acao("zerar_sessao", &json!({}), 300_000).unwrap();
+    let a = curtiu(&mut m, 10_000, false, 400_000).expect("dez mil da live");
+    assert_eq!((a.quantidade, &*a.escopo), (10_000, "live"));
+}
+
+#[test]
+fn seguidor_dez_mil_da_conta_toca_uma_vez_mesmo_com_o_aviso_desligado() {
+    let mut m = com_marcos(json!({}));
+    assert!(seguiu(&mut m, 9_998, 100_000).is_none());
+    assert!(seguiu(&mut m, 9_999, 200_000).is_none());
+    let a = seguiu(&mut m, 10_000, 300_000).expect("dez mil");
+    assert_eq!((a.quantidade, &*a.escopo, a.tipo), (10_000, "conta", Tipo::Seguir));
+    // Alguém deixou de seguir e outro chegou: não repete.
+    assert!(seguiu(&mut m, 9_999, 400_000).is_none());
+    assert!(seguiu(&mut m, 10_000, 500_000).is_none());
+    m.acao("marcos_repetir", &json!({}), 500_000).unwrap();
+    assert!(seguiu(&mut m, 9_999, 600_000).is_none());
+    assert!(seguiu(&mut m, 10_000, 700_000).is_some());
+    // Conta grande vista pela primeira vez não comemora o que já passou.
+    let mut m = com_marcos(json!({}));
+    assert!(seguiu(&mut m, 50_000, 100_000).is_none());
+    // Sem o total do TikTok, segue do número acertado à mão.
+    let mut m = com_marcos(json!({}));
+    m.conta.seguidores = 9_999;
+    assert!(seguiu(&mut m, 0, 100_000).is_some());
+}
+
+#[test]
+fn marco_da_live_conta_os_da_live_e_o_desligado_nao_toca() {
+    let so_live = json!({"seguidores": {"live": [100], "conta": []}});
+    let mut m = com_marcos(so_live);
+    m.sessao.numeros.seguidores = 98;
+    assert!(seguiu(&mut m, 9_999, 100_000).is_none());
+    let a = seguiu(&mut m, 10_000, 200_000).expect("cem da live");
+    assert_eq!((a.quantidade, &*a.escopo), (100, "live"));
+    // Com os alertas desligados, o marco da conta não se gasta.
+    let mut m = com_marcos(json!({}));
+    m.config.alertas.ativo = false;
+    seguiu(&mut m, 9_999, 100_000);
+    seguiu(&mut m, 10_000, 200_000);
+    assert!(m.conta.tocados.seguidores.is_empty());
+}
+
+#[test]
+fn testar_marco_mostra_sem_contar() {
+    let mut m = com_marcos(json!({}));
+    let pedido = json!({"tipo": "seguir", "marco": 100, "escopo": "conta"});
+    m.acao("marcos_testar", &pedido, 1_000).unwrap();
+    let a = m.fila.atual.clone().expect("teste");
+    assert_eq!((a.quantidade, &*a.escopo), (100, "conta"));
+    assert_eq!(m.conta.seguidores, 0);
+    assert!(m.conta.tocados.seguidores.is_empty());
+    let errado = json!({"tipo": "seguir", "marco": 7});
+    assert!(m.acao("marcos_testar", &errado, 1_000).is_err());
 }
 
 #[test]
 fn variar_sorteia_uma_vez_por_combo_e_o_teste_traz_a_escolha() {
     let mut m = comunidade();
     let alertas = json!({"ativo": true,
-        "eventos": {"curtidas": {"ligado": true, "cena": "x", "cada": 1000, "dura": 5}},
-        "combo": {"ligado": true, "curtidas": true, "cenas": {"100": "variar"}}});
+        "faixas": [{"de": 1, "ligado": true, "cena": "x", "dura": 5}],
+        "combo": {"ligado": true, "marcos": [100], "cenas": {"100": "variar"}}});
     m.config.trocar("alertas", alertas).unwrap();
     let mut cena = |id: &str, escolha: Option<&str>, agora: u64| {
-        let mut e = de(Tipo::Curtidas, "ana", "");
-        (e.quantidade, e.soma, e.teste) = (100, 100, true);
+        let mut e = presente(id, "Rose", 100, 1, true);
+        e.teste = true;
         e.cenas = escolha.map(|c| [("100".to_owned(), c.to_owned())].into());
-        e.id = id.to_owned();
         m.fila.atual = None;
         m.evento(e, agora);
         let atual = m.fila.atual.as_ref().expect("alerta");

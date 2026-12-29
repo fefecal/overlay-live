@@ -5,7 +5,8 @@ import { letra } from './marcos.js';
 import { OURO } from './marcos-mais.js';
 import { tela, ceu } from './cenas-reais.js';
 import { acaso, fr, soma, ponto, coroa } from './cem-mil.js';
-const TAU = Math.PI * 2, X = 540, BOOM = 7.5, APICE = 13.6, DURA = 21, BOCA = 660, F = '"Barlow Condensed",sans-serif';
+const TAU = Math.PI * 2, X = 540, BOOM = 7.5, APICE = 13.6, DURA = 21, BOCA = 660, PADRAO = '"Barlow Condensed",sans-serif';
+let F = PADRAO; // a letra escolhida no alerta
 /* os veios de lava saem da cratera e descem a encosta; são os mesmos na rocha e no brilho */
 const VEIOS = Array.from({ length: 9 }, (_, v) => { let x = 540 + (v - 4) * 17, y = 40; const l = [[x, y]]; for (let i = 0; i < 9; i++) { x += (v - 4) * 12 + (acaso(v * 20 + i) - .5) * 40; y += 40 + acaso(v * 30 + i) * 14; l.push([x, y]); } return l; });
 const montanha = () => tela(1080, 480, g => {
@@ -21,8 +22,9 @@ const metal = txt => [[[0, '#ffffff'], [.5, '#fffbe0'], [1, '#ffe27a']], [[0, '#
 const pedra = txt => [...txt].map(x => letra(x, 330, F, [[0, '#d8cfc4'], [.45, '#8d837a'], [.5, '#b7ada2'], [1, '#4a423c']], '#1c1614'));
 export const vulcao = {
   nome: 'Erupção', frase: 'O vulcão explode e forja o número em ouro', dura: DURA, tensao: BOOM, semCartao: true, trilha: true, legenda: 'COMBO DE 100.000',
-  prepara(s) { s.cm = { monte: montanha(), coroa: coroa(), passos: [pedra('100'), pedra('1.000'), pedra('10.000')], fim: metal('100.000') }; },
+  prepara(s) { F = s.fonte || PADRAO; s.cm = { monte: montanha(), coroa: coroa(), passos: [pedra('100'), pedra('1.000'), pedra('10.000')], fim: metal('100.000') }; },
   quadro(T, s, t, dt) {
+    F = s.fonte || PADRAO;
     const { g } = T, G = s.cm, C = s.C, sai = vai(t, DURA - 1.3, DURA), al = 1 - ent3(vai(sai, .55, 1)), some = ent3(vai(sai, 0, .8)), f = t - BOOM;
     const calor = f < 0 ? vai(t, 0, BOOM) : .75;
     ceu(g, vai(t, 0, .5) * al, f > 0 ? '#5a1206' : '#2c0c0a', '#0a0304', 520, 690);
@@ -46,7 +48,7 @@ export const vulcao = {
     G.passos.forEach((ims, i) => { const a = 1.8 + i * .95, u = vai(t, a, a + .32), v = vai(t, a + .78, a + 1.02); if (!u || v >= 1) return; const W = ims.reduce((q, c) => q + c._w, 0), k = Math.min(1, 760 / W) * (1 + v * .3); let x = X - W * k / 2; g.save(); g.globalAlpha = (1 - v) * al; for (const c of ims) { g.drawImage(c, x + c._w * k / 2 - c.width * k / 2, passa(-260, 470, u * u) - c.height * k / 2, c.width * k, c.height * k); x += c._w * k; } g.restore();
       s.uma('bate' + i, a + .32, () => { T.treme = (22 + i * 9) * s.tremor; T.anel(X, 600, 460 + i * 60, '#ffb52e', 18, .8, 0, .34); T.estouro(X, 600, 40 * s.q, ['#ffb52e', '#ff6a12', '#fff2c0'], 900); s.mudo || Som.efeito('gxpasso', i); });
       s.uma('quebra' + i, a + .8, () => { for (let k = 0; k < 46 * s.q; k++) T.por({ x: X + R(-W * .45, W * .45), y: 470 + R(-110, 110), vx: R(-520, 520), vy: R(-620, 90), g: 1900, cor: ['#8d837a', '#5a5048', '#b7ada2'][k % 3], r: R(7, 19), v: R(.6, 1.2), vira: R(4, 10) }); s.mudo || Som.efeito('gxmartelo', i); }); });
-    if (t > 4.7 && f < 0) { const u = vai(t, 4.7, BOOM - .25), v = Math.round((10000 + 90000 * u ** 3) / 10) * 10, tm = 110 + 80 * u * u; g.save(); g.globalAlpha = vai(t, 4.7, 5); g.textAlign = 'center'; g.font = `800 ${tm}px ${F}`; const x = X + Math.sin(t * 60) * 8 * u * u, y = 300; g.lineWidth = 14; g.strokeStyle = '#3a0c00'; g.strokeText(v.toLocaleString('pt-BR'), x, y); const d = g.createLinearGradient(0, y - tm, 0, y); d.addColorStop(0, '#fff2c0'); d.addColorStop(.6, '#ff9a1f'); d.addColorStop(1, '#d93a05'); g.fillStyle = d; g.fillText(v.toLocaleString('pt-BR'), x, y); g.restore(); }
+    if (t > 4.7 && f < 0) { const u = vai(t, 4.7, BOOM - .25), v = Math.round((10000 + 90000 * u ** 3) / 10) * 10, tm = 110 + 80 * u * u; g.save(); g.globalAlpha = vai(t, 4.7, 5); g.textAlign = 'center'; g.font = `800 ${tm}px ${F}`; const x = X + Math.sin(t * 60) * 8 * u * u, y = 300; g.lineWidth = 14; g.strokeStyle = '#3a0c00'; g.strokeText(v.toLocaleString('pt-BR'), x, y, 960); const d = g.createLinearGradient(0, y - tm, 0, y); d.addColorStop(0, '#fff2c0'); d.addColorStop(.6, '#ff9a1f'); d.addColorStop(1, '#d93a05'); g.fillStyle = d; g.fillText(v.toLocaleString('pt-BR'), x, y, 960); g.restore(); }
     /* 3. a erupção: coluna de lava e bombas que voam e caem */
     if (f > 0) { const forca = passa(1, .25, vai(f, .6, 3.5)) * (1 - some);
       soma(g, () => { for (let i = 0; i < 130; i++) { const u = fr(t * (.55 + acaso(i + 700) * .5) + acaso(i + 710)), lado = (acaso(i + 720) - .5) * 2, x = X + lado * (30 + u * 300 * forca), y = my + 40 - (u * 1.9 - u * u * 1.35) * 700 * forca * (.6 + acaso(i + 730) * .5); ponto(g, x, y, (26 - u * 16) * forca + 3, u < .25 ? '#ffe08a' : u < .6 ? '#ff8a1a' : '#d8300a', (1 - u * u) * al * vai(f, 0, .15)); }

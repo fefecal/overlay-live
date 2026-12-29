@@ -123,3 +123,8 @@ Object.assign(EFEITOS, {
   gxruge: (c, t, d) => { manto(c, t, [30.9, 41.2, 55], d, .06, d * .85, 380); banda(c, 'lowpass', 90, 420, t, d, .3, d * .9); for (let q = .5; q < d - .2; q += .55) tambor(c, t + q, .25 + q / d * .5); },
   gxfim: (c, t) => { banda(c, 'bandpass', 900, 7000, t, 1, .14, .7); [12, 9, 7, 4, 2, 0].forEach((n, i) => sino(c, t + .25 + i * .1, tom(n, 523.25), .06, 1.6)); },
 });
+
+/* marcos de seguidores: gente chegando em notas que sobem, o clique do "seguir" e o acorde; n de 1 a 4 */
+export function turma(n) { const c = liga(); if (!c) return; const t = c.currentTime + .01, b = t + 2; for (let i = 0; i < 8 + n * 4; i++) nota(c, tom(i % 15, 392), t + .25 + i * 1.5 / (8 + n * 4), .045, .2, 'triangle'); banda(c, 'bandpass', 300, 4200, t + .6, 1.35, .14, 1.2); nota(c, 1600, b, .18, .07, 'square', .002); final(c, b + .05, n > 2 ? [[0, DO, 1.2], [1, FA, 1.2], [1.9, ALTO, 1.8]] : [[0, ALTO, 1 + n * .3]], .55 + n * .12); }
+/* marcos de curtidas: o coração enchendo, duas batidas fortes e o acorde */
+export function batidas(n) { const c = liga(); if (!c) return; const t = c.currentTime + .01, b = t + 2.4; const o = nota(c, 220, t + .5, .09, 1.85, 'sine', 1.6); o.frequency.exponentialRampToValueAtTime(880, b); for (let i = 0; i < 14; i++) nota(c, tom(i, 523.25), t + .5 + i * .13, .03, .12); for (let k = 0; k < [2, 3, 4, 7][n - 1]; k++) for (const q of [k * 1.5, k * 1.5 + .38]) nota(c, 72, b + q, .8, .28).frequency.exponentialRampToValueAtTime(36, b + q + .2); final(c, b, n > 2 ? [[0, FA, 1.3], [1.5, DO, 1.3], [2.4, ALTO, 1.8]] : [[0, FA, 1 + n * .3]], .5 + n * .12); }

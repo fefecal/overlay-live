@@ -38,6 +38,9 @@ pub struct Alerta {
     /// Arquivo da pessoa, em `/imagens/`.
     pub imagem_propria: String,
     pub opcoes: Value,
+    /// Num marco de follow ou curtida: "live" ou "conta".
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub escopo: String,
     pub tipo: Tipo,
     pub nome: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,6 +74,19 @@ const COMBOS_GRANDES: [(u32, u64); 4] = [
     (1_000, 7_000),
     (100, 4_000),
 ];
+
+/// Quanto dura a cena de um marco de follow ou curtida. Não é a do combo.
+const CENAS_DOS_MARCOS: [(u32, u64); 4] = [
+    (100_000, 13_400),
+    (10_000, 9_400),
+    (1_000, 6_900),
+    (100, 5_400),
+];
+
+fn cena_do_marco(marco: u32) -> u64 {
+    let achou = CENAS_DOS_MARCOS.iter().find(|(m, _)| *m == marco);
+    achou.map_or(0, |(_, ms)| *ms)
+}
 
 /// Duração da cena do combo grande que a contagem acabou de atravessar, se a
 /// pessoa deixou esse marco ligado.
@@ -202,8 +218,14 @@ impl Fila {
 
     fn entrar(&mut self, agora: u64) {
         if let Some(atual) = &mut self.atual {
-            let cena = cena_do_combo(1, atual.quantidade, &atual.opcoes);
-            atual.fim = agora + atual.duracao + cena;
+            let cena = if atual.escopo.is_empty() {
+                cena_do_combo(1, atual.quantidade, &atual.opcoes)
+            } else {
+                cena_do_marco(atual.quantidade)
+            };
+            // A cena de um marco já é o alerta inteiro.
+            let base = if atual.escopo.is_empty() { atual.duracao } else { 0 };
+            atual.fim = agora + base + cena;
             atual.protegido = if cena > 0 { atual.fim } else { 0 };
             self.ultimo = Some(atual.clone());
         }

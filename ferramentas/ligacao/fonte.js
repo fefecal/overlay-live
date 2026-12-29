@@ -331,3 +331,5 @@ export function pararSom() { vez++; try { atual?.s.stop(); } catch {} atual = nu
 await primeira; if (Live.estado.jogo) jogoNasPrevias(); nasPrevias(); dinamicasNasPrevias(); roletasNasPrevias();
 Demo.porMimos(structuredClone(config.mimos || {}));
 if (!config.alertas.ativo) guardar('alertas', completar()); // a partir daqui o motor segue a página Alertas
+/* os totais da conta e os marcos dela que já apareceram */
+export const Marcos = { get live() { return Live.estado.numeros; }, get conta() { return Live.estado.conta || {}; }, repetir: () => acao('marcos_repetir', {}), testar: d => acao('marcos_testar', d), escutar: f => partes(['conta'], f) };

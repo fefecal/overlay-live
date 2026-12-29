@@ -139,6 +139,7 @@ fn traduzir(aviso: TikTokLiveEvent) -> Option<Noticia> {
             e.quantidade = m.like_count.max(1) as u32;
             e.origem.curtidas_da_sala = m.total_like_count.max(0) as u64;
         }
+        TikTokLiveEvent::Follow(m) => e.origem.seguidores_da_conta = m.follow_count.max(0) as u64,
         TikTokLiveEvent::Chat(m) => e.texto = m.comment.chars().take(300).collect(),
         _ => {}
     }
