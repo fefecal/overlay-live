@@ -201,6 +201,7 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 let aberta = leve.as_mut().expect("conferido acima");
                 match aberta.acontecimento(event) {
                     Some(Toque::Acao(nome, dados)) => {
+                        aberta.apagar = None;
                         let _ = comandos.blocking_send(Comando::Acao(nome.to_owned(), dados));
                         aberta.proxima = Instant::now();
                     }
@@ -219,6 +220,11 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                     Some(Toque::Aba(aba)) => {
                         aberta.aba = aba;
                         aberta.rolagem = 0.0;
+                        aberta.apagar = None;
+                        aberta.janela.request_redraw();
+                    }
+                    Some(Toque::Apagar(id)) => {
+                        aberta.apagar = Some(id);
                         aberta.janela.request_redraw();
                     }
                     // O clique esquerdo numa linha não faz nada.
@@ -393,6 +399,8 @@ struct Leve {
     sobra: f32,
     /// Recado no rodapé e até quando ele fica.
     recado: Option<(&'static str, Instant)>,
+    /// Contador esperando o segundo toque no ×.
+    apagar: Option<String>,
     medidor: Medidor,
     ram: Option<f32>,
     medir: Instant,
@@ -442,6 +450,7 @@ fn abrir_leve(
                 rolagem: 0.0,
                 sobra: 0.0,
                 recado: None,
+                apagar: None,
                 medidor: Medidor::novo(),
                 ram: None,
                 medir: Instant::now(),
@@ -560,6 +569,7 @@ impl Leve {
             aba: self.aba,
             rolagem: self.rolagem,
             recado: self.recado.map(|(texto, _)| texto),
+            apagar: self.apagar.as_deref(),
         };
         let Some(mut d) = crate::leve::desenhar(&self.resumo, &self.letras, escala, &vista) else {
             return;

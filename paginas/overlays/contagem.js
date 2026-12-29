@@ -5,7 +5,7 @@ import { iconeContador } from '../insignia.js';
 import * as Som from '../som-cena.js';
 /* Os contadores da pessoa (página Metas, aba Contadores): mortes, vitórias, sustos. Cada mudança é um baque. */
 const M = 130, T = { grande: () => [420, 300], linha: () => [440, 130], lista: (o, n) => [460, 36 + n * 84], fita: (o, n) => [32 + n * 208, 150] };
-const quais = (o, e) => { const l = e.contadores || []; return ['lista', 'fita'].includes(o.formato) ? l.slice(0, 8) : [l.find(x => x.id === o.contador) || l[0]].filter(Boolean); };
+const quais = (o, e) => { const l = (e.contadores || []).filter(c => !c.oculto); return ['lista', 'fita'].includes(o.formato) ? l.slice(0, 8) : [(e.contadores || []).find(x => x.id === o.contador) || l[0]].filter(c => c && !c.oculto); };
 const VAZIO = [{ id: 'vazio', nome: 'Crie um contador', valor: 0, icone: 'estrela' }];
 export default {
   /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
@@ -19,7 +19,7 @@ export default {
   criar(c) { const n = h('div.contagem.caixa.f-' + c.o.formato, null, h('div.itens')); n._v = new Map(); return n; },
   tela(n, c) { const [w, a] = this.tamanho(c); if (n._t?.w === w + 2 * M && n._t.a === a + 2 * M) return n._t; n._t?.largar(); n._t?.el.remove(); const t = n._t = new Tela(w + 2 * M, a + 2 * M); t.borda = 80; t.el.className = 'fogo'; n.append(t.el); return t; },
   pintar(n, c) {
-    const { o, estado } = c, l = quais(o, estado), v = l.length ? l : VAZIO, k = v.map(x => x.id + x.icone).join() + o.icone, cx = n.querySelector('.itens'); this.tela(n, c);
+    const { o, estado } = c, l = quais(o, estado); n.hidden = !l.length && !!estado.contadores?.length; const v = l.length ? l : VAZIO, k = v.map(x => x.id + x.icone).join() + o.icone, cx = n.querySelector('.itens'); this.tela(n, c);
     if (n._k !== k) { n._k = k; n._v.clear(); cx.replaceChildren(...v.map(x => h('div.item', { 'data-id': x.id }, o.icone && h('span.ico', null, iconeContador(x.icone)), h('b.val', null, h('span')), h('i.alvo'), h('span.tit.corta')))); }
     v.forEach((x, i) => { const e = cx.children[i], valor = x.valor + (n._soma?.[x.id] || 0), era = n._v.get(x.id); n._v.set(x.id, valor); txt(e, '.tit', x.nome); txt(e, '.alvo', x.alvo ? '/' + num(x.alvo) : ''); e.classList.toggle('bateu', !!x.alvo && valor >= x.alvo); if (era === undefined || era === valor) return txt(e, '.val span:last-child', num(valor)); this.bate(n, c, e, era, valor, x); });
   },

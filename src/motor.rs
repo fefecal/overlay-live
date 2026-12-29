@@ -1894,6 +1894,8 @@ impl Motor {
             }
             "parar_acoes" => self.parar_acoes(agora),
             "contador" => self.contador(dados)?,
+            "contador_ocultar" => self.contador_ocultar(dados)?,
+            "contador_apagar" => self.contador_apagar(dados),
             "testar_meta" => self.testar_meta(dados, agora)?,
             // As páginas só desenham o teste: nada passa pelos números da live.
             "prova" => {

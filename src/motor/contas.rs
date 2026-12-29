@@ -288,6 +288,23 @@ impl Motor {
         Ok(())
     }
 
+    /// Os botões do Modo leve: mostrar ou esconder no overlay, e apagar.
+    pub(super) fn contador_ocultar(&mut self, dados: &Value) -> Result<(), String> {
+        let mut contadores = self.config.contadores.iter_mut();
+        let c = contadores.find(|c| dados["id"] == c.id.as_str());
+        let c = c.ok_or("esse contador não existe mais")?;
+        c.oculto = !c.oculto;
+        self.contadores_mudaram();
+        Ok(())
+    }
+
+    pub(super) fn contador_apagar(&mut self, dados: &Value) {
+        self.config
+            .contadores
+            .retain(|c| dados["id"] != c.id.as_str());
+        self.contadores_mudaram();
+    }
+
     fn contadores_mudaram(&mut self) {
         self.salvar_config = true;
         self.sujar(Parte::Contadores);

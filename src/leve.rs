@@ -77,7 +77,7 @@ pub struct Resumo {
     pub cenas: Vec<(String, String, bool)>,
     pub rodando: Vec<Rodando>,
     /// id, nome, valor e de quanto em quanto muda.
-    pub contadores: Vec<(String, String, i64, i64)>,
+    pub contadores: Vec<(String, String, i64, i64, bool)>,
     /// id, nome e cor do botão da mesa de som.
     pub mesa: Vec<(String, String, String)>,
 }
@@ -102,6 +102,8 @@ pub struct Vista<'a> {
     pub rolagem: f32,
     /// Um recado passageiro, como "Copiado".
     pub recado: Option<&'a str>,
+    /// Contador com o × tocado uma vez, esperando o segundo toque.
+    pub apagar: Option<&'a str>,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -110,6 +112,8 @@ pub enum Toque {
     Aba(Aba),
     /// Uma linha de lista: o botão direito copia o texto.
     Linha(String),
+    /// O primeiro toque no × de um contador.
+    Apagar(String),
     /// Fechar esta e abrir o painel inteiro.
     Painel,
     Fixar,
@@ -499,7 +503,7 @@ fn lista(t: &mut Tela, r: &Resumo, v: &Vista) -> f32 {
         Aba::Presentes => linhas(&mut d, linha, &r.presentes, "Os presentes aparecem aqui.", c.ouro, false),
         Aba::Chegando => linhas(&mut d, linha, &r.chegaram, "Seguidores e quem compartilha.", c.suave, false),
         Aba::Agradecer => linhas(&mut d, linha, &r.agradecer, "Ninguém esperando.", c.ouro, true),
-        Aba::Mais => mais(&mut d, linha, r),
+        Aba::Mais => mais(&mut d, linha, r, v.apagar),
     };
     let sobra = (linha + v.rolagem + 4.0 - dentro_a).max(0.0);
     let (ox, oy) = (((x + 1.0) * t.escala) as i32, ((y + 6.0) * t.escala) as i32);
@@ -596,7 +600,7 @@ fn cor_do_botao(texto: &str) -> Option<Cor> {
 }
 
 /// Tudo o que no painel fica ao lado das colunas.
-fn mais(d: &mut Tela, mut y: f32, r: &Resumo) -> f32 {
+fn mais(d: &mut Tela, mut y: f32, r: &Resumo, apagar: Option<&str>) -> f32 {
     let c = d.c;
     let comeco = y;
     if !r.fila.is_empty() {
@@ -654,12 +658,24 @@ fn mais(d: &mut Tela, mut y: f32, r: &Resumo) -> f32 {
     }
     if !r.contadores.is_empty() {
         y = titulo(d, y, "Contadores");
-        for (id, nome, valor, passo) in &r.contadores {
+        for (id, nome, valor, passo, oculto) in &r.contadores {
             let muda = |q: i64| Toque::Acao("contador", json!({"id": id, "quanto": q}));
-            d.texto(12.0, y + 14.0, 150.0, nome, 10.0, false, c.texto);
-            d.botao([170.0, y, 44.0, 28.0], "–", Jeito::Comum, muda(-passo));
-            d.meio([218.0, y, 60.0, 28.0], &valor.to_string(), 11.0, c.texto);
-            d.botao([282.0, y, 44.0, 28.0], "+", Jeito::Comum, muda(*passo));
+            let cor = if *oculto { c.suave } else { c.texto };
+            d.texto(12.0, y + 14.0, 96.0, nome, 10.0, false, cor);
+            d.botao([112.0, y, 30.0, 28.0], "–", Jeito::Comum, muda(-passo));
+            d.meio([144.0, y, 46.0, 28.0], &valor.to_string(), 11.0, c.texto);
+            d.botao([192.0, y, 30.0, 28.0], "+", Jeito::Comum, muda(*passo));
+            let (olho, ver) = match oculto {
+                true => ("Mostrar", Jeito::Ligado),
+                false => ("Ocultar", Jeito::Comum),
+            };
+            let um = |a| Toque::Acao(a, json!({ "id": id }));
+            d.botao([226.0, y, 66.0, 28.0], olho, ver, um("contador_ocultar"));
+            // Apagar pede um segundo toque: não tem como desfazer daqui.
+            match apagar == Some(id.as_str()) {
+                true => d.botao([296.0, y, 30.0, 28.0], "?", Jeito::Ligado, um("contador_apagar")),
+                false => d.botao([296.0, y, 30.0, 28.0], "×", Jeito::Comum, Toque::Apagar(id.clone())),
+            }
             y += 34.0;
         }
     }
@@ -720,7 +736,7 @@ mod testes {
             tocando: Some(Tocando { titulo: "Evidências".into(), artista: "Chitãozinho e Xororó".into(), tocando: true, pausa: true, proxima: true }),
             cenas: vec![("c1".into(), "Jogo".into(), true), ("c2".into(), "Conversa".into(), false)],
             rodando: vec![Rodando { nome: "Batalha".into(), valor: "1:20".into(), botoes: vec![("Encerrar".into(), "batalha_fim", Value::Null)] }],
-            contadores: vec![("k".into(), "Mortes".into(), 7, 1)],
+            contadores: vec![("k".into(), "Mortes".into(), 7, 1, false)],
             mesa: (0..7).map(|i| (format!("b{i}"), format!("Som {i}"), "#d92d2f".into())).collect(),
             ..Default::default()
         }
@@ -732,7 +748,7 @@ mod testes {
         let r = exemplo();
         let foto = std::env::var("OVERLAY_LIVE_FOTO").ok();
         let pinta = |aba, rolagem, nome: &str| {
-            let v = Vista { mouse: (-1.0, -1.0), fixada: true, ram: Some(9.4), aba, rolagem, recado: None };
+            let v = Vista { mouse: (-1.0, -1.0), fixada: true, ram: Some(9.4), aba, rolagem, recado: None, apagar: None };
             let d = desenhar(&r, &letras, 1.0, &v).unwrap();
             if let Some(onde) = &foto {
                 d.imagem.save_png(format!("{onde}-{nome}.png")).unwrap();

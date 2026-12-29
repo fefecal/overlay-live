@@ -634,6 +634,8 @@ fn batalha_de_apoiadores_mostra_os_dois_maiores_da_rodada() {
     let valores: Vec<_> = m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect();
     assert_eq!(valores, [20, 140]);
     m.acao("batalha_fim", &Value::Null, 3).unwrap();
+    // Encerrada antes da hora, o fim passa a ser agora.
+    assert_eq!(m.dinamicas.batalha.fim, 3);
     m.acao("batalha_fim", &Value::Null, 4).unwrap();
     assert_eq!(m.sessao.vitorias.get("b"), Some(&1));
     assert_eq!(m.historico.back().unwrap().texto, "b venceu");

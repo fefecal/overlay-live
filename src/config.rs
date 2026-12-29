@@ -1352,6 +1352,8 @@ pub struct Contador {
     pub menos: String,
     /// Volta a zero quando a live começa.
     pub zera: bool,
+    /// Não aparece no overlay, mas continua contando.
+    pub oculto: bool,
 }
 
 impl Default for Contador {
@@ -1366,6 +1368,7 @@ impl Default for Contador {
             mais: String::new(),
             menos: String::new(),
             zera: false,
+            oculto: false,
         }
     }
 }

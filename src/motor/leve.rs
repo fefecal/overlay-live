@@ -94,7 +94,10 @@ impl Motor {
             (c.id.clone(), nome.to_owned(), no_ar.as_ref() == Some(&c.id))
         });
         let contadores = self.config.contadores.iter().take(6);
-        let contadores = contadores.map(|c| (c.id.clone(), c.nome.clone(), c.valor, c.passo.max(1)));
+        let contadores = contadores.map(|c| {
+            let passo = c.passo.max(1);
+            (c.id.clone(), c.nome.clone(), c.valor, passo, c.oculto)
+        });
         let mesa = self.config.biblioteca.mesa.iter().take(12);
         let mesa = mesa.map(|b| (b.id.clone(), b.nome.clone(), b.cor.clone()));
 

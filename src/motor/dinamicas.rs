@@ -84,7 +84,7 @@ impl Girando {
 pub(super) struct Batalha {
     ativa: bool,
     inicio: u64,
-    fim: u64,
+    pub(super) fim: u64,
     /// Lados na tela: os times, ou os dois maiores apoiadores da rodada.
     pub(super) lados: Vec<Colocado>,
     /// Todos que apoiaram nesta rodada e na batalha inteira.
@@ -683,6 +683,8 @@ impl Motor {
         }
         b.vencedor = Some(vencedor);
         b.ativa = false;
+        // Encerrada antes da hora, a tela conta o tempo de sumir a partir daqui.
+        b.fim = b.fim.min(agora);
         b.desempatando = false;
         let mut tem_maioria = false;
         if let Ok(lado) = usize::try_from(vencedor) {
