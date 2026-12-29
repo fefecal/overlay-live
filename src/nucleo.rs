@@ -401,7 +401,7 @@ impl Nucleo {
             }
             #[cfg(windows)]
             Comando::Leve(resposta) => {
-                let _ = resposta.send(self.motor.resumo_leve());
+                let _ = resposta.send(self.motor.resumo_leve(agora()));
             }
             Comando::Planilha(resposta) => {
                 let _ = resposta.send(self.motor.planilha());

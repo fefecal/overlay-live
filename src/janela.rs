@@ -13,14 +13,20 @@ use global_hotkey::hotkey::{HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use serde_json::Value;
 use tao::dpi::LogicalSize;
-use tao::event::{ElementState, Event, MouseButton as MouseDaJanela, StartCause, WindowEvent};
+use tao::event::{
+    ElementState, Event, MouseButton as MouseDaJanela, MouseScrollDelta, StartCause, WindowEvent,
+};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
 use tao::window::{Icon as IconeDaJanela, ResizeDirection, Window, WindowBuilder};
 use tokio::sync::mpsc::Sender;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HANDLE, HWND};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, ReleaseDC, SetDIBitsToDevice,
 };
@@ -33,7 +39,7 @@ use wry::{
     MemoryUsageLevel, WebContext, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows,
 };
 
-use crate::leve::{ALTURA, LARGURA, Letras, Resumo, Toque};
+use crate::leve::{ALTURA, Aba, LARGURA, LISTA, Letras, Resumo, Toque, Vista};
 use crate::nucleo::{Atalho, Comando};
 use crate::servidor::PORTA;
 use crate::uso::Medidor;
@@ -210,6 +216,13 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                         aberta.janela.request_redraw();
                     }
                     Some(Toque::Minimizar) => aberta.janela.set_minimized(true),
+                    Some(Toque::Aba(aba)) => {
+                        aberta.aba = aba;
+                        aberta.rolagem = 0.0;
+                        aberta.janela.request_redraw();
+                    }
+                    // O clique esquerdo numa linha não faz nada.
+                    Some(Toque::Linha(_)) => {}
                     None => {}
                 }
             }
@@ -375,6 +388,11 @@ struct Leve {
     /// Onde o mouse está, antes da escala.
     mouse: (f32, f32),
     fixada: bool,
+    aba: Aba,
+    rolagem: f32,
+    sobra: f32,
+    /// Recado no rodapé e até quando ele fica.
+    recado: Option<(&'static str, Instant)>,
     medidor: Medidor,
     ram: Option<f32>,
     medir: Instant,
@@ -420,6 +438,10 @@ fn abrir_leve(
                 botoes: Vec::new(),
                 mouse: (-1.0, -1.0),
                 fixada: true,
+                aba: Aba::default(),
+                rolagem: 0.0,
+                sobra: 0.0,
+                recado: None,
                 medidor: Medidor::novo(),
                 ram: None,
                 medir: Instant::now(),
@@ -439,6 +461,10 @@ impl Leve {
             return;
         }
         let mut mudou = false;
+        if self.recado.is_some_and(|(_, ate)| agora >= ate) {
+            self.recado = None;
+            mudou = true;
+        }
         if agora >= self.medir {
             self.medir = agora + Duration::from_secs(2);
             let ram = self.medidor.medir().map(|u| u.ram_mb.round());
@@ -479,6 +505,34 @@ impl Leve {
                 self.mouse = (-1.0, -1.0);
                 self.janela.request_redraw();
             }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let (x, y) = self.mouse;
+                let [lx, ly, l, a] = LISTA;
+                if x >= lx && x < lx + l && y >= ly && y < ly + a {
+                    let anda = match delta {
+                        MouseScrollDelta::LineDelta(_, linhas) => -linhas * 50.0,
+                        MouseScrollDelta::PixelDelta(p) => {
+                            -(p.y / self.janela.scale_factor()) as f32
+                        }
+                        _ => 0.0,
+                    };
+                    self.rolagem = (self.rolagem + anda).clamp(0.0, self.sobra);
+                    self.janela.request_redraw();
+                }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseDaJanela::Right,
+                ..
+            } => {
+                if let Some(Toque::Linha(texto)) = self.em_cima().map(|i| &self.botoes[i].toque) {
+                    let texto = texto.clone();
+                    let feito = copiar(HWND(self.janela.hwnd() as *mut _), &texto);
+                    let recado = if feito { "Copiado" } else { "Não deu para copiar" };
+                    self.recado = Some((recado, Instant::now() + Duration::from_secs(2)));
+                    self.janela.request_redraw();
+                }
+            }
             WindowEvent::MouseInput {
                 state,
                 button: MouseDaJanela::Left,
@@ -499,17 +553,25 @@ impl Leve {
 
     fn pintar(&mut self) {
         let escala = self.janela.scale_factor() as f32;
-        let Some((mut imagem, botoes)) = crate::leve::desenhar(
-            &self.resumo,
-            &self.letras,
-            escala,
-            self.mouse,
-            self.fixada,
-            self.ram,
-        ) else {
+        let vista = Vista {
+            mouse: self.mouse,
+            fixada: self.fixada,
+            ram: self.ram,
+            aba: self.aba,
+            rolagem: self.rolagem,
+            recado: self.recado.map(|(texto, _)| texto),
+        };
+        let Some(mut d) = crate::leve::desenhar(&self.resumo, &self.letras, escala, &vista) else {
             return;
         };
-        self.botoes = botoes;
+        // A lista encurtou com a rolagem lá embaixo: desenha de novo no fim dela.
+        if self.rolagem > d.sobra {
+            self.rolagem = d.sobra;
+            self.janela.request_redraw();
+        }
+        self.sobra = d.sobra;
+        self.botoes = d.botoes;
+        let imagem = &mut d.imagem;
         // O Windows quer azul, verde, vermelho.
         for ponto in imagem.data_mut().chunks_exact_mut(4) {
             ponto.swap(0, 2);
@@ -549,6 +611,31 @@ impl Leve {
             );
             ReleaseDC(Some(janela), tela);
         }
+    }
+}
+
+/// Põe o texto na área de transferência.
+fn copiar(janela: HWND, texto: &str) -> bool {
+    const TEXTO_UNICODE: u32 = 13;
+    let letras: Vec<u16> = texto.encode_utf16().chain([0]).collect();
+    // SAFETY: o bloco tem o tamanho das letras copiadas; depois de entregue,
+    // quem cuida dele é o Windows.
+    unsafe {
+        if OpenClipboard(Some(janela)).is_err() {
+            return false;
+        }
+        let feito = EmptyClipboard().is_ok()
+            && GlobalAlloc(GMEM_MOVEABLE, letras.len() * 2).is_ok_and(|bloco| {
+                let destino = GlobalLock(bloco).cast::<u16>();
+                if destino.is_null() {
+                    return false;
+                }
+                destino.copy_from_nonoverlapping(letras.as_ptr(), letras.len());
+                let _ = GlobalUnlock(bloco);
+                SetClipboardData(TEXTO_UNICODE, Some(HANDLE(bloco.0))).is_ok()
+            });
+        let _ = CloseClipboard();
+        feito
     }
 }
 

@@ -1344,60 +1344,6 @@ impl Motor {
         v
     }
 
-    /// O essencial do Ao vivo, para a janela do modo leve.
-    #[cfg(any(windows, test))]
-    pub fn resumo_leve(&self) -> crate::leve::Resumo {
-        let numeros = self.sessao.numeros_vistos();
-        let voz = &self.config.voz;
-        let recentes = self.historico.iter().rev().filter_map(|e| match e.tipo {
-            Tipo::Comentario if !improprio(&format!("{} {}", e.nome, e.texto), voz) => {
-                Some((e.nome.clone(), e.texto.clone(), false))
-            }
-            Tipo::Presente => {
-                let vezes = match e.quantidade {
-                    0 | 1 => String::new(),
-                    n => format!(" ×{}", com_milhar(n)),
-                };
-                let que = format!("mandou {}{vezes}", nome_do_presente(&e.presente));
-                Some((e.nome.clone(), que, true))
-            }
-            _ => None,
-        });
-        let atual = self.fila.atual.as_ref().filter(|a| !a.saindo);
-        crate::leve::Resumo {
-            escuro: self.config.local.escuro,
-            cor: self.config.local.cor.clone(),
-            ao_vivo: self.estado == Estado::AoVivo,
-            estado: match self.estado {
-                Estado::Desligado => "Desconectado",
-                Estado::Conectando => "Conectando",
-                Estado::AoVivo => "Ao vivo",
-                Estado::ForaDoAr => "Fora do ar",
-                Estado::Reconectando => "Reconectando",
-                Estado::Erro => "Erro na conexão",
-            },
-            usuario: self.config.usuario.clone(),
-            assistindo: numeros.assistindo,
-            moedas: numeros.moedas,
-            curtidas: numeros.curtidas,
-            seguidores: numeros.seguidores,
-            pausada: self.fila.pausada,
-            muda: self.muda,
-            limpa: self.limpa,
-            agora: atual.map(|a| {
-                let que = match (a.presente.as_str(), a.quantidade) {
-                    ("", _) => a.texto.clone(),
-                    (p, 0 | 1) => nome_do_presente(p).to_owned(),
-                    (p, n) => format!("{} ×{}", nome_do_presente(p), com_milhar(n)),
-                };
-                (a.nome.clone(), que)
-            }),
-            na_fila: self.fila.espera.len(),
-            musica: self.musica_por_aprovar(),
-            recentes: recentes.take(12).collect(),
-        }
-    }
-
     fn publicar(&mut self, e: &Evento) {
         // Entradas são muitas e nenhuma página mostra: só servem às regras.
         if e.tipo == Tipo::Entrar {
@@ -2319,6 +2265,8 @@ pub mod comunidade;
 pub mod contas;
 pub mod dinamicas;
 mod jogos;
+#[cfg(any(windows, test))]
+mod leve;
 mod minecraft;
 pub mod no_tikfinity;
 mod no_voicemod;

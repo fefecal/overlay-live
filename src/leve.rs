@@ -10,7 +10,43 @@ use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Transform};
 pub const LARGURA: f32 = 360.0;
 pub const ALTURA: f32 = 640.0;
 
-/// O que a janela mostra, tirado do motor.
+/// Uma linha das listas: quem, o que fez e um detalhe à direita.
+#[derive(Clone, Default, PartialEq)]
+pub struct Linha {
+    pub id: String,
+    pub nome: String,
+    pub que: String,
+    pub lado: String,
+}
+
+/// Algo rodando agora, com os botões dele.
+#[derive(Clone, PartialEq)]
+pub struct Rodando {
+    pub nome: String,
+    pub valor: String,
+    pub botoes: Vec<(String, &'static str, Value)>,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Tocando {
+    pub titulo: String,
+    pub artista: String,
+    pub tocando: bool,
+    pub pausa: bool,
+    pub proxima: bool,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Pedido {
+    pub id: String,
+    pub titulo: String,
+    pub quem: String,
+    /// Não achou a música: só dá para recusar.
+    pub ruim: bool,
+}
+
+/// O que a janela mostra, tirado do motor. As listas vêm do mais novo para o
+/// mais antigo.
 #[derive(Clone, Default, PartialEq)]
 pub struct Resumo {
     /// O fundo e a cor escolhidos em Configurações, iguais aos do painel.
@@ -29,20 +65,63 @@ pub struct Resumo {
     /// O alerta que está na tela: quem e o quê.
     pub agora: Option<(String, String)>,
     pub na_fila: usize,
-    /// Música esperando aprovação: id, o pedido e quem pediu.
-    pub musica: Option<(String, String, String)>,
-    /// Comentários e presentes, o mais novo primeiro: quem, o quê, se é presente.
-    pub recentes: Vec<(String, String, bool)>,
+    pub fila: Vec<Linha>,
+    pub chat: Vec<Linha>,
+    pub agradecer: Vec<Linha>,
+    pub presentes: Vec<Linha>,
+    pub chegaram: Vec<Linha>,
+    pub tocando: Option<Tocando>,
+    /// Músicas esperando aprovação.
+    pub pedidos: Vec<Pedido>,
+    /// id, nome e se é a que está no ar.
+    pub cenas: Vec<(String, String, bool)>,
+    pub rodando: Vec<Rodando>,
+    /// id, nome, valor e de quanto em quanto muda.
+    pub contadores: Vec<(String, String, i64, i64)>,
+    /// id, nome e cor do botão da mesa de som.
+    pub mesa: Vec<(String, String, String)>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub enum Aba {
+    #[default]
+    Chat,
+    Agradecer,
+    Presentes,
+    Chegando,
+    Mais,
+}
+
+/// O que só a janela sabe.
+pub struct Vista<'a> {
+    pub mouse: (f32, f32),
+    pub fixada: bool,
+    pub ram: Option<f32>,
+    pub aba: Aba,
+    /// Quanto a lista foi rolada para baixo.
+    pub rolagem: f32,
+    /// Um recado passageiro, como "Copiado".
+    pub recado: Option<&'a str>,
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Toque {
     Acao(&'static str, Value),
+    Aba(Aba),
+    /// Uma linha de lista: o botão direito copia o texto.
+    Linha(String),
     /// Fechar esta e abrir o painel inteiro.
     Painel,
     Fixar,
     Minimizar,
     Fechar,
+}
+
+pub struct Desenho {
+    pub imagem: Pixmap,
+    pub botoes: Vec<Botao>,
+    /// Até onde a lista rola.
+    pub sobra: f32,
 }
 
 #[derive(Clone)]
@@ -257,6 +336,10 @@ impl Tela<'_> {
     }
 
     fn botao(&mut self, area: [f32; 4], texto: &str, jeito: Jeito, toque: Toque) {
+        self.botao_letra(area, texto, 10.5, jeito, toque);
+    }
+
+    fn botao_letra(&mut self, area: [f32; 4], texto: &str, letra_t: f32, jeito: Jeito, toque: Toque) {
         let c = self.c;
         let em_cima = Botao { area, toque: toque.clone() }.tem(self.mouse.0, self.mouse.1);
         let (mut fundo, borda, letra) = match jeito {
@@ -268,7 +351,7 @@ impl Tela<'_> {
             fundo = fundo.map(|v| (u16::from(v) * 9 / 10) as u8);
         }
         self.cartao(area, 10.0, fundo, borda);
-        self.meio(area, texto, 10.5, letra);
+        self.meio(area, texto, letra_t, letra);
         self.botoes.push(Botao { area, toque });
     }
 }
@@ -283,32 +366,81 @@ fn numero(n: u64) -> String {
     texto
 }
 
-/// Desenha a janela inteira. `ram` é a memória do app agora, em MB.
-pub fn desenhar(
-    r: &Resumo,
-    letras: &Letras,
-    escala: f32,
-    mouse: (f32, f32),
-    fixada: bool,
-    ram: Option<f32>,
-) -> Option<(Pixmap, Vec<Botao>)> {
+/// A área da lista, que rola.
+pub const LISTA: [f32; 4] = [12.0, 288.0, 336.0, 268.0];
+
+/// Desenha a janela inteira.
+pub fn desenhar(r: &Resumo, letras: &Letras, escala: f32, v: &Vista) -> Option<Desenho> {
     let mut px = Pixmap::new((LARGURA * escala) as u32, (ALTURA * escala) as u32)?;
     let c = Cores::de(r.escuro, &r.cor);
     px.fill(Color::from_rgba8(c.fundo[0], c.fundo[1], c.fundo[2], 255));
-    let mut t = Tela { px, escala, letras, botoes: Vec::new(), mouse, c };
+    let mut t = Tela { px, escala, letras, botoes: Vec::new(), mouse: v.mouse, c };
+    topo(&mut t, r, v.fixada);
 
-    // Barra própria: o resto dela arrasta a janela.
+    let acao = |a: &'static str| Toque::Acao(a, Value::Null);
+    let ligado = |sim: bool| if sim { Jeito::Ligado } else { Jeito::Comum };
+    let (l, a) = (108.0, 36.0);
+    let col = |i: u8| 12.0 + f32::from(i) * (l + 6.0);
+    let pausar = if r.pausada { "Soltar alertas" } else { "Pausar alertas" };
+    t.botao([col(0), 170.0, l, a], pausar, ligado(r.pausada), acao("pausar"));
+    let calar = if r.muda { "Soltar voz" } else { "Calar voz" };
+    t.botao([col(1), 170.0, l, a], calar, ligado(r.muda), acao("calar"));
+    let limpar = if r.limpa { "Mostrar tela" } else { "Limpar tela" };
+    t.botao([col(2), 170.0, l, a], limpar, ligado(r.limpa), acao("limpar"));
+    t.botao([col(0), 211.0, l, a], "Pular", Jeito::Comum, acao("pular"));
+    t.botao([col(1), 211.0, l, a], "Repetir", Jeito::Comum, acao("repetir"));
+    t.botao([col(2), 211.0, l, a], "Parar sons", Jeito::Comum, acao("parar_sons"));
+
+    let abas = [
+        (Aba::Chat, "Chat".to_owned(), 44.0),
+        (Aba::Agradecer, contado("Agradecer", r.agradecer.len()), 90.0),
+        (Aba::Presentes, "Presentes".to_owned(), 68.0),
+        (Aba::Chegando, "Chegando".to_owned(), 68.0),
+        (Aba::Mais, contado("Mais", r.pedidos.len()), 66.0),
+    ];
+    let mut x = 12.0;
+    for (aba, nome, largo) in abas {
+        let jeito = if aba == v.aba { Jeito::Principal } else { Jeito::Comum };
+        t.botao_letra([x, 254.0, largo - 2.0, 28.0], &nome, 8.8, jeito, Toque::Aba(aba));
+        x += largo;
+    }
+
+    let sobra = lista(&mut t, r, v);
+
+    t.caixa([12.0, 562.0, 336.0, 1.0], 0.0, c.linha);
+    t.botao([12.0, 570.0, 336.0, 38.0], "Voltar ao painel completo", Jeito::Principal, Toque::Painel);
+    let rodape = match (v.recado, v.ram) {
+        (Some(recado), _) => recado.to_owned(),
+        (None, Some(ram)) => format!("O app está usando {} MB agora", ram.round() as u32),
+        (None, None) => String::new(),
+    };
+    let w = t.mede(&rodape, 9.0, false);
+    t.texto((LARGURA - w) / 2.0, 624.0, 336.0, &rodape, 9.0, false, c.suave);
+    Some(Desenho { imagem: t.px, botoes: t.botoes, sobra })
+}
+
+fn contado(nome: &str, quantos: usize) -> String {
+    match quantos {
+        0 => nome.to_owned(),
+        n => format!("{nome} ({n})"),
+    }
+}
+
+/// Título, estado, números e o alerta da vez.
+fn topo(t: &mut Tela, r: &Resumo, fixada: bool) {
+    let c = t.c;
     t.texto(14.0, 21.0, 150.0, "Modo leve", 12.0, true, c.texto);
-    t.botao([214.0, 8.0, 62.0, 27.0], "Fixada", if fixada { Jeito::Principal } else { Jeito::Comum }, Toque::Fixar);
+    let fixa = if fixada { Jeito::Principal } else { Jeito::Comum };
+    t.botao([214.0, 8.0, 62.0, 27.0], "Fixada", fixa, Toque::Fixar);
     t.botao([282.0, 8.0, 30.0, 27.0], "–", Jeito::Comum, Toque::Minimizar);
     t.botao([318.0, 8.0, 30.0, 27.0], "×", Jeito::Comum, Toque::Fechar);
 
-    t.caixa([14.0, 47.0, 9.0, 9.0], 5.0, if r.ao_vivo { VERDE } else { c.suave });
+    t.caixa([14.0, 45.0, 9.0, 9.0], 5.0, if r.ao_vivo { VERDE } else { c.suave });
     let linha = match r.usuario.as_str() {
         "" => r.estado.to_owned(),
         u => format!("{} · @{u}", r.estado),
     };
-    t.texto(29.0, 51.5, 315.0, &linha, 10.5, false, c.suave);
+    t.texto(29.0, 49.5, 315.0, &linha, 10.0, false, c.suave);
 
     let numeros = [
         ("Assistindo", r.assistindo),
@@ -318,91 +450,259 @@ pub fn desenhar(
     ];
     for (i, (nome, valor)) in numeros.into_iter().enumerate() {
         let x = 12.0 + i as f32 * 85.0;
-        t.cartao([x, 66.0, 81.0, 50.0], 10.0, c.chao, c.linha);
-        t.texto(x + 9.0, 79.0, 66.0, nome, 8.5, false, c.suave);
-        t.texto(x + 9.0, 100.0, 66.0, &numero(valor), 11.5, true, c.texto);
+        t.cartao([x, 62.0, 81.0, 46.0], 10.0, c.chao, c.linha);
+        t.texto(x + 9.0, 74.0, 66.0, nome, 8.5, false, c.suave);
+        t.texto(x + 9.0, 94.0, 66.0, &numero(valor), 11.5, true, c.texto);
     }
 
-    t.cartao([12.0, 124.0, 336.0, 54.0], 12.0, c.chao, c.linha);
+    t.cartao([12.0, 114.0, 336.0, 50.0], 12.0, c.chao, c.linha);
+    let largo = if r.na_fila > 0 { 232.0 } else { 312.0 };
     match &r.agora {
         Some((quem, que)) => {
-            t.texto(24.0, 140.0, 312.0, quem, 12.0, true, c.texto);
-            let mais = match r.na_fila {
-                0 => que.clone(),
-                n => format!("{que} · mais {n} na fila"),
-            };
-            t.texto(24.0, 161.0, 312.0, &mais, 10.0, false, c.suave);
+            t.texto(24.0, 129.0, largo, quem, 11.5, true, c.texto);
+            t.texto(24.0, 148.0, largo, que, 9.5, false, c.suave);
         }
         None => {
             let parado = if r.pausada { "Alertas pausados" } else { "Nenhum alerta na tela" };
-            let mais = match r.na_fila {
-                0 => parado.to_owned(),
-                n => format!("{parado} · {n} na fila"),
-            };
-            t.texto(24.0, 151.0, 312.0, &mais, 10.5, false, c.suave);
+            t.texto(24.0, 139.0, largo, parado, 10.0, false, c.suave);
         }
     }
-
-    let acao = |a: &'static str| Toque::Acao(a, Value::Null);
-    let ligado = |sim: bool| if sim { Jeito::Ligado } else { Jeito::Comum };
-    let (l, a) = (108.0, 40.0);
-    let col = |i: u8| 12.0 + f32::from(i) * (l + 6.0);
-    let pausar = if r.pausada { "Soltar alertas" } else { "Pausar alertas" };
-    t.botao([col(0), 186.0, l, a], pausar, ligado(r.pausada), acao("pausar"));
-    let calar = if r.muda { "Soltar voz" } else { "Calar voz" };
-    t.botao([col(1), 186.0, l, a], calar, ligado(r.muda), acao("calar"));
-    let limpar = if r.limpa { "Mostrar tela" } else { "Limpar tela" };
-    t.botao([col(2), 186.0, l, a], limpar, ligado(r.limpa), acao("limpar"));
-    t.botao([col(0), 232.0, l, a], "Pular", Jeito::Comum, acao("pular"));
-    t.botao([col(1), 232.0, l, a], "Repetir", Jeito::Comum, acao("repetir"));
-    t.botao([col(2), 232.0, l, a], "Parar sons", Jeito::Comum, acao("parar_sons"));
-    t.botao([col(0), 278.0, 336.0, 32.0], "Esvaziar a fila", Jeito::Comum, acao("limpar_fila"));
-
-    let mut y = 320.0;
-    if let Some((id, pedido, quem)) = &r.musica {
-        t.cartao([12.0, y, 336.0, 78.0], 12.0, c.chao, c.linha);
-        t.texto(24.0, y + 16.0, 312.0, pedido, 11.0, true, c.texto);
-        t.texto(24.0, y + 33.0, 312.0, &format!("música pedida por {quem}"), 9.0, false, c.suave);
-        let sobre = |a: &'static str| Toque::Acao(a, json!({"id": id}));
-        t.botao([22.0, y + 45.0, 155.0, 26.0], "Aprovar", Jeito::Principal, sobre("musica_aprovar"));
-        t.botao([183.0, y + 45.0, 155.0, 26.0], "Recusar", Jeito::Comum, sobre("musica_tirar"));
-        y += 86.0;
+    if r.na_fila > 0 {
+        let texto = format!("Esvaziar ({})", r.na_fila);
+        let toque = Toque::Acao("limpar_fila", Value::Null);
+        t.botao_letra([262.0, 124.0, 78.0, 30.0], &texto, 9.0, Jeito::Comum, toque);
     }
+}
 
-    let rodape = 552.0;
-    t.cartao([12.0, y, 336.0, rodape - y], 12.0, c.chao, c.linha);
-    if r.recentes.is_empty() {
-        t.texto(24.0, y + 20.0, 312.0, "O chat e os presentes aparecem aqui.", 10.0, false, c.suave);
+/// A aba escolhida, desenhada à parte para poder rolar. Devolve quanto sobra.
+fn lista(t: &mut Tela, r: &Resumo, v: &Vista) -> f32 {
+    let c = t.c;
+    let [x, y, l, a] = LISTA;
+    t.cartao([x, y, l, a], 12.0, c.chao, c.linha);
+    let (dentro_l, dentro_a) = (l - 2.0, a - 12.0);
+    let Some(mut px) = Pixmap::new((dentro_l * t.escala) as u32, (dentro_a * t.escala) as u32)
+    else {
+        return 0.0;
+    };
+    px.fill(Color::from_rgba8(c.chao[0], c.chao[1], c.chao[2], 255));
+    let mouse = (v.mouse.0 - x - 1.0, v.mouse.1 - y - 6.0);
+    let mut d = Tela { px, escala: t.escala, letras: t.letras, botoes: Vec::new(), mouse, c };
+    // O conteúdo é desenhado já deslocado; os botões guardam a posição na tela.
+    let mut linha = 3.0 - v.rolagem;
+    if v.aba != Aba::Mais {
+        if let Some(p) = r.pedidos.first() {
+            linha = pedido(&mut d, linha, p);
+        }
     }
-    let mut linha = y + 19.0;
-    for (quem, que, presente) in &r.recentes {
-        if linha > rodape - 12.0 {
+    linha = match v.aba {
+        Aba::Chat => linhas(&mut d, linha, &r.chat, "Os comentários aparecem aqui.", c.suave, false),
+        Aba::Presentes => linhas(&mut d, linha, &r.presentes, "Os presentes aparecem aqui.", c.ouro, false),
+        Aba::Chegando => linhas(&mut d, linha, &r.chegaram, "Seguidores e quem compartilha.", c.suave, false),
+        Aba::Agradecer => linhas(&mut d, linha, &r.agradecer, "Ninguém esperando.", c.ouro, true),
+        Aba::Mais => mais(&mut d, linha, r),
+    };
+    let sobra = (linha + v.rolagem + 4.0 - dentro_a).max(0.0);
+    let (ox, oy) = (((x + 1.0) * t.escala) as i32, ((y + 6.0) * t.escala) as i32);
+    colar(&mut t.px, &d.px, ox, oy);
+    for mut b in d.botoes {
+        // Só responde o que está à vista.
+        let cima = b.area[1].max(0.0);
+        let baixo = (b.area[1] + b.area[3]).min(dentro_a);
+        if baixo - cima < 4.0 {
+            continue;
+        }
+        b.area = [b.area[0] + x + 1.0, cima + y + 6.0, b.area[2], baixo - cima];
+        t.botoes.push(b);
+    }
+    sobra
+}
+
+fn colar(destino: &mut Pixmap, origem: &Pixmap, x: i32, y: i32) {
+    let (dl, da) = (destino.width() as usize, destino.height() as usize);
+    let (l, x, y) = (origem.width() as usize, x as usize, y as usize);
+    let cabe = l.min(dl.saturating_sub(x)) * 4;
+    for (i, fileira) in origem.data().chunks_exact(l * 4).enumerate() {
+        if y + i >= da {
             break;
         }
-        let w = t.mede(quem, 10.0, true).min(120.0);
-        t.texto(24.0, linha, 120.0, quem, 10.0, true, if *presente { c.ouro } else { c.suave });
-        t.texto(31.0 + w, linha, 305.0 - w, que, 10.0, false, c.texto);
-        linha += 23.0;
+        let ini = ((y + i) * dl + x) * 4;
+        destino.data_mut()[ini..ini + cabe].copy_from_slice(&fileira[..cabe]);
     }
+}
 
-    t.caixa([12.0, 560.0, 336.0, 1.0], 0.0, c.linha);
-    t.botao([12.0, 570.0, 336.0, 40.0], "Voltar ao painel completo", Jeito::Principal, Toque::Painel);
-    if let Some(ram) = ram {
-        let texto = format!("O app está usando {} MB agora", ram.round() as u32);
-        let w = t.mede(&texto, 9.0, false);
-        t.texto((LARGURA - w) / 2.0, 625.0, 336.0, &texto, 9.0, false, c.suave);
+fn pedido(d: &mut Tela, y: f32, p: &Pedido) -> f32 {
+    let c = d.c;
+    let altura = 70.0;
+    d.cartao([8.0, y, 318.0, altura], 10.0, c.sup, c.forte);
+    d.texto(18.0, y + 14.0, 298.0, &p.titulo, 10.5, true, c.texto);
+    let quem = if p.ruim {
+        format!("não achei a música que {} pediu", p.quem)
+    } else {
+        format!("música pedida por {}", p.quem)
+    };
+    d.texto(18.0, y + 30.0, 298.0, &quem, 9.0, false, c.suave);
+    let sobre = |a: &'static str| Toque::Acao(a, json!({"id": p.id}));
+    if !p.ruim {
+        d.botao([16.0, y + 40.0, 148.0, 24.0], "Aprovar", Jeito::Principal, sobre("musica_aprovar"));
     }
-    Some((t.px, t.botoes))
+    d.botao([170.0, y + 40.0, 148.0, 24.0], "Recusar", Jeito::Comum, sobre("musica_tirar"));
+    y + altura + 6.0
+}
+
+fn linhas(
+    d: &mut Tela,
+    mut y: f32,
+    lista: &[Linha],
+    vazia: &str,
+    cor_do_nome: Cor,
+    agradece: bool,
+) -> f32 {
+    let c = d.c;
+    if lista.is_empty() {
+        d.texto(12.0, y + 12.0, 312.0, vazia, 10.0, false, c.suave);
+        return y + 28.0;
+    }
+    for e in lista {
+        let fim = if agradece { 288.0 } else { 326.0 };
+        let lado = d.mede(&e.lado, 9.0, false);
+        if !e.lado.is_empty() {
+            d.texto(fim - lado, y + 10.0, lado + 1.0, &e.lado, 9.0, false, c.suave);
+        }
+        let largo = fim - lado - 20.0;
+        let nome = d.mede(&e.nome, 10.0, true).min(120.0);
+        d.texto(12.0, y + 10.0, 121.0, &e.nome, 10.0, true, cor_do_nome);
+        d.texto(19.0 + nome, y + 10.0, largo - nome, &e.que, 10.0, false, c.texto);
+        let copia = format!("{}: {}", e.nome, e.que);
+        d.botoes.push(Botao { area: [8.0, y - 1.0, fim - 12.0, 23.0], toque: Toque::Linha(copia) });
+        if agradece {
+            let toque = Toque::Acao("agradecer", json!({"id": e.id}));
+            d.botao_letra([296.0, y - 1.0, 30.0, 22.0], "Ok", 9.0, Jeito::Comum, toque);
+        }
+        y += 25.0;
+    }
+    y
+}
+
+fn titulo(d: &mut Tela, y: f32, nome: &str) -> f32 {
+    let c = d.c;
+    d.texto(10.0, y + 9.0, 312.0, nome, 9.0, true, c.suave);
+    y + 20.0
+}
+
+/// Uma cor `#rrggbb`, escurecida ou clareada até dar para ler por cima do fundo.
+fn cor_do_botao(texto: &str) -> Option<Cor> {
+    let n = u32::from_str_radix(texto.strip_prefix('#')?, 16).ok()?;
+    (texto.len() == 7).then(|| hex(n))
+}
+
+/// Tudo o que no painel fica ao lado das colunas.
+fn mais(d: &mut Tela, mut y: f32, r: &Resumo) -> f32 {
+    let c = d.c;
+    let comeco = y;
+    if !r.fila.is_empty() {
+        y = titulo(d, y, "Fila de alertas");
+        y = linhas(d, y, &r.fila, "", c.suave, false);
+    }
+    if let Some(m) = &r.tocando {
+        y = titulo(d, y, "Música tocando");
+        d.texto(12.0, y + 8.0, 190.0, &m.titulo, 10.0, true, c.texto);
+        d.texto(12.0, y + 23.0, 190.0, &m.artista, 9.0, false, c.suave);
+        let so = |a: &'static str| Toque::Acao(a, Value::Null);
+        if m.pausa {
+            let nome = if m.tocando { "Pausar" } else { "Tocar" };
+            d.botao([210.0, y + 2.0, 56.0, 28.0], nome, Jeito::Comum, so("musica_pausar"));
+        }
+        if m.proxima {
+            d.botao([270.0, y + 2.0, 56.0, 28.0], "Passar", Jeito::Comum, so("musica_proxima"));
+        }
+        y += 38.0;
+    }
+    if !r.pedidos.is_empty() {
+        y = titulo(d, y, "Músicas para aprovar");
+        for p in &r.pedidos {
+            y = pedido(d, y, p);
+        }
+    }
+    if r.cenas.len() > 1 {
+        y = titulo(d, y, "Cena");
+        let nomes: Vec<(String, Jeito, Toque)> = r
+            .cenas
+            .iter()
+            .map(|(id, nome, ativa)| {
+                let jeito = if *ativa { Jeito::Principal } else { Jeito::Comum };
+                let toque = Toque::Acao("cena", json!({"cena": id}));
+                (nome.clone(), jeito, toque)
+            })
+            .collect();
+        y = grade(d, y, nomes);
+    }
+    if !r.rodando.is_empty() {
+        y = titulo(d, y, "Rodando agora");
+        for item in &r.rodando {
+            if !item.nome.is_empty() {
+                let texto = format!("{}  {}", item.nome, item.valor);
+                d.texto(12.0, y + 14.0, 318.0, &texto, 10.0, true, c.texto);
+                y += 26.0;
+            }
+            let botoes = item
+                .botoes
+                .iter()
+                .map(|(nome, a, dados)| (nome.clone(), Jeito::Comum, Toque::Acao(a, dados.clone())))
+                .collect();
+            y = grade(d, y, botoes);
+        }
+    }
+    if !r.contadores.is_empty() {
+        y = titulo(d, y, "Contadores");
+        for (id, nome, valor, passo) in &r.contadores {
+            let muda = |q: i64| Toque::Acao("contador", json!({"id": id, "quanto": q}));
+            d.texto(12.0, y + 14.0, 150.0, nome, 10.0, false, c.texto);
+            d.botao([170.0, y, 44.0, 28.0], "–", Jeito::Comum, muda(-passo));
+            d.meio([218.0, y, 60.0, 28.0], &valor.to_string(), 11.0, c.texto);
+            d.botao([282.0, y, 44.0, 28.0], "+", Jeito::Comum, muda(*passo));
+            y += 34.0;
+        }
+    }
+    if !r.mesa.is_empty() {
+        y = titulo(d, y, "Mesa de som");
+        for (i, (id, nome, cor)) in r.mesa.iter().enumerate() {
+            let area = [8.0 + (i % 3) as f32 * 107.0, y + (i / 3) as f32 * 40.0, 104.0, 34.0];
+            d.botao_letra(area, nome, 9.5, Jeito::Comum, Toque::Acao("mesa", json!({"id": id})));
+            if let Some(cor) = cor_do_botao(cor) {
+                d.caixa([area[0] + 8.0, area[1] + area[3] - 6.0, area[2] - 16.0, 3.0], 1.5, cor);
+            }
+        }
+        y += r.mesa.len().div_ceil(3) as f32 * 40.0;
+    }
+    if y == comeco {
+        d.texto(12.0, y + 12.0, 312.0, "Nada rodando agora.", 10.0, false, c.suave);
+        y += 28.0;
+    }
+    y
+}
+
+/// Botões em três colunas.
+fn grade(d: &mut Tela, y: f32, botoes: Vec<(String, Jeito, Toque)>) -> f32 {
+    let linhas = botoes.len().div_ceil(3);
+    for (i, (nome, jeito, toque)) in botoes.into_iter().enumerate() {
+        let area = [8.0 + (i % 3) as f32 * 107.0, y + (i / 3) as f32 * 36.0, 104.0, 30.0];
+        d.botao_letra(area, &nome, 9.5, jeito, toque);
+    }
+    y + linhas as f32 * 36.0 + 2.0
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
 
-    #[test]
-    fn desenha_e_os_botoes_respondem() {
-        let letras = Letras::do_sistema().expect("uma letra do sistema");
-        let r = Resumo {
+    fn linha(id: &str, nome: &str, que: &str, lado: &str) -> Linha {
+        Linha { id: id.into(), nome: nome.into(), que: que.into(), lado: lado.into() }
+    }
+
+    fn exemplo() -> Resumo {
+        let chat = (0..30).map(|i| linha(&i.to_string(), "Ana", "boa noite gente, cheguei agora na live 🎉", ""));
+        Resumo {
+            cor: "azul".into(),
             ao_vivo: true,
             estado: "Ao vivo",
             usuario: "canal".into(),
@@ -413,25 +713,50 @@ mod testes {
             muda: true,
             agora: Some(("Marina Lopes".into(), "Rosa ×25".into())),
             na_fila: 3,
-            cor: "azul".into(),
-            musica: Some(("m1".into(), "Legião Urbana - Tempo Perdido".into(), "João".into())),
-            recentes: vec![
-                ("Ana".into(), "boa noite gente, cheguei agora na live 🎉".into(), false),
-                ("João".into(), "mandou Galáxia".into(), true),
-                ("Bia".into(), "toca aquela".into(), false),
-            ],
+            fila: vec![linha("f", "João", "Galáxia", "")],
+            chat: chat.collect(),
+            agradecer: vec![linha("a1", "João", "Galáxia", "2 min")],
+            pedidos: vec![Pedido { id: "m1".into(), titulo: "Legião Urbana - Tempo Perdido".into(), quem: "João".into(), ruim: false }],
+            tocando: Some(Tocando { titulo: "Evidências".into(), artista: "Chitãozinho e Xororó".into(), tocando: true, pausa: true, proxima: true }),
+            cenas: vec![("c1".into(), "Jogo".into(), true), ("c2".into(), "Conversa".into(), false)],
+            rodando: vec![Rodando { nome: "Batalha".into(), valor: "1:20".into(), botoes: vec![("Encerrar".into(), "batalha_fim", Value::Null)] }],
+            contadores: vec![("k".into(), "Mortes".into(), 7, 1)],
+            mesa: (0..7).map(|i| (format!("b{i}"), format!("Som {i}"), "#d92d2f".into())).collect(),
             ..Default::default()
-        };
-        let escuro = std::env::var_os("OVERLAY_LIVE_FOTO_ESCURA").is_some();
-        let r = Resumo { escuro, ..r };
-        let (px, botoes) = desenhar(&r, &letras, 1.5, (60.0, 200.0), true, Some(12.4)).unwrap();
-        if let Ok(onde) = std::env::var("OVERLAY_LIVE_FOTO") {
-            px.save_png(onde).unwrap();
         }
-        let em = |x, y| botoes.iter().find(|b| b.tem(x, y)).map(|b| b.toque.clone());
-        assert_eq!(em(60.0, 200.0), Some(Toque::Acao("pausar", Value::Null)));
+    }
+
+    #[test]
+    fn todas_as_abas_desenham_e_os_botoes_respondem() {
+        let letras = Letras::do_sistema().expect("uma letra do sistema");
+        let r = exemplo();
+        let foto = std::env::var("OVERLAY_LIVE_FOTO").ok();
+        let pinta = |aba, rolagem, nome: &str| {
+            let v = Vista { mouse: (-1.0, -1.0), fixada: true, ram: Some(9.4), aba, rolagem, recado: None };
+            let d = desenhar(&r, &letras, 1.0, &v).unwrap();
+            if let Some(onde) = &foto {
+                d.imagem.save_png(format!("{onde}-{nome}.png")).unwrap();
+            }
+            d
+        };
+        let tem = |d: &Desenho, t: Toque| d.botoes.iter().any(|b| b.toque == t);
+        let chat = pinta(Aba::Chat, 0.0, "chat");
+        assert!(chat.sobra > 0.0, "30 comentários rolam");
+        assert!(tem(&chat, Toque::Acao("musica_aprovar", json!({"id": "m1"}))));
+        assert!(tem(&chat, Toque::Acao("limpar_fila", Value::Null)));
+        let em = |x, y| chat.botoes.iter().find(|b| b.tem(x, y)).map(|b| b.toque.clone());
+        assert_eq!(em(60.0, 185.0), Some(Toque::Acao("pausar", Value::Null)));
         assert_eq!(em(100.0, 590.0), Some(Toque::Painel));
-        assert_eq!(em(90.0, 380.0), Some(Toque::Acao("musica_aprovar", json!({"id": "m1"}))));
         assert_eq!(em(100.0, 21.0), None);
+        // Nada da lista responde fora dela.
+        assert!(chat.botoes.iter().all(|b| !matches!(b.toque, Toque::Linha(_)) || (b.area[1] >= LISTA[1] && b.area[1] + b.area[3] <= LISTA[1] + LISTA[3])));
+        let obrigado = pinta(Aba::Agradecer, 0.0, "agradecer");
+        assert!(tem(&obrigado, Toque::Acao("agradecer", json!({"id": "a1"}))));
+        let alto = pinta(Aba::Mais, 0.0, "mais");
+        assert!(tem(&alto, Toque::Acao("cena", json!({"cena": "c2"}))));
+        assert!(!tem(&alto, Toque::Acao("mesa", json!({"id": "b6"}))), "ainda abaixo");
+        let fim = pinta(Aba::Mais, alto.sobra, "mais-fim");
+        assert!(tem(&fim, Toque::Acao("mesa", json!({"id": "b6"}))));
+        assert!(tem(&fim, Toque::Acao("contador", json!({"id": "k", "quanto": 1}))) || tem(&fim, Toque::Acao("batalha_fim", Value::Null)));
     }
 }

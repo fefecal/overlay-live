@@ -2346,28 +2346,30 @@ fn resumo_do_modo_leve_tem_o_que_a_janela_mostra() {
     m.evento(de(Tipo::Comentario, "ana", "boa noite"), 1_000);
     m.evento(de(Tipo::Comentario, "bia", "que p0rra"), 2_000);
     m.evento(presente("c", "Rose", 3, 1, true), 3_000);
-    let r = m.resumo_leve();
-    let quem: Vec<&str> = r.recentes.iter().map(|x| x.0.as_str()).collect();
-    assert_eq!(r.recentes.len(), 2, "o impróprio não aparece: {quem:?}");
-    assert!(r.recentes[0].2 && r.recentes[0].1.ends_with("×3"));
+    let r = m.resumo_leve(80_000);
+    assert_eq!(r.chat.len(), 1, "o impróprio não aparece");
+    assert_eq!(r.presentes[0].que, "3× Rosa");
+    assert_eq!(r.agradecer.len(), 1);
     assert!(!r.muda);
     m.acao("calar", &json!({}), 4_000).unwrap();
-    assert!(m.resumo_leve().muda);
+    assert!(m.resumo_leve(80_000).muda);
     // Música esperando aprovação: aparece, e some quando aprovada.
     let musica = json!({"ligado": true, "aprovar": true, "max_pessoa": 3});
     m.config.trocar("musica", musica).unwrap();
     let pedido = json!({"texto": "tempo perdido"});
     m.acao("musica_pedir", &pedido, 5_000).unwrap();
-    if let Some((id, texto, _)) = m.resumo_leve().musica {
-        assert_eq!(texto, "tempo perdido");
+    if let Some(p) = m.resumo_leve(80_000).pedidos.first().cloned() {
+        assert_eq!(p.titulo, "tempo perdido");
+        let id = p.id;
         m.acao("musica_aprovar", &json!({"id": id}), 6_000).unwrap();
-        assert!(m.resumo_leve().musica.is_none());
+        assert!(m.resumo_leve(80_000).pedidos.is_empty());
     }
     m.evento(de(Tipo::Comentario, "caio", "!pedir legiao urbana"), 70_000);
-    let (id, texto, quem) = m.resumo_leve().musica.expect("pedido do chat");
+    let p = m.resumo_leve(80_000).pedidos.first().cloned().expect("pedido do chat");
+    let (id, texto, quem) = (p.id, p.titulo, p.quem);
     assert_eq!((texto.as_str(), quem.as_str()), ("legiao urbana", "caio"));
     m.acao("musica_tirar", &json!({"id": id}), 71_000).unwrap();
-    assert!(m.resumo_leve().musica.is_none());
+    assert!(m.resumo_leve(80_000).pedidos.is_empty());
 }
 
 #[test]

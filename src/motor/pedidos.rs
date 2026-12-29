@@ -246,14 +246,6 @@ impl Motor {
         &mut self.comunidade.toca
     }
 
-    /// O pedido mais antigo esperando aprovação: id, o que pediu e quem.
-    #[cfg(any(windows, test))]
-    pub(super) fn musica_por_aprovar(&self) -> Option<(String, String, String)> {
-        let pedidos = self.comunidade.toca.pedidos.iter();
-        let p = pedidos.filter(|p| !p.aprovado).find(|p| !p.texto.is_empty())?;
-        Some((p.id.clone(), p.texto.clone(), p.nome.clone()))
-    }
-
     fn pedido_da_fila(&mut self, id: &str) -> Result<&mut PedidoDeMusica, String> {
         let p = self.toca().pedidos.iter_mut().find(|p| p.id == id);
         p.ok_or_else(|| "esse pedido não está mais na fila".into())
