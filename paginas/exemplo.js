@@ -51,11 +51,15 @@ export const conversa = [];
 export const porMimos = v => { estado.mimos = v; parte('mimos'); }; // animação guardada em cada presente
 export const porFala = v => { estado.fala = v; parte('fala'); }; // quem a voz está lendo, para o overlay fala
 let cfg = completar(); export const configurar = c => { cfg = completar(c); }; const vistos = new Map();
-const ouvintes = new Set(), emitir = m => ouvintes.forEach(f => f(m)), parte = n => emitir({ t: 'parte', n, v: estado[n] });
+let calado = 0; // o que a live de exemplo provoca sozinha (resposta, meta, nível) sai quieto como ela e não acorda o Simulador
+const ouvintes = new Set(), emitir = m => { if (calado && m.t === 'evento') m.v.quieto = true; ouvintes.forEach(f => f(m)); }, parte = n => emitir({ t: 'parte', n, v: estado[n] });
 export const ouvir = f => { ouvintes.add(f); return () => ouvintes.delete(f); };
 const subir = (l, p, v) => { const x = l.find(y => y.nome === p.nome); x ? x.valor += v : l.push({ ...p, valor: v }); l.sort((a, b) => b.valor - a.valor); };
 
 export function disparar(tipo, dados = {}) {
+  if (!dados.quieto || calado) return soltar(tipo, dados); calado++; try { return soltar(tipo, dados); } finally { calado--; }
+}
+function soltar(tipo, dados) {
   const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros;
   if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
   if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
