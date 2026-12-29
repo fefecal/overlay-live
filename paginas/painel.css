@@ -376,7 +376,8 @@ body.av-pequena .av-sala .av-topo{gap:6px}body.av-pequena .av-sala .av-topo h1{f
 body.av-pequena .av-sala .av-nums>*{padding:2px;font-size:10.5px;line-height:1.2}body.av-pequena .av-sala .av-nums b{font-size:14px}
 body.av-pequena .av-sala .av-botoes{gap:5px}body.av-pequena .av-sala .av-botoes>.bt{height:46px;gap:3px;padding:2px;font-size:11.5px;letter-spacing:-.01em;white-space:nowrap;border-radius:10px}body.av-pequena .av-sala .av-botoes>.bt svg{width:17px;height:17px}
 body.av-pequena .av-sala .av-tudo{flex:1;display:flex;flex-direction:column;gap:7px;min-height:0}
-body.av-pequena .av-sala .av-lado{order:0;flex:none;max-height:34%;overflow-y:auto;gap:6px}
+/* o pedido à espera fica embaixo da lista: em cima, ele empurrava a barra de abas quando se abria o Mais */
+body.av-pequena .av-sala .av-lado{order:2;flex:none;max-height:34%;overflow-y:auto;gap:6px}
 body.av-pequena .av-sala:not([data-so=mais]) .av-lado>section:not(.av-pedidos){display:none}
 body.av-pequena .av-sala .av-feed{order:1;flex:1;min-height:0;gap:7px}
 body.av-pequena .av-sala .av-abas{display:flex!important;flex:none;width:100%;align-self:stretch;gap:0}body.av-pequena .av-sala .av-abas button{flex:1 1 auto;min-width:0;padding:5px 2px;font-size:12px}
@@ -388,3 +389,5 @@ body.av-pequena .av-sala .av-col .linha{padding-bottom:4px}body.av-pequena .av-s
 body.av-pequena .av-sala[data-so=mais] .av-feed{order:0;flex:none}body.av-pequena .av-sala[data-so=mais] .av-tudo .av{display:none}body.av-pequena .av-sala[data-so=mais] .av-lado{order:1;flex:1;min-height:0;max-height:none}
 body.av-pequena .av-sala:not([data-so=mais]) .av-pedidos{padding:6px 10px}body.av-pequena .av-sala:not([data-so=mais]) .av-pedidos li:nth-child(n+2){display:none}body.av-pequena .av-sala:not([data-so=mais]) .av-pedidos .av-mais{display:none}body.av-pequena .av-sala .av-pedidos .linha{margin:0}
 body.av-pequena .av-sala:not([data-so=mais]) .av-lado{max-height:none;overflow:visible}
+/* com o Simulador aberto a coluna fica estreita: os botões de combo e as abas quebram em vez de sair da caixa */
+.teste-combo .campo,.teste-combo .linha{flex-wrap:wrap}.teste-combo .campo>span:first-child{flex:1 1 150px}.al-grade .troca.grande{flex-wrap:wrap;overflow:visible}

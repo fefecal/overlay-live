@@ -3,7 +3,7 @@ import { h, num, nomePresente } from './peca.js';
 import { nivel } from './emocao.js';
 import { CENAS } from './overlays/momento.js';
 import { atualizar, completar, regra, PADRAO } from './regras.js';
-import { marcoGrande, tempoDoMarco, CENAS_COMBO } from './marcos.js';
+import { marcoGrande, tempoDoMarco, escolhaDoMarco, CENAS_COMBO } from './marcos.js';
 import { criarMesaTela, teclaTxt } from './mesa.js';
 import { criarVoz } from './voz.js';
 import { criarAcoesTela } from './acoes.js';
@@ -44,7 +44,7 @@ export function criarPaginas(k) {
   /* o mesmo teste de combo, numa prévia qualquer do overlay de alerta */
   function comboEm(peca, ate) {
     const p = achar('Rose'), r = regra(cfg, { tipo: 'presente', presente: p.nome, moedas: p.moedas }); if (!r) return avisar('A Rosa está sem animação.'); clearInterval(peca._tc); let q = ate - 26;
-    const a = { ...Exemplo.PESSOAS[Math.random() * 10 | 0], id: 'c' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, opcoes: { marcos: [ate], sobe: cfg.combo.sobe, cenas: cfg.combo.cenas } }, manda = () => peca.receber({ t: 'alerta', v: { ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate ? 1e3 * tempoDoMarco(ate) : 0) } });
+    const a = { ...Exemplo.PESSOAS[Math.random() * 10 | 0], id: 'c' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, opcoes: { marcos: [ate], sobe: cfg.combo.sobe, cenas: { ...cfg.combo.cenas, ...(CENAS_COMBO[ate] && { [ate]: escolhaDoMarco(ate, cfg.combo.cenas[ate]) }) } } /* o sorteio do 'variar' é feito aqui, uma vez: a prévia e o OBS tocam a mesma */ }, manda = () => peca.receber({ t: 'alerta', v: { ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate ? 1e3 * tempoDoMarco(ate) : 0) } });
     manda(); peca._tc = setInterval(() => { q = Math.min(ate, q + 2); manda(); if (q >= ate) clearInterval(peca._tc); }, 190);
   }
 

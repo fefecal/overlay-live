@@ -62,7 +62,7 @@ export function disparar(tipo, dados = {}) {
 function soltar(tipo, dados) {
   const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros;
   if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
-  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
+  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; const cena = cfg.combo.curtidas && [100000, 10000, 1000, 100].find(m => antesC < m && n.curtidas >= m); if (cena) e.marcoC = cena; /* o marco com cena vale mesmo que o aviso seja de mil em mil */ subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
   if (tipo === 'seguir') { n.seguidores++; estado.ultimo.seguidor = p; parte('ultimo'); } if (tipo === 'compartilhar') { n.compartilhamentos++; estado.ultimo.compartilhou = p; parte('ultimo'); }
   if (tipo === 'assinar') n.assinantes++;
   if (tipo === 'presente') {
@@ -70,7 +70,7 @@ function soltar(tipo, dados) {
     n.moedas += mo; n.presentes += q; subir(estado.top.moedas, p, mo); estado.ultimo.presente = e; if (!estado.ultimo.maior || e.moedas >= estado.ultimo.maior.moedas) estado.ultimo.maior = e;
     const c = estado.por_presente[g.nome] ||= { quantidade: 0, imagem: g.imagem }; c.quantidade += q; ['top', 'ultimo', 'por_presente'].forEach(parte);
   }
-  contarMetas(p); parte('numeros'); emitir({ t: 'evento', v: e }); if (['presente', 'seguir', 'compartilhar', 'assinar'].includes(tipo) && !dados.quieto) alertar(tipo === 'seguir' && cfg.combo.seguidores && [100, 1000, 10000, 100000].includes(n.seguidores) ? { ...e, quantidade: n.seguidores } : e); /* o seguidor de número redondo leva o número, para a cena dele */ if (e.marcoC && !dados.quieto) alertar({ ...e, curtidas: e.marcoC }); return e;
+  contarMetas(p); parte('numeros'); emitir({ t: 'evento', v: e }); if (['presente', 'seguir', 'compartilhar', 'assinar'].includes(tipo) && !dados.quieto) alertar(tipo === 'seguir' && cfg.combo.seguidores && [100, 1000, 10000, 100000].includes(n.seguidores) ? { ...e, quantidade: n.seguidores } : e); /* o seguidor de número redondo leva o número, para a cena dele */ if (e.marcoC && !dados.quieto) alertar({ ...e, curtidas: e.marcoC, quantidade: e.marcoC }); /* como no motor, o alerta do marco leva o número da live */ return e;
 }
 /* leva uma conta até um valor, para testar metas */
 export function encher(conta, valor) { const g = CATALOGO.find(x => x.nome === 'Galaxy'), antes = estado.numeros[conta] || 0; estado.numeros[conta] = Math.round(valor); contarMetas(); parte('numeros'); if (valor > antes) emitir({ t: 'evento', v: { id: id++, tipo: 'presente', ...um(PESSOAS), hora: Date.now(), presente: g.nome, imagem: g.imagem, quantidade: 1, moedas: g.moedas } }); }

@@ -881,11 +881,15 @@ impl Motor {
         } else {
             (antes, depois)
         };
-        let marco = depois / cada;
-        if marco > antes / cada {
+        let multiplo = (depois / cada > antes / cada).then(|| depois / cada * cada);
+        // O marco com cena própria vale mesmo com o aviso de mil em mil.
+        let cena = [100_000, 10_000, 1_000, 100]
+            .into_iter()
+            .find(|&m| self.config.alertas.combo.curtidas && antes < m && depois >= m);
+        if let Some(valor) = cena.or(multiplo) {
             let marco = Evento {
-                id: format!("marco-{marco}-{agora}"),
-                quantidade: (marco * cada).try_into().unwrap_or(u32::MAX),
+                id: format!("marco-{valor}-{agora}"),
+                quantidade: valor.try_into().unwrap_or(u32::MAX),
                 ..e.clone()
             };
             self.por_tela(&tela, &marco, &marco.id, &chave, agora);
@@ -1641,7 +1645,12 @@ impl Motor {
     }
 
     fn preencher(&self, modelo: &str, e: &Evento) -> String {
-        self.preencher_com(modelo, e, |v| v)
+        // Na tela e na voz o número vai com ponto de milhar; em comandos, não.
+        let numero = com_milhar(e.quantidade);
+        let modelo = modelo
+            .replace("{quantidade}", &numero)
+            .replace("{curtidas}", &numero);
+        self.preencher_com(&modelo, e, |v| v)
     }
 
     /// `protege` arruma cada valor para o lugar em que ele vai.
@@ -2097,6 +2106,16 @@ fn da_pagina_voz(tipo: Tipo) -> bool {
 }
 
 /// Sempre o mesmo número para a mesma pessoa.
+fn com_milhar(numero: u32) -> String {
+    let mut texto = numero.to_string();
+    let mut fim = texto.len();
+    while fim > 3 {
+        fim -= 3;
+        texto.insert(fim, '.');
+    }
+    texto
+}
+
 fn numero_de(usuario: &str) -> u64 {
     let mistura = |n: u64, b: u8| (n ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
     usuario.bytes().fold(0xcbf2_9ce4_8422_2325, mistura)

@@ -135,7 +135,7 @@ fn curtidas_disparam_no_marco_e_nao_ao_entrar_no_meio() {
     m.evento(curtir(50_400), 10);
     assert_eq!(m.sessao.numeros.curtidas, 50_500);
     m.evento(curtir(51_010), 20);
-    assert_eq!(m.fila.atual.as_ref().unwrap().texto, "51000 curtidas!");
+    assert_eq!(m.fila.atual.as_ref().unwrap().texto, "51.000 curtidas!");
     assert_eq!(m.historico.len(), 1);
     assert_eq!(m.historico[0].quantidade, 30);
 }
@@ -2295,6 +2295,25 @@ fn marco_de_curtidas_nao_vira_combo_sem_a_pessoa_pedir() {
         assert_eq!(atual.quantidade, 1000);
         assert_eq!(atual.opcoes["marcos"].as_array().unwrap().len(), quantos);
     }
+}
+
+#[test]
+fn marco_com_cena_toca_mesmo_com_aviso_de_mil_em_mil() {
+    let mut m = comunidade();
+    let alertas = json!({"ativo": true,
+        "eventos": {"curtidas": {"ligado": true, "cena": "x", "texto": "chegamos a {curtidas}",
+                                 "cada": 1000, "dura": 5}},
+        "combo": {"ligado": true, "curtidas": true}});
+    m.config.trocar("alertas", alertas).unwrap();
+    let mut e = de(Tipo::Curtidas, "ana", "");
+    e.quantidade = 120;
+    e.teste = true;
+    e.soma = 120;
+    m.evento(e, 100_000);
+    let atual = m.fila.atual.as_ref().expect("o marco de 100 aparece");
+    assert_eq!(atual.quantidade, 100);
+    assert_eq!(com_milhar(100_000), "100.000");
+    assert_eq!(com_milhar(999), "999");
 }
 
 #[test]
