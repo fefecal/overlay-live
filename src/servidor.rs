@@ -87,6 +87,7 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/eleven/catalogo", get(eleven_catalogo))
         .route("/api/eleven/usar", post(eleven_usar))
         .route("/api/eleven/clonar", post(eleven_clonar))
+        .route("/api/eleven/som", post(eleven_som))
         .route("/api/overlays/{link}", get(overlays))
         .route("/api/modulos", get(modulos))
         .route("/api/sons", get(sons))
@@ -530,15 +531,38 @@ async fn ouvir(State(c): State<Contexto>, Json(prova): Json<Prova>) -> Response 
     }
 }
 
-async fn eleven_minhas(State(c): State<Contexto>) -> Response {
-    Json(c.voz.fora.eleven.minhas()).into_response()
+async fn eleven_minhas(
+    State(c): State<Contexto>,
+    Query(filtros): Query<Vec<(String, String)>>,
+) -> Response {
+    let eleven = &c.voz.fora.eleven;
+    eleven.conferir_plano(c.comandos.clone()).await;
+    Json(eleven.minhas(&filtros)).into_response()
+}
+
+/// Cria um som pela descrição e guarda junto dos sons da pessoa.
+async fn eleven_som(State(c): State<Contexto>, Json(dados): Json<Value>) -> Response {
+    let texto = dados["texto"].as_str().unwrap_or_default();
+    let eleven = c.voz.fora.eleven.clone();
+    let som = match eleven.efeito(texto, dados["segundos"].as_f64()).await {
+        Ok(som) => som,
+        Err(erro) => return recusar(&erro),
+    };
+    let nome = dados["nome"].as_str().filter(|n| !n.trim().is_empty());
+    let nome: String = nome.unwrap_or(texto).trim().chars().take(40).collect();
+    match disco::receber(&c.pasta, "sons", &format!("{nome}.mp3"), &som) {
+        Ok(arquivo) => Json(json!({ "arquivo": arquivo })).into_response(),
+        Err(erro) => recusar(&erro),
+    }
 }
 
 async fn eleven_catalogo(
     State(c): State<Contexto>,
     Query(filtros): Query<Vec<(String, String)>>,
 ) -> Response {
-    match c.voz.fora.eleven.catalogo(&filtros).await {
+    let eleven = &c.voz.fora.eleven;
+    eleven.conferir_plano(c.comandos.clone()).await;
+    match eleven.catalogo(&filtros).await {
         Ok(pagina) => Json(pagina).into_response(),
         Err(erro) => recusar(&erro),
     }

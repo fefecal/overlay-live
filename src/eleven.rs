@@ -91,6 +91,8 @@ struct Conta {
     vozes: Vec<(Instalada, String)>,
     /// Os dados de cada voz da conta, para o catálogo.
     fichas: Vec<Value>,
+    /// Plano grátis: as vozes do catálogo não falam pela API.
+    gratis: bool,
 }
 
 #[derive(Clone)]
@@ -192,6 +194,7 @@ impl Eleven {
             modelo,
             vozes,
             fichas,
+            gratis: plano["tier"] == "free",
         };
         Ok((conta, situacao))
     }
@@ -211,14 +214,32 @@ impl Eleven {
         conta.config = config.clone();
     }
 
-    /// As vozes que já estão na conta.
-    pub fn minhas(&self) -> Vec<Value> {
-        self.conta().fichas
+    /// Quem assinou um plano agora não precisa colar a chave de novo: enquanto a
+    /// conta consta como grátis, ela é lida outra vez antes de listar as vozes.
+    pub async fn conferir_plano(&self, comandos: Sender<Comando>) {
+        let conta = self.conta();
+        if conta.gratis && !conta.chave.is_empty() {
+            self.clone().ligar(conta.config, comandos).await;
+        }
+    }
+
+    /// As vozes que já estão na conta, pelos filtros que a ficha permite. A
+    /// língua fica de fora: as de fábrica vêm marcadas em inglês e falam várias.
+    pub fn minhas(&self, filtros: &[(String, String)]) -> Vec<Value> {
+        let conta = self.conta();
+        let gratis = conta.gratis;
+        conta
+            .fichas
+            .into_iter()
+            .filter(|f| passa(f, filtros))
+            .map(|f| com_uso(f, gratis))
+            .collect()
     }
 
     /// Uma página do catálogo público da ElevenLabs.
     pub async fn catalogo(&self, filtros: &[(String, String)]) -> Result<Value, String> {
-        let chave = self.conta().chave;
+        let conta = self.conta();
+        let (chave, gratis) = (conta.chave, conta.gratis);
         if chave.is_empty() {
             return Err("ligue a sua conta da ElevenLabs primeiro".into());
         }
@@ -237,9 +258,12 @@ impl Eleven {
             .into_iter()
             .flatten()
             .filter_map(da_biblioteca)
+            .map(|f| com_uso(f, gratis))
             .collect();
+        // No plano grátis nenhuma do catálogo fala pelo app: o painel diz isso
+        // uma vez, em vez de em cada linha.
         Ok(json!({"vozes": vozes, "mais": resposta["has_more"] == true,
-            "total": resposta["total_count"]}))
+            "total": resposta["total_count"], "bloqueado": gratis}))
     }
 
     /// Põe uma voz do catálogo na conta, se ainda não estiver, e devolve o
@@ -272,6 +296,34 @@ impl Eleven {
         let voz = conta.vozes.iter().find(|v| v.1 == novo);
         voz.map(|v| v.0.nome.clone())
             .ok_or_else(|| "a voz entrou na conta, mas não apareceu: aperte Atualizar".into())
+    }
+
+    /// Faz um efeito sonoro a partir de uma descrição, em MP3.
+    pub async fn efeito(&self, texto: &str, segundos: Option<f64>) -> Result<Vec<u8>, String> {
+        let chave = self.conta().chave;
+        if chave.is_empty() {
+            return Err("ligue a sua conta da ElevenLabs primeiro".into());
+        }
+        let texto: String = texto.trim().chars().take(450).collect();
+        if texto.is_empty() {
+            return Err("descreva o som que você quer".into());
+        }
+        let mut corpo = json!({"text": texto, "model_id": "eleven_text_to_sound_v3"});
+        if let Some(s) = segundos {
+            corpo["duration_seconds"] = json!(s.clamp(0.5, 30.0));
+        }
+        let endereco = format!("{}/v1/sound-generation?output_format=mp3_44100_128", site());
+        let pedido = self
+            .cliente
+            .post(endereco)
+            .timeout(Duration::from_secs(60))
+            .header("xi-api-key", chave)
+            .header("Content-Type", "application/json");
+        let som = responder(pedido.body(corpo.to_string())).await?;
+        if som.len() < 200 {
+            return Err("a ElevenLabs não mandou o áudio".into());
+        }
+        Ok(som)
     }
 
     /// Cria uma voz a partir de gravações. O painel monta o formulário com o
@@ -379,7 +431,8 @@ fn em_portugues(numero: u16, codigo: &str) -> String {
     match (numero, codigo) {
         (_, "quota_exceeded") => "as letras do mês acabaram na sua conta da ElevenLabs".into(),
         (_, "missing_permissions") => {
-            "essa chave não tem permissão: ligue Text to Speech e Voices ao criar a chave".into()
+            "essa chave não tem permissão: ligue Text to Speech, Voices (escrita), User e Sound Effects"
+                .into()
         }
         (_, "voice_limit_reached") => {
             "a sua conta não aceita mais vozes: apague alguma no site da ElevenLabs".into()
@@ -452,9 +505,36 @@ fn as_minhas(resposta: &Value) -> Vec<Value> {
             "voz": nome, "previa": endereco(&v["preview_url"]), "genero": l["gender"],
             "idade": l["age"], "sotaque": l["accent"], "lingua": l["language"],
             "uso": l["use_case"], "categoria": v["category"],
-            "descricao": v["description"], "conta": true}))
+            "descricao": v["description"], "conta": true,
+            "da_biblioteca": v["category"] == "professional" || !v["sharing"].is_null()}))
     };
     vozes.filter_map(uma).collect()
+}
+
+/// Diz se a voz fala pelo app com o plano da pessoa, e por quê não.
+fn com_uso(mut ficha: Value, gratis: bool) -> Value {
+    let presa = gratis && ficha["da_biblioteca"] == true;
+    ficha["usavel"] = json!(!presa);
+    ficha["motivo"] = json!(if presa {
+        "vozes do catálogo só falam pelo app com plano pago"
+    } else {
+        ""
+    });
+    ficha
+}
+
+fn passa(ficha: &Value, filtros: &[(String, String)]) -> bool {
+    let simples = |t: &str| t.to_lowercase().replace(['-', ' '], "_");
+    filtros.iter().all(|(nome, quer)| {
+        let tem = |campo: &str| simples(ficha[campo].as_str().unwrap_or_default());
+        match nome.as_str() {
+            _ if quer.is_empty() => true,
+            "search" => tem("nome").contains(&simples(quer)),
+            "gender" => tem("genero") == simples(quer),
+            "age" => tem("idade") == simples(quer),
+            _ => true,
+        }
+    })
 }
 
 fn da_biblioteca(v: &Value) -> Option<Value> {
@@ -465,7 +545,7 @@ fn da_biblioteca(v: &Value) -> Option<Value> {
         "sotaque": v["accent"], "lingua": v["language"], "uso": v["use_case"],
         "categoria": v["category"], "descricao": v["description"],
         "usos": v["cloned_by_count"], "custo": v["rate"],
-        "gratis": v["free_users_allowed"]}))
+        "da_biblioteca": true}))
 }
 
 fn os_modelos(modelos: &Value) -> Vec<Modelo> {
@@ -554,6 +634,20 @@ mod testes {
         let iguais = json!({"voices": [{"voice_id": "a", "name": "Ana"},
             {"voice_id": "b", "name": "Ana"}]});
         assert_eq!(as_vozes(&iguais)[1].0.nome, "ElevenLabs Ana 2");
+    }
+
+    #[test]
+    fn no_gratis_so_as_do_catalogo_ficam_presas() {
+        let minha = json!({"nome": "Sarah", "genero": "female", "idade": "middle-aged",
+            "da_biblioteca": false});
+        assert_eq!(com_uso(minha.clone(), true)["usavel"], true);
+        let dela = com_uso(json!({"da_biblioteca": true}), true);
+        assert_eq!(dela["usavel"], false);
+        assert_eq!(com_uso(dela, false)["usavel"], true);
+        let f = |n: &str, v: &str| vec![(n.to_owned(), v.to_owned())];
+        assert!(passa(&minha, &f("age", "middle_aged")));
+        assert!(passa(&minha, &f("language", "pt")));
+        assert!(!passa(&minha, &f("gender", "male")));
     }
 
     #[test]

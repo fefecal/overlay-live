@@ -130,7 +130,7 @@ export const Voz = {
   eleven: {
     ler: () => ({ ...config.elevenlabs }), get agora() { return Live.estado.elevenlabs || { estado: 'desligado', mensagem: '', vozes: 0, usadas: 0, limite: 0 }; }, atualizar: () => acao('eleven_atualizar'),
     async clonar(form) { let r; try { r = await fetch('/api/eleven/clonar', { method: 'POST', body: form }); } catch { throw Error('O app não respondeu. Ele ainda está aberto?'); } const x = await r.json().catch(() => null); if (!r.ok) throw Error(x?.erro || 'O app recusou o pedido.'); return x; },
-    minhas: () => pedir('eleven/minhas', undefined, 'GET'), catalogo: q => pedir('eleven/catalogo?' + new URLSearchParams(q), undefined, 'GET'), usar: ({ dono, id, nome }) => pedir('eleven/usar', { dono, id, nome }), abrirSite: site => pedir('abrir', { site }),
+    minhas: q => pedir('eleven/minhas?' + new URLSearchParams(q || {}), undefined, 'GET'), async som(d) { const { arquivo } = await pedir('eleven/som', d), x = await meuSom(arquivo), i = meusSons.findIndex(s => s.id === x.id); if (i >= 0) meusSons.splice(i, 1); prontos.delete(x.id); meusSons.unshift(x); return x; }, catalogo: q => pedir('eleven/catalogo?' + new URLSearchParams(q), undefined, 'GET'), usar: ({ dono, id, nome }) => pedir('eleven/usar', { dono, id, nome }), abrirSite: site => pedir('abrir', { site }),
     gravar({ chave, ...v }) { const { tem_chave, ...c } = { ...config.elevenlabs, ...v }; config.elevenlabs = { ...c, tem_chave: chave === undefined ? tem_chave : !!chave }; return pedir('config/elevenlabs', { ...c, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
   },
   abrirSite: site => pedir('abrir', { site }),
