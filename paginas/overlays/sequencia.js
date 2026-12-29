@@ -1,7 +1,7 @@
 import { h, num, txt, trocarFoto, imagem, nomePresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, paleta, buscar } from '../emocao.js';
-import { degrau, festa } from './degrau.js';
+import { degrau, festa } from '../degrau.js';
 /* Combo do momento: cresce enquanto a pessoa manda e esfria quando para. Depois mostra o recorde da live. */
 export default {
   /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */

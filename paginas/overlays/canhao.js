@@ -1,7 +1,7 @@
 import { h, num, txt, nomePresente, acharPresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, paleta, hexa, lim, sai3, passa, nivel, R } from '../emocao.js';
-import { degrau, festa } from './degrau.js';
+import { degrau, festa } from '../degrau.js';
 import { soar } from '../jogada.js';
 /* Canhão: carrega o presente, mira, atira. Combo vira rajada; presente grande vira tiro que sacode a tela. */
 const W = 1100, A = 620, G = 900, CX = 150, CY = 500;

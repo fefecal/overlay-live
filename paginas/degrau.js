@@ -1,6 +1,6 @@
 /* Cada tamanho de combo tem a sua reação na Sequência, no Pote e no Canhão: ×100 ondas azuis, ×1.000 fonte de ouro,
    ×10.000 puxa tudo e solta um raio violeta, ×100.000 uma galáxia com cometas. Tudo são partículas da Tela da peça, com atraso: param junto com ela. */
-import { R } from '../emocao.js';
+import { R } from './emocao.js';
 const MARCAS = [100, 1000, 10000, 100000];
 export const degrau = (antes, agora) => { for (let i = 3; i >= 0; i--) if (antes < MARCAS[i] && agora >= MARCAS[i]) return i + 1; return 0; };
 const AZUL = ['#48d8ff', '#9be8ff', '#ffffff'], OURO = ['#ffc93c', '#ffe59a', '#ff9f1c', '#ffffff'], VIOLETA = ['#a86bff', '#d7b4ff', '#6a5cff', '#ffffff'], CEU = ['#ff6fd0', '#a86bff', '#4fb8ff', '#ffe59a', '#ffffff'];

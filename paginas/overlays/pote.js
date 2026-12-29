@@ -1,7 +1,7 @@
 import { h, txt, num, acharPresente } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, nivel, hexa, lim, vai, passa, sai3, R } from '../emocao.js';
-import { degrau, festa as reagir } from './degrau.js';
+import { degrau, festa as reagir } from '../degrau.js';
 import * as Som from '../som-cena.js';
 /* Um pote de vidro de verdade: os presentes caem, batem, rolam e se acomodam. Quando enche, transborda e o monte cresce em volta;
    para sempre caber mais, tudo encolhe um pouquinho. Quem quiser, troca por uma festa que esvazia o pote.
