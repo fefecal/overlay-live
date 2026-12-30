@@ -2657,6 +2657,33 @@ fn sem_zerar_a_contagem_segue_e_o_resumo_fica_so_com_a_live() {
 }
 
 #[test]
+fn comando_e_acao_so_para_fas_do_nivel_escolhido() {
+    let mut m = comunidade();
+    let grupos = json!({"clube": true, "nivel": 5, "moderadores": false});
+    let comando = json!([{"id": "b", "ligado": true, "palavra": "!buzina", "faz": "resposta",
+        "resposta": "fonfon", "quem": "escolhidos", "grupos": grupos}]);
+    m.config.trocar("comandos", comando).unwrap();
+    let regra = json!([{"id": "n", "ligada": true, "nova": true, "quem": "escolhidos",
+        "grupos": grupos, "gatilho": {"tipo": "comentario", "como": "contem", "texto": "festa"},
+        "acoes": [{"tipo": "voz", "texto": "viva {nome}"}]}]);
+    m.config.trocar("regras", regra).unwrap();
+    let escreve = |m: &mut Motor, texto: &str, clube: u32, hora: u64| {
+        let mut e = de(Tipo::Comentario, "ana", texto);
+        e.clube = clube;
+        m.saidas();
+        m.evento(e, hora);
+    };
+    escreve(&mut m, "!buzina", 4, 100_000);
+    assert!(respostas(&mut m).is_empty());
+    escreve(&mut m, "!buzina", 5, 200_000);
+    assert_eq!(respostas(&mut m), ["fonfon"]);
+    escreve(&mut m, "festa", 0, 300_000);
+    assert!(falas(&mut m).is_empty());
+    escreve(&mut m, "festa", 9, 400_000);
+    assert_eq!(falas(&mut m), ["viva ana"]);
+}
+
+#[test]
 fn escolhidos_vale_ser_de_um_grupo() {
     let grupos = crate::config::Grupos {
         moderadores: false,

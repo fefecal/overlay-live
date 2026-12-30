@@ -1,8 +1,9 @@
-/* Quem pode pedir música ou ser lido pela voz: primeiro a escolha entre todos e só alguns, e só então os grupos.
+/* Quem pode pedir música, usar um comando, disparar uma ação ou ser lido pela voz: primeiro a escolha entre todos e só alguns, e só então os grupos.
    modos: [[id, nome, dica]]. grupos: o objeto guardado. mudar(modo, grupos) grava. */
 const GRUPOS = [['seguidores', 'Seguidores', 'Quem segue a sua conta'], ['apoiadores', 'Quem mandou presente', 'Nesta live'], ['clube', 'Membros do clube', 'Do seu clube de fãs'], ['assinantes', 'Super fãs e assinantes', 'Quem paga por mês'], ['moderadores', 'Moderadores', 'Quem ajuda a cuidar do chat']];
 /* uma opção antiga valia por mais de um grupo: aqui ela aparece como o que de fato libera */
 const ANTIGOS = { seguidores: ['seguidores', 'assinantes', 'moderadores'], apoiadores: ['apoiadores', 'moderadores'], assinantes: ['assinantes', 'moderadores'], moderadores: ['moderadores'] };
+export const TODOS_OU_ALGUNS = [['todos', 'Todo mundo', 'Qualquer pessoa do chat'], ['escolhidos', 'Só alguns', 'Você marca quais']];
 let vez = 0;
 export function quemPode({ h }, { nome, modos, modo, grupos, mudar }) {
   const velho = ANTIGOS[modo], g = { pessoas: [], nivel: 1, moderadores: true, ...grupos }; g.pessoas = [...(g.pessoas || [])]; g.nivel ||= 1;

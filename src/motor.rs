@@ -1207,7 +1207,7 @@ impl Motor {
             if (depois / cada > antes / cada || e.teste)
                 && regra.ligada
                 && sorte(regra.chance)
-                && self.serve_para(regra.quem, &e)
+                && self.pode(regra.quem, &regra.grupos, &e)
                 && self.pode_disparar(i, &e, agora)
             {
                 let regra = self.config.regras[i].clone();
@@ -1450,7 +1450,7 @@ impl Motor {
         let regras = &self.config.regras;
         let serve = |i: &usize| {
             let r = &regras[*i];
-            r.ligada && !r.nova && combina(&r.gatilho, e) && self.serve_para(r.quem, e)
+            r.ligada && !r.nova && combina(&r.gatilho, e) && self.pode(r.quem, &r.grupos, e)
         };
         let mut boas: Vec<usize> = (0..regras.len())
             .filter(|&i| !regras[i].reserva)

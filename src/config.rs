@@ -429,6 +429,7 @@ pub struct Regra {
     /// Só dispara quando nenhuma regra comum serve para o mesmo evento.
     pub reserva: bool,
     pub quem: Quem,
+    pub grupos: Grupos,
     /// Segundos entre dois disparos, no geral e por pessoa.
     pub espera: u32,
     pub espera_pessoa: u32,
@@ -449,6 +450,7 @@ impl Default for Regra {
             chance: 100,
             reserva: false,
             quem: Quem::Todos,
+            grupos: Grupos::default(),
             espera: 0,
             espera_pessoa: 0,
             gatilho: Gatilho::default(),
@@ -1964,6 +1966,7 @@ pub struct ComandoDoChat {
     pub outras: Vec<String>,
     pub faz: Faz,
     pub quem: Quem,
+    pub grupos: Grupos,
     /// Em pontos.
     pub custo: u32,
     pub espera: u32,
@@ -1984,6 +1987,7 @@ impl Default for ComandoDoChat {
             outras: Vec::new(),
             faz: Faz::Resposta,
             quem: Quem::Todos,
+            grupos: Grupos::default(),
             custo: 0,
             espera: 0,
             espera_pessoa: 0,

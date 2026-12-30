@@ -126,7 +126,7 @@ impl Motor {
             if r.nova
                 && r.ligada
                 && serve(r)
-                && self.serve_para(r.quem, e)
+                && self.pode(r.quem, &r.grupos, e)
                 && sorte(r.chance)
                 && self.pode_disparar(i, e, agora)
             {

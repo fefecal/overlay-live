@@ -536,7 +536,7 @@ impl Motor {
         texto: &str,
         agora: u64,
     ) -> Result<String, Recusa> {
-        if !self.serve_para(c.quem, e) {
+        if !self.pode(c.quem, &c.grupos, e) {
             return Err(Recusa::Quieta);
         }
         let (geral, pessoal) = (format!("!{}", c.id), format!("!{}\n{}", c.id, e.usuario));
