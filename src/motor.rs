@@ -254,6 +254,8 @@ pub struct Motor {
     pub espectadores: HashMap<String, comunidade::Espectador>,
     pub historico: VecDeque<Evento>,
     pub fila: Fila,
+    /// Fim do alerta por cima que as páginas já conhecem.
+    cima_mostrado: u64,
     pub falas: Falas,
     acoes: Acoes,
     /// Diferença do relógio da pessoa para o UTC, em milissegundos.
@@ -1601,6 +1603,19 @@ impl Motor {
             a.falta_tocar = false;
             let (som, volume, id) = (a.som.clone(), a.volume, a.id.clone());
             self.tocar(&som, volume, Some(&id));
+        }
+        let mut novo = false;
+        if let Some(a) = self.fila.cima.as_mut().filter(|a| a.falta_tocar) {
+            a.falta_tocar = false;
+            novo = true;
+            let (som, volume, id) = (a.som.clone(), a.volume, a.id.clone());
+            self.tocar(&som, volume, Some(&id));
+        }
+        let cima = self.fila.cima.as_ref().map_or(0, |a| a.fim);
+        if novo || cima != self.cima_mostrado {
+            self.cima_mostrado = cima;
+            let mensagem = json!({"t": "por_cima", "v": self.fila.cima}).to_string();
+            self.saidas.push(Saida::Todos(ALERTA, mensagem));
         }
         self.saidas
             .push(Saida::Todos(ALERTA, self.mensagem_alerta()));

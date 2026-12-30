@@ -96,8 +96,15 @@ export function montar(overlay, mod, estado, conversa = []) {
     const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = [...base, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; }); }
     /* trocar a letra também refaz: as de metal são desenhadas e não se redesenham sozinhas */
     const agora = JSON.stringify([c.estilo, o.letra, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
-    if (agora !== chave) { chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
+    if (agora !== chave) { if (chave) semExtra(); chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
     pintar();
+  }
+  /* um alerta que entra por cima do presente que está na tela: outra camada da mesma peça, que some quando termina. Os dois tocam inteiros */
+  let extra, tiraExtra; const semExtra = () => { clearTimeout(tiraExtra); if (extra) { no.classList.remove('por-baixo'); mod.largar?.(extra, c); extra.remove(); extra = null; } };
+  function porCima(a) {
+    if (!mod.alerta) return; if (!a || (a.overlay && a.overlay !== overlay.id)) { extra && mod.alerta(extra, c, null); return; } if (a.saindo && !extra) return;
+    if (!extra) { extra = mod.criar(c); extra.classList.add('peca', 'e-' + c.estilo, 'por-cima'); raiz.append(extra); if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; brilhar(extra, o); mod.pintar?.(extra, c); extra.classList.toggle('semcx', o.caixa_t === false); extra.classList.toggle('tarja', o.tarja !== false); }
+    const tudo = a.escopo === 'meta' || !!a.teste; /* a cena da Meta da live ocupa a tela; o que a pessoa solta por tecla aparece menor, no canto, e o presente continua à vista */ extra.classList.toggle('no-canto', !tudo); no.classList.toggle('por-baixo', tudo && !a.saindo); mod.alerta(extra, c, { ...a, cima: true, ...a.imagem_propria && { imagem: a.imagem_propria } }); clearTimeout(tiraExtra); tiraExtra = setTimeout(semExtra, Math.max(1500, (a.fim || 0) - Date.now() + (a.saindo ? 900 : 4000)));
   }
   const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
   return {
@@ -105,13 +112,14 @@ export function montar(overlay, mod, estado, conversa = []) {
     receber(m) {
       if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
+      if (m.t === 'por_cima') porCima(m.v);
       if (m.t === 'evento') { if (m.v.tipo === 'comentario' && mod.usa.includes('chat')) pintar(); mod.evento?.(no, c, m.v); }
     },
     /* teste local: a peça mostra na hora o que faz, sem passar pela live. sorteia() devolve um presente de exemplo */
     testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
     /* só nas prévias do painel: congela o desenho, as animações e a contagem */
     parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); raiz.getAnimations().forEach(a => { if (window.CSSAnimation && a instanceof CSSAnimation) return; try { v ? a.playState === 'running' && (a._dorme = 1, a.pause()) : a._dorme && (a._dorme = 0, a.play()); } catch { /* acabou no caminho */ } }); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
-    tirar() { mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
+    tirar() { semExtra(); mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }
 

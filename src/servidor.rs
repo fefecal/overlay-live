@@ -322,7 +322,8 @@ async fn perfil(State(c): State<Contexto>, Json(dados): Json<Value>) -> Response
 }
 
 async fn teste(State(c): State<Contexto>, Json(mut e): Json<Evento>) -> Response {
-    e.teste = true;
+    // Nas provas do código, um evento falso pode passar pelo caminho da live.
+    e.teste = !(cfg!(debug_assertions) && std::env::var_os("OVERLAY_LIVE_TESTE_VIVO").is_some());
     e.quantidade = e.quantidade.max(1);
     e.r#final |= e.tipo != Tipo::Presente || e.id.is_empty();
     if e.id.is_empty() {

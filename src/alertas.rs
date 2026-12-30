@@ -16,6 +16,11 @@ const APRESSAR_COM: usize = 4;
 const MAX_ESPERA: usize = 40;
 /// Presente grande não é apressado: a animação dele precisa do tempo inteiro.
 const NIVEL_SEM_PRESSA: u8 = 3;
+/// Antes disso, o alerta que saiu da tela não chegou a ser visto.
+const MAL_VISTO_MS: u64 = 100;
+/// Com muitos presentes esperando, o pequeno já entra com a animação mais curta.
+/// Ela tem começo, meio e fim: nada é cortado depois que entrou.
+const PRESENTE_RAPIDO_MS: u64 = 2_600;
 /// Quanto um combo que cresce ainda fica depois do último presente.
 const RESTO_DO_COMBO_MS: u64 = 2_600;
 /// Tirado da tela antes disso, o alerta volta para o começo da fila.
@@ -26,7 +31,6 @@ pub struct Alerta {
     pub id: String,
     /// Combo a que pertence. O mesmo combo ganha outro `id` quando sobe para
     /// uma animação maior, e a página começa a cena nova.
-    #[serde(skip)]
     pub combo: String,
     pub regra: String,
     pub tamanho: Tamanho,
@@ -52,9 +56,15 @@ pub struct Alerta {
     pub moedas: u64,
     pub texto: String,
     pub saindo: bool,
+    /// A pessoa tirou da tela. Sem isto, a página deixa o presente terminar.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pulado: bool,
     pub fim: u64,
     #[serde(skip)]
     pub duracao: u64,
+    /// Quando apareceu na tela.
+    #[serde(skip)]
+    pub entrou: u64,
     /// Tocado quando o alerta aparece, não quando o presente chega. A página
     /// que sincroniza o som com a animação também lê daqui. O volume é o da
     /// regra e o do som, sem o geral.
@@ -134,6 +144,8 @@ pub fn nivel(moedas: u64) -> u8 {
 
 pub struct Fila {
     pub atual: Option<Alerta>,
+    /// Entra por cima do presente que está na tela, sem tirá-lo de lá.
+    pub cima: Option<Alerta>,
     pub espera: VecDeque<Alerta>,
     pub ultimo: Option<Alerta>,
     pub pausada: bool,
@@ -151,6 +163,7 @@ impl Default for Fila {
     fn default() -> Self {
         Self {
             atual: None,
+            cima: None,
             espera: VecDeque::new(),
             ultimo: None,
             pausada: false,
@@ -225,6 +238,19 @@ impl Fila {
             self.espera.push_front(novo);
             return;
         }
+        // O presente que acabou de entrar ainda não foi visto: volta inteiro depois.
+        let visto = |a: &Alerta| agora > a.entrou + MAL_VISTO_MS;
+        let visto = self.atual.as_ref().is_some_and(visto);
+        if novo.na_hora && !self.pausada && self.presente_na_tela() && visto {
+            if self.cima.as_ref().is_some_and(|a| a.escopo == META) {
+                self.espera.push_front(novo);
+                return;
+            }
+            let mut novo = novo;
+            iniciar(&mut novo, agora);
+            self.cima = Some(novo);
+            return;
+        }
         if novo.na_hora && !self.pausada {
             self.guardar_quem_mal_apareceu(agora);
             self.atual = Some(novo);
@@ -244,7 +270,19 @@ impl Fila {
         }
     }
 
-    /// O presente grande não espera a vez: troca o alerta que está na tela.
+    /// A Meta da live está por cima: o próximo da fila espera ela acabar.
+    fn meta_passando(&self) -> bool {
+        self.cima.as_ref().is_some_and(|a| a.escopo == META)
+    }
+
+    /// O presente que está na tela nunca é tirado por outro alerta.
+    fn presente_na_tela(&self) -> bool {
+        let atual = self.atual.as_ref();
+        atual.is_some_and(|a| a.tipo == Tipo::Presente && !a.teste && !a.saindo && a.escopo != META)
+    }
+
+    /// O presente grande não espera a vez: troca o aviso que está na tela.
+    /// Se for outro presente, ele termina e o grande é o próximo.
     fn furar(&mut self, agora: u64) {
         let grande = |a: &Alerta| self.fura > 0 && a.moedas >= self.fura;
         if self.pausada || self.atual.as_ref().is_none_or(grande) {
@@ -254,8 +292,8 @@ impl Fila {
             return;
         };
         let grande = self.espera.remove(i);
-        if self.protegido(agora) {
-            // Espera a cena do combo, mas é o próximo.
+        if self.protegido(agora) || self.presente_na_tela() {
+            // Espera a cena do combo ou o outro presente, mas é o próximo.
             self.espera.extend(grande);
             self.espera.rotate_right(1);
             return;
@@ -280,22 +318,13 @@ impl Fila {
     }
 
     fn entrar(&mut self, agora: u64) {
+        let presentes = self.espera.iter().filter(|a| a.tipo == Tipo::Presente);
+        let muitos = presentes.count() >= APRESSAR_COM;
         if let Some(atual) = &mut self.atual {
-            let cena = if atual.escopo.is_empty() || atual.escopo == META {
-                cena_do_combo(1, atual.quantidade, &atual.opcoes)
-            } else {
-                // O número pode ser outro: quem diz a animação é o degrau.
-                let degrau = atual.opcoes["degrau"].as_u64().map(|m| m as u32);
-                cena_do_marco(degrau.unwrap_or(atual.quantidade), atual.tipo)
-            };
-            // A cena de um marco já é o alerta inteiro.
-            let base = if atual.escopo.is_empty() {
-                atual.duracao
-            } else {
-                0
-            };
-            atual.fim = agora + base + cena;
-            atual.protegido = if cena > 0 { atual.fim } else { 0 };
+            if muitos && atual.tipo == Tipo::Presente && atual.nivel < NIVEL_SEM_PRESSA {
+                atual.duracao = atual.duracao.min(PRESENTE_RAPIDO_MS);
+            }
+            iniciar(atual, agora);
             self.ultimo = Some(atual.clone());
         }
     }
@@ -340,10 +369,12 @@ impl Fila {
     }
 
     pub fn pular(&mut self, agora: u64) {
-        if let Some(atual) = &mut self.atual
-            && !atual.saindo
-        {
+        for atual in self.cima.iter_mut().chain(&mut self.atual) {
+            if atual.saindo {
+                continue;
+            }
             atual.saindo = true;
+            atual.pulado = true;
             atual.fim = agora + SAIDA_MS;
         }
     }
@@ -352,14 +383,29 @@ impl Fila {
         if let Some(mut ultimo) = self.ultimo.clone() {
             ultimo.id = format!("{}-r{agora}", ultimo.id);
             ultimo.combo.clone_from(&ultimo.id);
+            (ultimo.saindo, ultimo.pulado) = (false, false);
             self.espera.push_front(ultimo);
             self.avancar(agora);
         }
     }
 
+    /// O que entrou por cima termina sozinho. `true` se mudou.
+    fn avancar_cima(&mut self, agora: u64) -> bool {
+        let Some(cima) = self.cima.as_mut().filter(|a| agora >= a.fim) else {
+            return false;
+        };
+        if cima.saindo {
+            self.cima = None;
+        } else {
+            cima.saindo = true;
+            cima.fim = agora + SAIDA_MS;
+        }
+        true
+    }
+
     /// Tira o alerta que terminou e mostra o próximo. `true` se algo mudou.
     pub fn avancar(&mut self, agora: u64) -> bool {
-        let mut mudou = false;
+        let mut mudou = self.avancar_cima(agora);
         if let Some(atual) = &mut self.atual {
             let mut fim = atual.fim;
             if apressar(atual, &self.espera, self.pausada) {
@@ -367,7 +413,7 @@ impl Fila {
                 fim = fim.min(inicio + APRESSADO_MS).max(atual.protegido);
             }
             if agora < fim {
-                return false;
+                return mudou;
             }
             if !atual.saindo {
                 atual.saindo = true;
@@ -378,7 +424,8 @@ impl Fila {
             self.livre = agora + self.pausa;
             mudou = true;
         }
-        if !self.pausada && agora >= self.livre && !self.espera.is_empty() {
+        if !self.pausada && !self.meta_passando() && agora >= self.livre && !self.espera.is_empty()
+        {
             let vez = match self.ordem {
                 Ordem::Chegada => 0,
                 // Entre iguais, quem chegou antes.
@@ -397,8 +444,14 @@ impl Fila {
     }
 
     pub fn proximo(&self) -> Option<u64> {
+        let cima = self.cima.as_ref().map(|a| a.fim);
+        self.proximo_da_fila().into_iter().chain(cima).min()
+    }
+
+    fn proximo_da_fila(&self) -> Option<u64> {
         let Some(atual) = &self.atual else {
-            return (!self.pausada && !self.espera.is_empty()).then_some(self.livre);
+            let vai = !self.pausada && !self.meta_passando() && !self.espera.is_empty();
+            return vai.then_some(self.livre);
         };
         if apressar(atual, &self.espera, self.pausada) {
             let apressado = atual.fim.min(atual.fim - atual.duracao + APRESSADO_MS);
@@ -406,6 +459,26 @@ impl Fila {
         }
         Some(atual.fim)
     }
+}
+
+/// Marca até quando o alerta que acabou de entrar fica.
+fn iniciar(atual: &mut Alerta, agora: u64) {
+    let cena = if atual.escopo.is_empty() || atual.escopo == META {
+        cena_do_combo(1, atual.quantidade, &atual.opcoes)
+    } else {
+        // O número pode ser outro: quem diz a animação é o degrau.
+        let degrau = atual.opcoes["degrau"].as_u64().map(|m| m as u32);
+        cena_do_marco(degrau.unwrap_or(atual.quantidade), atual.tipo)
+    };
+    // A cena de um marco já é o alerta inteiro.
+    let base = if atual.escopo.is_empty() {
+        atual.duracao
+    } else {
+        0
+    };
+    atual.entrou = agora;
+    atual.fim = agora + base + cena;
+    atual.protegido = if cena > 0 { atual.fim } else { 0 };
 }
 
 fn marco_de_curtidas(a: &Alerta) -> bool {
@@ -423,7 +496,10 @@ fn peso(a: &Alerta) -> u64 {
 }
 
 fn apressar(atual: &Alerta, espera: &VecDeque<Alerta>, pausada: bool) -> bool {
-    let sobra_tempo = atual.duracao > APRESSADO_MS && atual.nivel < NIVEL_SEM_PRESSA;
+    // Presente não é encurtado depois que entrou.
+    let sobra_tempo = atual.duracao > APRESSADO_MS
+        && atual.nivel < NIVEL_SEM_PRESSA
+        && atual.tipo != Tipo::Presente;
     !atual.saindo && !pausada && sobra_tempo && espera.len() >= APRESSAR_COM
 }
 
@@ -433,6 +509,7 @@ mod testes {
 
     fn alerta(id: &str, moedas: u64) -> Alerta {
         Alerta {
+            tipo: Tipo::Seguir,
             id: id.into(),
             combo: id.into(),
             moedas,
@@ -509,6 +586,67 @@ mod testes {
         f.contar("b", 100, 100, String::new(), 3_000);
         assert_eq!(ids(&f)[0], "b");
         assert!(f.contem("x").is_none());
+    }
+
+    fn de_presente(id: &str, moedas: u64) -> Alerta {
+        Alerta {
+            tipo: Tipo::Presente,
+            nivel: nivel(moedas),
+            ..alerta(id, moedas)
+        }
+    }
+
+    #[test]
+    fn nada_tira_o_presente_da_tela() {
+        let mut f = Fila {
+            fura: 1_000,
+            ..Default::default()
+        };
+        f.por(de_presente("rosa", 1), 0);
+        // Seguidores, curtidas e um presente grande esperam a vez.
+        for i in 0..8 {
+            f.por(alerta(&format!("s{i}"), 0), 100);
+        }
+        f.por(de_presente("leao", 29_999), 2_000);
+        // Tecla e Meta da live entram por cima; o presente continua até o fim dele.
+        let por_cima = |id: &str, escopo: &str| Alerta {
+            na_hora: true,
+            escopo: escopo.into(),
+            ..alerta(id, 0)
+        };
+        f.por(por_cima("tecla", ""), 2_100);
+        assert_eq!(f.cima.as_ref().unwrap().id, "tecla");
+        f.por(por_cima("meta", META), 2_200);
+        assert_eq!(f.cima.as_ref().unwrap().id, "meta");
+        assert_eq!((ids(&f)[0], ids(&f)[1]), ("rosa", "leao"));
+        assert_eq!(f.atual.as_ref().unwrap().fim, 4_000);
+        f.cima.as_mut().unwrap().fim = 9_000;
+        assert_eq!(f.proximo(), Some(4_000));
+        f.avancar(4_000);
+        f.avancar(4_600);
+        // O próximo espera a Meta da live acabar, sem ficar acordando à toa.
+        assert!(f.atual.is_none());
+        assert_eq!(f.proximo(), Some(9_000));
+        f.avancar(9_000);
+        f.avancar(9_600);
+        assert!(f.cima.is_none());
+        assert_eq!(f.atual.as_ref().unwrap().id, "leao");
+        assert!(!f.atual.as_ref().unwrap().pulado);
+        f.pular(9_700);
+        assert!(f.atual.as_ref().unwrap().pulado);
+    }
+
+    #[test]
+    fn muitos_presentes_entram_mais_curtos_e_nao_sao_cortados_depois() {
+        let mut f = Fila::default();
+        f.por(de_presente("a", 1), 0);
+        for i in 0..6 {
+            f.por(de_presente(&format!("p{i}"), 1), 100);
+        }
+        assert_eq!(f.proximo(), Some(4_000), "quem já entrou fica inteiro");
+        f.avancar(4_000);
+        f.avancar(4_600);
+        assert_eq!(f.proximo(), Some(4_600 + PRESENTE_RAPIDO_MS));
     }
 
     #[test]

@@ -101,7 +101,7 @@ export function alertarCom(e, r) { // a ação "alerta" escolhe a própria anima
   if (alerta && f.fura && (e.moedas || 0) >= f.fura && (alerta.moedas || 0) < f.fura) { clearTimeout(some); return mostrar(a); }
   espera.push(a); if (f.ordem === 'maior') espera.sort((x, y) => (y.moedas || 0) - (x.moedas || 0)); if (espera.length > f.max) espera.splice(espera.reduce((m, x, k) => (x.moedas || 0) < (espera[m].moedas || 0) ? k : m, 0), 1); emitir({ t: 'fila', v: espera.length });
 }
-export const pular = () => { if (alerta) { clearTimeout(some); emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 500); } }, limpar = () => { espera.length = 0; pular(); emitir({ t: 'fila', v: 0 }); };
+export const pular = () => { if (alerta) { clearTimeout(some); emitir({ t: 'alerta', v: { ...alerta, saindo: true, pulado: true } }); some = setTimeout(proximo, 500); } }, limpar = () => { espera.length = 0; pular(); emitir({ t: 'fila', v: 0 }); };
 export function porRoletas(l) { for (const r of l) { const a = estado.roletas[r.id] ||= { giro: 0, indice: 0, fim: 0, espera: 0, fora: [], saiu: [] }; a.nome = r.nome; a.segundos = r.segundos; if (JSON.stringify(a.fatias) !== JSON.stringify(r.fatias)) { a.fatias = structuredClone(r.fatias); a.fora = []; } if (!r.tira) a.fora = []; } for (const k in estado.roletas) if (!l.some(r => r.id === k)) delete estado.roletas[k]; } // as prévias mostram as roletas da pessoa
 /* roleta, batalha, maratona, enquete e leilão: quem cuida é dinamicas-exemplo.js */
 let aoGirar; export const quandoGirar = f => { aoGirar = f; }, girar = id => aoGirar?.(id), avisarParte = parte, avisarEvento = v => { const e = { id: id++, hora: Date.now(), ...v }; emitir({ t: 'evento', v: e }); return e; };

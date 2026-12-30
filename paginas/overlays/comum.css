@@ -286,3 +286,6 @@
 .coracao .legenda{grid-template-columns:minmax(0,1fr)}
 .tarja.peca.meta.f-termometro .cab .tit{white-space:normal;width:auto;min-width:0;max-width:168px;text-align:center}
 .tarja.peca.numeros.f-pilula .tit.tit{min-width:0;max-width:240px;overflow:hidden}
+
+/* dois alertas ao mesmo tempo: o de cima ocupa a mesma área e o cartão do de baixo some enquanto isso */
+.por-cima{position:absolute!important;inset:0}.no-canto{scale:.52;transform-origin:100% 0}.por-baixo .dizer,.por-baixo .combo{opacity:0;transition:opacity .25s}

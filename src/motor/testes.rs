@@ -1677,8 +1677,10 @@ fn alerta_pela_tecla_nao_espera_o_presente() {
     m.evento(presente("a", "Lion", 1, 29_999, true), 0);
     assert_eq!(regra_atual(&m), "leao");
     m.pela_tecla("k", 3_000);
-    assert!(regra_atual(&m).starts_with("acao-"));
-    assert_eq!(m.fila.atual.as_ref().unwrap().fim, 8_000);
+    assert_eq!(regra_atual(&m), "leao", "o presente continua por baixo");
+    let cima = m.fila.cima.as_ref().unwrap();
+    assert!(cima.regra.starts_with("acao-"));
+    assert_eq!(cima.fim, 8_000);
 }
 
 #[test]
@@ -2803,16 +2805,17 @@ fn meta_da_live_soma_todo_mundo_e_mostra_quem_completou() {
                  "cenas": {"10000": "eclipse", "100000": "drones"}}}));
     rosas(&mut m, "ana", "a", 30, 100_000);
     assert_eq!(m.fila.atual.as_ref().unwrap().escopo, "");
-    rosas(&mut m, "bia", "b", 25, 110_000);
-    let a = m.fila.atual.clone().expect("meta");
+    rosas(&mut m, "bia", "b", 25, 101_000);
+    assert_eq!(m.fila.atual.as_ref().unwrap().combo, "a", "o presente da tela continua");
+    let a = m.fila.cima.clone().expect("meta");
     assert_eq!((&*a.escopo, &*a.nome, a.quantidade), ("meta", "bia", 50));
     assert_eq!(a.opcoes["marcos"], json!([10000.0]));
     assert_eq!(a.texto, "completou 50 presentes na live");
-    assert_eq!(a.fim, 121_000, "só a cena, sem tempo a mais");
-    assert_eq!(m.fila.espera.len(), 1, "o presente dela volta depois");
+    assert_eq!(a.fim, 112_000, "só a cena, sem tempo a mais");
+    assert_eq!(m.fila.espera.len(), 1, "o presente dela vem depois");
     // Uma vez por live, mesmo com a contagem seguindo.
     m.fila.limpar(130_000);
-    m.fila.atual = None;
+    (m.fila.atual, m.fila.cima) = (None, None);
     rosas(&mut m, "ana", "d", 80, 140_000);
     assert_eq!(m.fila.atual.as_ref().unwrap().escopo, "");
     m.acao("zerar_sessao", &json!({}), 300_000).unwrap();

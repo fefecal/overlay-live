@@ -84,7 +84,7 @@ METAS = [("'Testar aqui:'", "'Testar aqui e no OBS:'")]
 JOGOS = [("D.demo && botao('Encher de gente'", "botao('Encher de gente'"), ("D.demo && botao(['palavra', 'quiz']", "botao(['palavra', 'quiz']")]
 PECA = [
     ("el, atualizar, tamanho,", "el, atualizar, tamanho, mod,"),
-    ("if (m.t === 'alerta') mod.alerta?.(no, c, m.v);", "if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }"),
+    ("if (m.t === 'alerta') mod.alerta?.(no, c, m.v);", "if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }\n      if (m.t === 'por_cima') porCima(m.v);"),
 ]
 
 # Conjuntos: Vigília e Clareira foram recusados; a Vila entra

@@ -119,7 +119,8 @@ function provarPeca(id, p, v) {
   const volta = (ms = 12200) => { clearTimeout(x.volta); x.volta = setTimeout(() => { emProva.delete(id); for (const n of x.nomes) delete meu[n]; for (const n of x.nomes) p.receber({ t: 'parte', n, v: estado[n] }); }, ms); };
   if (v.mudo) { if (v.m?.t === 'alerta') v = { ...v, m: { ...v.m, v: { ...v.m.v, som: 'nenhum' } } }; else { clearTimeout(calados.get(id)); calados.set(id, setTimeout(() => calados.delete(id), DURA[tipoDe(id)] || 12200)); } }
   if (v.m?.t === 'alerta') { // o da live, se houver, volta quando o teste acaba
-    clearTimeout(x.alerta); p.receber({ ...v.m, v: { ...v.m.v, teste: true } }); x.alerta = setTimeout(() => p.receber({ t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;
+    clearTimeout(x.alerta); const daLive = alerta && !alerta.teste && !alerta.saindo && alerta.tipo === 'presente'; /* um presente da live está na tela: o teste passa por cima e ele continua */
+    p.receber({ t: daLive ? 'por_cima' : 'alerta', v: { ...v.m.v, teste: true } }); x.alerta = setTimeout(() => p.receber(daLive ? { t: 'por_cima', v: null } : { t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;
   }
   if (v.quase) for (const [ms, q] of passosDaMeta(v.quase)) setTimeout(() => { por(...metaEm(v.quase, q)); volta(); }, ms);
   if (v.m?.t === 'evento') {
