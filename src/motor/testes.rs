@@ -1656,9 +1656,8 @@ fn outro_programa_dispara_so_com_a_chave() {
 fn alerta_pela_tecla_nao_espera_o_presente() {
     let mut m = motor();
     let regras = json!([
-        {"id": "leao", "nome": "Leão", "gatilho": {"tipo": "presente"},
-         "acoes": [{"tipo": "alerta", "segundos": 9}]},
-        {"id": "k", "nome": "Tecla", "nova": true, "gatilho": {"tipo": "tecla", "tecla": "f8"},
+        faixa("leao", json!({"presente": "Lion"})),
+        {"id": "k", "ligada": true, "nova": true, "gatilho": {"tipo": "tecla", "tecla": "f8"},
          "acoes": [{"tipo": "alerta", "segundos": 5, "texto": "oi"}]},
     ]);
     m.config.trocar("regras", regras).unwrap();
