@@ -62,7 +62,7 @@ PAGINAS = [
     ("let tc, ts, n = 0;\n", "let tc, ts, n = 0, mudo;\n    const mostra = a => { v.peca?.receber({ t: 'alerta', v: a }); mudo || NoObs.mandar({ mudo: ajustes.volume > 0, tipos: ['alerta', 'momento'], m: { t: 'alerta', v: a } }); };\n"),
     ("fim: Date.now() + dura * 1e3 }; v.peca?.receber({ t: 'alerta', v: a }); return a;", "fim: Date.now() + dura * 1e3 }; mostra(a); return a;"),
     ("const parar = () => { clearInterval(tc);", "const parar = () => { mudo = soAqui; clearInterval(tc);"),
-    ("v.peca?.receber({ t: 'alerta', v: { ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(ate) : 0) } });", "mostra({ ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(ate) : 0) });"),
+    ("v.peca?.receber({ t: 'alerta', v: { ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(m) : 0) } });", "mostra({ ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(m) : 0) });"),
     ("editorRegra(r, provar, pintarCab, presente)", "editorRegra(r, calado(provar), pintarCab, presente)"),
     ("editorRegra(r, provar)]", "editorRegra(r, calado(provar))]"),
     ("!prova.tocou && prova.presente(achar('Galaxy')), 700)", "!prova.tocou && calado(() => prova.presente(achar('Galaxy')))(), 700)"),

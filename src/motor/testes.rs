@@ -2680,3 +2680,75 @@ fn modo_leve_solta_e_controla_o_que_esta_no_ar() {
     assert_eq!(m.resumo_leve(5_000).overlays[0].2, !antes.2);
     assert!(m.acao("overlay_tela", &json!({"id": "nada"}), 4_000).is_err());
 }
+
+fn rosas(m: &mut Motor, quem: &str, id: &str, quantas: u32, agora: u64) {
+    let mut e = de(Tipo::Presente, quem, "");
+    (e.id, e.presente, e.quantidade, e.moedas) =
+        (id.into(), "Rose".into(), quantas, quantas.into());
+    m.evento(e, agora);
+}
+
+fn com_combo(combo: Value) -> Motor {
+    let mut m = com_marcos(json!({}));
+    let alertas = json!({"ativo": true, "combo": combo,
+        "faixas": [{"de": 1, "cena": "toque", "dura": 3}]});
+    m.config.trocar("alertas", alertas).unwrap();
+    m
+}
+
+#[test]
+fn combo_toca_no_numero_que_a_pessoa_escolheu() {
+    let mut m = com_combo(json!({"ligado": true, "marcos": [100, 1000, 10000],
+        "numeros": {"10000": 3000}, "cenas": {"10000": "variar"}, "meta": {"marcos": []}}));
+    rosas(&mut m, "ana", "c", 2_999, 100_000);
+    rosas(&mut m, "ana", "c", 3_000, 200_000);
+    let a = m.fila.atual.clone().expect("combo de 3.000");
+    assert_eq!(a.opcoes["numeros"], json!({"10000": 3000.0}));
+    assert!(a.protegido >= 211_000, "a cena de 10.000 toca em 3.000");
+    let mut m = com_combo(json!({"ligado": true, "marcos": [10000],
+        "numeros": {"10000": 3000}, "cenas": {"10000": "variar"}, "meta": {"marcos": []}}));
+    rosas(&mut m, "ana", "c", 3_000, 100_000);
+    let a = m.fila.atual.clone().expect("combo de 3.000");
+    assert_ne!(a.opcoes["cenas"]["10000"], "variar");
+}
+
+#[test]
+fn meta_da_live_soma_todo_mundo_e_mostra_quem_completou() {
+    let mut m = com_combo(json!({"ligado": true, "marcos": [],
+        "meta": {"marcos": [10000, 100000], "numeros": {"10000": 50},
+                 "cenas": {"10000": "eclipse", "100000": "drones"}}}));
+    rosas(&mut m, "ana", "a", 30, 100_000);
+    assert_eq!(m.fila.atual.as_ref().unwrap().escopo, "");
+    rosas(&mut m, "bia", "b", 25, 110_000);
+    let a = m.fila.atual.clone().expect("meta");
+    assert_eq!((&*a.escopo, &*a.nome, a.quantidade), ("meta", "bia", 50));
+    assert_eq!(a.opcoes["marcos"], json!([10000.0]));
+    assert_eq!(a.texto, "completou 50 presentes na live");
+    assert_eq!(a.fim, 121_000, "só a cena, sem tempo a mais");
+    assert_eq!(m.fila.espera.len(), 1, "o presente dela volta depois");
+    // Uma vez por live, mesmo com a contagem seguindo.
+    m.fila.limpar(130_000);
+    m.fila.atual = None;
+    rosas(&mut m, "ana", "d", 80, 140_000);
+    assert_eq!(m.fila.atual.as_ref().unwrap().escopo, "");
+    m.acao("zerar_sessao", &json!({}), 300_000).unwrap();
+    m.fila.atual = None;
+    rosas(&mut m, "ana", "e", 60, 400_000);
+    assert_eq!(m.fila.atual.as_ref().unwrap().escopo, "meta");
+}
+
+#[test]
+fn meta_da_live_espera_a_cena_do_combo_e_teste_nao_soma() {
+    let mut m = com_combo(json!({"ligado": true, "marcos": [100],
+        "meta": {"marcos": [10000], "numeros": {"10000": 105}}}));
+    let mut e = de(Tipo::Presente, "ana", "");
+    (e.id, e.presente, e.quantidade, e.moedas, e.teste) = ("t".into(), "Rose".into(), 500, 500, true);
+    m.evento(e, 50_000);
+    assert_eq!(m.sessao.numeros.presentes, 0);
+    m.fila.atual = None;
+    m.fila.espera.clear();
+    rosas(&mut m, "ana", "c", 100, 100_000);
+    rosas(&mut m, "bia", "b", 5, 101_000);
+    assert_eq!(m.fila.atual.as_ref().unwrap().combo, "c", "não corta o combo");
+    assert_eq!(m.fila.espera[0].escopo, "meta");
+}

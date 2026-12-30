@@ -1,7 +1,7 @@
-/* Combo de 100.000, "Show de drones": a cidade acende à beira d'água, um enxame de luzes desenha o presente, 100, 1.000 e 10.000, estoura em fogos e escreve 100.000 no céu. */
+/* Combo de 100.000, "Show de drones": a cidade acende à beira d'água, um enxame de luzes desenha o presente, os degraus da subida, estoura em fogos e escreve o número no céu. */
 import { R, lim, vai, sai3, ent3, mola, passa, hexa, luz } from './emocao.js';
 import * as Som from './som-cena.js';
-import { letra } from './marcos.js';
+import { letra, escrito, subidaAte } from './marcos.js';
 import { OURO } from './marcos-mais.js';
 import { tela, ceu } from './cenas-reais.js';
 import { acaso, fr, soma, ponto, alvos, contorno, coroa } from './cem-mil.js';
@@ -20,23 +20,23 @@ const cidade = acesa => tela(1080, 380, g => {
 });
 /* uma formação: N pontos, repetindo os da forma até completar o enxame */
 const enxame = l => { const o = []; for (let i = 0; i < N; i++) { const p = l[Math.floor(i * l.length / N) % l.length]; o.push([p[0] + (l.length < N ? (acaso(i + 3) - .5) * 9 : 0), p[1] + (l.length < N ? (acaso(i + 5) - .5) * 9 : 0)]); } return o; };
-const escrito = (txt, larg, y) => { const ims = [...txt].map(x => letra(x, 330, F, OURO, '#4a2604')), k = larg / ims.reduce((q, c) => q + c._w, 0); return { ims, k, pts: alvos(ims, k, y) }; };
+const forjado = (txt, larg, y) => { const ims = [...txt].map(x => letra(x, 330, F, OURO, '#4a2604')), k = Math.min(1.2, larg / ims.reduce((q, c) => q + c._w, 0)); return { ims, k, pts: alvos(ims, k, y) }; };
 /* os degraus são pontos em grade dentro de um número de traço limpo: a grade abre até caber no enxame, e o número se lê */
 const pontilhado = (txt, larg, y) => { const c = tela(1080, 440, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `700 400px ${F}`; const tm = Math.min(400, 400 * larg / g.measureText(txt).width); g.font = `700 ${tm}px ${F}`; g.fillText(txt, X, 220); }), d = c.getContext('2d').getImageData(0, 0, 1080, 440).data; let l = [];
   for (let p = 15; p < 40; p++) { l = []; for (let j = p / 2 | 0; j < 440; j += p) for (let i = p / 2 | 0; i < 1080; i += p) if (d[(j * 1080 + i) * 4 + 3] > 128) l.push([i, y - 220 + j]); if (l.length <= N) break; }
   return Array.from({ length: N }, (_, i) => l[Math.floor(i * l.length / N)]); };
 const forma = (f, n, rx) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i)).map(([x, y]) => [x * rx, y * rx]);
 export const drones = {
-  nome: 'Show de drones', frase: 'Luzes sobre a cidade desenham o número entre fogos', dura: DURA, tensao: BOOM, semCartao: true, trilha: true, legenda: 'COMBO DE 100.000',
+  nome: 'Show de drones', frase: 'Luzes sobre a cidade desenham o número entre fogos', dura: DURA, tensao: BOOM, semCartao: true, trilha: true,
   prepara(s) { F = s.fonte || PADRAO;
-    const cont = contorno(s.im), fim = escrito('100.000', 900, 610), nPontos = pontilhado('100.000', 920, 610);
+    const cont = contorno(s.im), alvo = s.alvo || 100000, d = subidaAte(alvo).map(x => escrito(x)), fim = forjado(escrito(alvo), 900, 610), nPontos = pontilhado(escrito(alvo), 920, 610);
     const chao = Array.from({ length: N }, (_, i) => [140 + acaso(i) * 800, 860 + acaso(i + 1) * 60]);
     const bola = Array.from({ length: N }, (_, i) => { const a = i * 2.39996, r = 40 * Math.sqrt(i / N); return [X + Math.cos(a) * r, 430 + Math.sin(a) * r]; });
     /* o ápice: o número embaixo e, em cima, dois anéis em volta da foto */
     const alto = nPontos.map((p, i) => i % 3 ? p : (i % 6 ? [X + Math.cos(i * .2618) * 190, 300 + Math.sin(i * .2618) * 190] : [X + Math.cos(i * .0873) * 250, 300 + Math.sin(i * .0873) * 250]));
     s.cm = { fim, coroa: coroa(), escura: cidade(false), acesa: cidade(true),
       /* [quando começa a voar, forma, cor, cor do miolo] */
-      formas: [[0, chao, '#4fd8ff'], [.7, enxame(cont.map(([x, y]) => [X + x * 640, 420 + y * 640])), s.C[0]], [2.45, pontilhado('100', 640, 420), '#ff6aa8'], [3.55, pontilhado('1.000', 820, 420), '#6ab8ff'], [4.65, pontilhado('10.000', 900, 420), '#b88cff'], [6.65, bola, '#fff0c0'], [BOOM + .15, nPontos, '#ffc93c'], [APICE - .5, alto, '#ffc93c']],
+      formas: [[0, chao, '#4fd8ff'], [.7, enxame(cont.map(([x, y]) => [X + x * 640, 420 + y * 640])), s.C[0]], [2.45, pontilhado(d[0], 640, 420), '#ff6aa8'], [3.55, pontilhado(d[1], 820, 420), '#6ab8ff'], [4.65, pontilhado(d[2], 900, 420), '#b88cff'], [6.65, bola, '#fff0c0'], [BOOM + .15, nPontos, '#ffc93c'], [APICE - .5, alto, '#ffc93c']],
       coracao: forma(a => [16 * Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))], 36, 1 / 16), presente: cont.filter((_, i) => i % Math.ceil(cont.length / 40) === 0) };
   },
   quadro(T, s, t) {

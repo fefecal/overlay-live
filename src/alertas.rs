@@ -38,7 +38,7 @@ pub struct Alerta {
     /// Arquivo da pessoa, em `/imagens/`.
     pub imagem_propria: String,
     pub opcoes: Value,
-    /// Num marco de follow ou curtida: "live" ou "conta".
+    /// Num marco de follow ou curtida: "live" ou "conta". Na Meta da live: "meta".
     #[serde(skip_serializing_if = "String::is_empty")]
     pub escopo: String,
     pub tipo: Tipo,
@@ -73,6 +73,9 @@ pub struct Alerta {
     pub na_hora: bool,
 }
 
+/// O alcance do alerta da Meta da live, a soma dos presentes de todo mundo.
+pub const META: &str = "meta";
+
 /// Combos que ganham uma cena só deles, e quanto ela dura na página.
 const COMBOS_GRANDES: [(u32, u64); 4] = [
     (100_000, 21_500),
@@ -100,12 +103,21 @@ fn cena_do_marco(marco: u32, tipo: Tipo) -> u64 {
 
 /// Duração da cena do combo grande que a contagem acabou de atravessar, se a
 /// pessoa deixou esse marco ligado.
+/// O número que dispara a cena: o de fábrica ou o que a pessoa escolheu.
+pub fn alvo(marco: u32, numeros: &Value) -> u32 {
+    let escolhido = numeros[marco.to_string()].as_f64();
+    escolhido.filter(|n| *n >= 1.0).map_or(marco, |n| n as u32)
+}
+
 fn cena_do_combo(antes: u32, agora: u32, opcoes: &Value) -> u64 {
     let ligado = |m: u32| {
         let marcos = opcoes["marcos"].as_array().into_iter().flatten();
         marcos.filter_map(Value::as_f64).any(|x| x == f64::from(m))
     };
-    let passou = |(m, _): &&(u32, u64)| antes < *m && agora >= *m && ligado(*m);
+    let passou = |(m, _): &&(u32, u64)| {
+        let alvo = alvo(*m, &opcoes["numeros"]);
+        antes < alvo && agora >= alvo && ligado(*m)
+    };
     COMBOS_GRANDES.iter().find(passou).map_or(0, |(_, ms)| *ms)
 }
 
@@ -159,9 +171,12 @@ impl Fila {
             let falta_tocar = novo.falta_tocar && atual.regra != novo.regra;
             let mut opcoes = novo.opcoes;
             // O marco grande que já passou não se repete na animação maior.
+            let numeros = opcoes["numeros"].clone();
             if let Some(marcos) = opcoes["marcos"].as_array_mut() {
                 let passou = |x: f64| {
-                    let grande = |&(m, _): &(u32, u64)| f64::from(m) == x && atual.quantidade >= m;
+                    let grande = |&(m, _): &(u32, u64)| {
+                        f64::from(m) == x && atual.quantidade >= alvo(m, &numeros)
+                    };
                     COMBOS_GRANDES.iter().any(grande)
                 };
                 marcos.retain(|m| !m.as_f64().is_some_and(passou));
@@ -191,6 +206,11 @@ impl Fila {
                 return;
             }
         }
+        if novo.escopo == META && (self.pausada || self.protegido(agora)) {
+            // Outra cena grande está passando: a Meta da live é a próxima.
+            self.espera.push_front(novo);
+            return;
+        }
         if novo.na_hora && !self.pausada {
             self.guardar_quem_mal_apareceu(agora);
             self.atual = Some(novo);
@@ -205,7 +225,7 @@ impl Fila {
         while self.espera.len() > cabem {
             // Entre iguais, sai quem chegou por último.
             let barato = (0..self.espera.len()).rev();
-            let barato = barato.min_by_key(|&i| self.espera[i].moedas);
+            let barato = barato.min_by_key(|&i| peso(&self.espera[i]));
             barato.map(|i| self.espera.remove(i));
         }
     }
@@ -247,7 +267,7 @@ impl Fila {
 
     fn entrar(&mut self, agora: u64) {
         if let Some(atual) = &mut self.atual {
-            let cena = if atual.escopo.is_empty() {
+            let cena = if atual.escopo.is_empty() || atual.escopo == META {
                 cena_do_combo(1, atual.quantidade, &atual.opcoes)
             } else {
                 cena_do_marco(atual.quantidade, atual.tipo)
@@ -349,7 +369,7 @@ impl Fila {
                 Ordem::Maior => {
                     let todos = (0..self.espera.len()).rev();
                     todos
-                        .max_by_key(|&i| self.espera[i].moedas)
+                        .max_by_key(|&i| peso(&self.espera[i]))
                         .unwrap_or_default()
                 }
             };
@@ -370,6 +390,11 @@ impl Fila {
         }
         Some(atual.fim)
     }
+}
+
+/// A Meta da live só acontece uma vez, então ninguém passa na frente dela.
+fn peso(a: &Alerta) -> u64 {
+    if a.escopo == META { u64::MAX } else { a.moedas }
 }
 
 fn apressar(atual: &Alerta, espera: &VecDeque<Alerta>, pausada: bool) -> bool {

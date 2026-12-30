@@ -1047,6 +1047,32 @@ pub struct Combo {
     /// o painel entende que a configuração é antiga e a atualiza uma vez.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cenas: Option<BTreeMap<String, String>>,
+    /// O número que dispara cada cena, quando a pessoa trocou: {"10000": 3000}.
+    /// As chaves são sempre 100, 1000, 10000 e 100000, o lugar de cada cena.
+    pub numeros: BTreeMap<String, f64>,
+    /// A soma dos presentes da live inteira. Não é combo.
+    pub meta: MetaDaLiveInteira,
+}
+
+/// Mesmo formato do combo, e as mesmas cenas de 10.000 e 100.000.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MetaDaLiveInteira {
+    /// Quais estão ligadas.
+    pub marcos: Vec<f64>,
+    pub numeros: BTreeMap<String, f64>,
+    pub cenas: BTreeMap<String, String>,
+}
+
+impl Default for MetaDaLiveInteira {
+    fn default() -> Self {
+        let cenas = [("10000", "subida"), ("100000", "drones")];
+        Self {
+            marcos: vec![10_000.0, 100_000.0],
+            numeros: BTreeMap::new(),
+            cenas: cenas.map(|(m, c)| (m.into(), c.into())).into(),
+        }
+    }
 }
 
 impl Default for Combo {
@@ -1057,6 +1083,8 @@ impl Default for Combo {
             marcos: Vec::new(),
             sobe: false,
             cenas: None,
+            numeros: BTreeMap::new(),
+            meta: MetaDaLiveInteira::default(),
         }
     }
 }

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use self::acoes::{Acoes, intervalo, sorte};
 use self::contas::{Clube, Membro, publico};
 use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
-use crate::alertas::{Alerta, Fila, nivel};
+use crate::alertas::{Alerta, Fila, META, alvo, nivel};
 use crate::config::{
     Acao, AoBater, BotaoDeSom, Config, FimDeJogo, Gatilho, Grupos, NoVoicemod, Quem, Regra, Tela,
     TipoDeBotao, TipoMeta, VozDePessoa,
@@ -736,6 +736,7 @@ impl Motor {
         }
         if e.soma > 0 {
             self.tela_do_presente(&e, agora);
+            self.meta_da_live(&e, agora);
             self.regras_do_presente(&e, &mut disparadas, agora);
             self.a_cada_presente(&e, agora);
         }
@@ -833,7 +834,7 @@ impl Motor {
             Some((antes, estilo))
                 if antes == regra
                     || estilo == tela.cena
-                    || (self.fila.protegido(agora) && e.quantidade < 1_000) =>
+                    || (self.fila.protegido(agora) && e.quantidade < self.alvo_do_combo(1_000)) =>
             {
                 let texto = self.preencher(&tela.texto, e);
                 self.fila
@@ -844,6 +845,10 @@ impl Motor {
             Some(_) => self.por_tela(&tela, e, &format!("{}-{chave}", e.id), &chave, agora),
             None => self.por_tela(&tela, e, &e.id, &chave, agora),
         }
+    }
+
+    fn alvo_do_combo(&self, marco: u32) -> u32 {
+        alvo(marco, &json!(self.config.alertas.combo.numeros))
     }
 
     /// Qual tela o acontecimento ganha, com um nome que a identifica.
@@ -937,15 +942,29 @@ impl Motor {
         // a de fábrica e follow ou curtida ganharia a cena do combo.
         let presente = e.tipo == Tipo::Presente;
         let quantidade = e.quantidade;
-        let marcos: &[f64] = if presente && combo.presentes && combo.ligado {
+        let meta = marco == Some(META);
+        // Na Meta da live a chave diz qual das cenas foi alcançada.
+        let alcancada: Vec<f64> = chave.parse().into_iter().collect();
+        let marcos: &[f64] = if meta {
+            &alcancada
+        } else if presente && combo.presentes && combo.ligado {
             &combo.marcos
         } else {
             &[]
         };
         let mut opcoes = json!({"marcos": marcos, "sobe": combo.sobe});
-        let mut cenas = combo.cenas.clone().filter(|_| presente).unwrap_or_default();
+        let (numeros, cenas) = if meta {
+            (&combo.meta.numeros, Some(&combo.meta.cenas))
+        } else {
+            (&combo.numeros, combo.cenas.as_ref())
+        };
+        let numeros = json!(numeros);
+        if numeros != json!({}) {
+            opcoes["numeros"] = numeros.clone();
+        }
+        let mut cenas = cenas.filter(|_| presente).cloned().unwrap_or_default();
         if !marcos.is_empty() {
-            self.sortear_cenas(&mut cenas, &e.id, quantidade);
+            self.sortear_cenas(&mut cenas, &e.id, quantidade, &numeros);
         }
         // O teste do Simulador já vem com a escolha que a prévia mostrou.
         if let Some(escolhidas) = e.cenas.as_ref().filter(|_| e.teste && presente) {
@@ -985,6 +1004,7 @@ impl Motor {
             },
             falta_tocar: true,
             teste: e.teste,
+            na_hora: meta,
             ..Default::default()
         };
         self.fila.por(alerta, agora);
@@ -993,10 +1013,18 @@ impl Motor {
 
     /// "variar" é decidido aqui, uma vez por combo, para todas as fontes do OBS
     /// tocarem a mesma cena. Em rodízio, então nunca repete a anterior.
-    fn sortear_cenas(&mut self, cenas: &mut BTreeMap<String, String>, combo: &str, quantidade: u32) {
+    fn sortear_cenas(
+        &mut self,
+        cenas: &mut BTreeMap<String, String>,
+        combo: &str,
+        quantidade: u32,
+        numeros: &Value,
+    ) {
         for (marco, ids) in CENAS_QUE_VARIAM {
             let chave = marco.to_string();
-            if quantidade < marco || cenas.get(&chave).map(String::as_str) != Some("variar") {
+            if quantidade < alvo(marco, numeros)
+                || cenas.get(&chave).map(String::as_str) != Some("variar")
+            {
                 continue;
             }
             let ja = self.sorteadas.iter().find(|(c, m, _)| c == combo && *m == marco);

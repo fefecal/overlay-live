@@ -1,10 +1,12 @@
 /* Combo de 100.000: o degrau acima do de 10.000. Revê a subida (100, 1.000, 10.000), junta tudo numa galáxia, explode e escreve 100.000 com estrelas. */
 import { R, lim, vai, sai3, ent3, mola, passa, hexa, luz } from './emocao.js';
 import * as Som from './som-cena.js';
-import { letra } from './marcos.js';
+import { letra, escrito, subidaAte } from './marcos.js';
 import { OURO } from './marcos-mais.js';
 import { tela, ceu } from './cenas-reais.js';
 const TAU = Math.PI * 2, X = 540, Y = 430, BOOM = 7.5, APICE = BOOM + 6.6, DURA = 21;
+/* o contador sai do último degrau e dispara até o número do combo */
+export const conta = (G, u) => { const v = G.de + (G.alvo - G.de) * u ** 3, p = G.alvo >= 10000 ? 10 : 1; return u >= 1 ? G.alvo : Math.min(G.alvo, Math.round(v / p) * p); };
 export const fr = x => x - Math.floor(x), acaso = i => fr(Math.sin(i * 127.1 + 3.7) * 43758.5453);
 export const soma = (g, f) => { g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
 export const ponto = (g, x, y, r, cor, al = 1) => { if (al < .01 || r < .5) return; g.globalAlpha = lim(al); g.drawImage(luz(cor), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
@@ -48,12 +50,12 @@ const mundo = () => tela(1500, 520, g => { const cx = 750, cy = 900, r = 860; co
 /* a letra é a escolhida no alerta; cada quadro a põe de volta, porque as prévias de temas diferentes dividem este módulo */
 const PADRAO = '"Barlow Condensed",sans-serif'; let F = PADRAO;
 export const cemmil = {
-  nome: 'Nascimento de uma galáxia', frase: 'A subida inteira passa, vira galáxia e escreve 100.000 com estrelas', dura: DURA, tensao: BOOM, semCartao: true, trilha: true, legenda: 'COMBO DE 100.000',
+  nome: 'Nascimento de uma galáxia', frase: 'A subida inteira passa, vira galáxia e escreve o número com estrelas', dura: DURA, tensao: BOOM, semCartao: true, trilha: true,
   prepara(s) {
     F = s.fonte || PADRAO; const faz = (t, cores, borda) => [...t].map(x => letra(x, 330, F, cores, borda));
-    const passos = [faz('100', [[0, '#fff'], [.45, '#ffd0dc'], [.5, '#fff'], [.56, s.C[0]], [1, '#6a0a24']], '#2a0812'), faz('1.000', [[0, '#fff'], [.45, '#cfe2ff'], [.5, '#fff'], [.56, '#6aa0ff'], [1, '#152a6a']], '#0a1230'), faz('10.000', [[0, '#fff'], [.45, '#e6d0ff'], [.5, '#fff'], [.56, '#a96cff'], [1, '#2e0a5a']], '#14062a')];
-    const fim = faz('100.000', OURO, '#4a2604'), k = 930 / fim.reduce((q, c) => q + c._w, 0);
-    s.cm = { passos, fim, k, gal: galaxia(s.C), pts: alvos(fim, k, 590), coroa: coroa(), mundo: mundo(), cons: contorno(s.im),
+    const alvo = s.alvo || 100000, d = subidaAte(alvo), n = i => escrito(d[i]); const passos = [faz(n(0), [[0, '#fff'], [.45, '#ffd0dc'], [.5, '#fff'], [.56, s.C[0]], [1, '#6a0a24']], '#2a0812'), faz(n(1), [[0, '#fff'], [.45, '#cfe2ff'], [.5, '#fff'], [.56, '#6aa0ff'], [1, '#152a6a']], '#0a1230'), faz(n(2), [[0, '#fff'], [.45, '#e6d0ff'], [.5, '#fff'], [.56, '#a96cff'], [1, '#2e0a5a']], '#14062a')];
+    const fim = faz(escrito(alvo), OURO, '#4a2604'), k = Math.min(1.25, 930 / fim.reduce((q, c) => q + c._w, 0));
+    s.cm = { alvo, de: d[2], passos, fim, k, gal: galaxia(s.C), pts: alvos(fim, k, 590), coroa: coroa(), mundo: mundo(), cons: contorno(s.im),
       luas: [planeta('#ffe9c0', '#d98a3a', '#4a1e06', '#ffd98a'), planeta('#d8f0ff', '#3a7ad0', '#08184a', '#bfe0ff')] };
   },
   quadro(T, s, t, dt) {
@@ -92,7 +94,7 @@ export const cemmil = {
     if (t > 5.8 && f < 0) { const q = vai(t, 5.8, BOOM); soma(g, () => { ponto(g, X, Y, 60 + q * 150 + Math.sin(t * 40) * 8 * q, '#fff6d8', q); ponto(g, X, Y, 260 * q, C[0], .6 * q); }); T.treme = Math.max(T.treme, q * q * 10 * s.tremor); }
     /* planetas entram em órbita e são engolidos; o contador dispara até 100.000 */
     if (t > 4.6 && f < 0) { for (let i = 0; i < 6; i++) { const u = vai(t, 4.6 + i * .22, BOOM - .1); if (!u || u >= 1) continue; const a = i * TAU / 6 + u * u * 11, r = 500 * (1 - u * u) + 20, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * .5, tm = (26 + acaso(i + 130) * 26) * (1 - u * .7) * (1 + Math.sin(a) * .3), cor = ['#ff8a5a', '#7ad0ff', '#c88cff', '#8affb0', '#ffd25a', '#ff6a9a'][i]; soma(g, () => ponto(g, x, y, tm * 2.4, cor, .6)); g.fillStyle = cor; g.beginPath(); g.arc(x, y, tm, 0, TAU); g.fill(); g.fillStyle = '#00000066'; g.beginPath(); g.arc(x + tm * .22, y + tm * .18, tm * .82, 0, TAU); g.fill(); g.strokeStyle = '#ffffffaa'; g.lineWidth = 3; if (i % 2) { g.beginPath(); g.ellipse(x, y, tm * 1.8, tm * .45, -.4, 0, TAU); g.stroke(); } } }
-    if (t > 4.7 && f < 0) { const u = vai(t, 4.7, BOOM - .25), n = Math.round(10000 + 90000 * u * u * u / 100) , v = Math.round((10000 + 90000 * u ** 3) / 10) * 10, op = vai(t, 4.67, 4.78), tm = 96 + 74 * u * u; g.save(); g.globalAlpha = op; g.textAlign = 'center'; g.font = `800 ${tm}px ${F}`; const x = X + Math.sin(t * 60) * 7 * u * u, y = 790; g.lineWidth = 12; g.strokeStyle = '#2a1600'; g.strokeText(v.toLocaleString('pt-BR'), x, y, 960); const d = g.createLinearGradient(0, y - tm, 0, y); d.addColorStop(0, '#fff8d0'); d.addColorStop(.55, '#f7c340'); d.addColorStop(1, '#c2801a'); g.fillStyle = d; g.fillText(v.toLocaleString('pt-BR'), x, y, 960); g.restore(); }
+    if (t > 4.7 && f < 0) { const u = vai(t, 4.7, BOOM - .25), v = conta(G, u), op = vai(t, 4.67, 4.78), tm = 96 + 74 * u * u; g.save(); g.globalAlpha = op; g.textAlign = 'center'; g.font = `800 ${tm}px ${F}`; const x = X + Math.sin(t * 60) * 7 * u * u, y = 790; g.lineWidth = 12; g.strokeStyle = '#2a1600'; g.strokeText(v.toLocaleString('pt-BR'), x, y, 960); const d = g.createLinearGradient(0, y - tm, 0, y); d.addColorStop(0, '#fff8d0'); d.addColorStop(.55, '#f7c340'); d.addColorStop(1, '#c2801a'); g.fillStyle = d; g.fillText(v.toLocaleString('pt-BR'), x, y, 960); g.restore(); }
     s.uma('boom', BOOM, () => { T.cx = X; T.cy = Y; T.corClarao = '#fff4cc'; T.clarao = 1.5 * s.clarao; T.treme = 60 * s.tremor; for (let i = 0; i < 8; i++) T.anel(X, Y, 380 + i * 110, ['#fff3c4', '#ffcf4a', C[0], '#9db8ff'][i % 4], 46 - i * 3, 1.5, i * .11); T.estouro(X, Y, 200 * s.q, ['#ffffff', '#ffcf4a', C[0]], 1900); T.moedas(X, 760, 70 * s.q, 1600); s.mudo || Som.efeito('gxboom'); });
     if (f <= 0) return;
     /* 4. aurora no alto */

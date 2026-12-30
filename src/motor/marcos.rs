@@ -3,9 +3,10 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Motor, Parte, com_milhar};
+use crate::alertas::{META, alvo};
 use crate::config::Tela;
 use crate::evento::{Evento, Tipo};
 
@@ -116,6 +117,39 @@ impl Motor {
         };
         self.por_tela_com(&tela, &marcado, &marcado.id, chave, Some(escopo), agora);
         true
+    }
+
+    /// A soma dos presentes da live inteira chegou a um número escolhido. Aparece
+    /// quem mandou o presente que completou, por cima do alerta dele, que volta.
+    pub(super) fn meta_da_live(&mut self, e: &Evento, agora: u64) {
+        let alertas = &self.config.alertas;
+        if e.teste || !alertas.ativo {
+            return;
+        }
+        let depois = self.sessao.numeros.presentes;
+        let antes = depois.saturating_sub(e.soma.into());
+        let numeros = json!(alertas.combo.meta.numeros);
+        let ligadas = alertas.combo.meta.marcos.iter().map(|m| *m as u32);
+        let alvos = ligadas.map(|m| (alvo(m, &numeros), m));
+        let cruzou = alvos.filter(|(n, _)| antes < u64::from(*n) && depois >= u64::from(*n));
+        let Some((quantos, marco)) = cruzou.max() else {
+            return;
+        };
+        let tela = Tela {
+            cena: "toque".into(),
+            som: "cena".into(),
+            volume: alertas.marcos.volume,
+            texto: format!("completou {} presentes na live", com_milhar(quantos.into())),
+            ..Default::default()
+        };
+        let marcado = Evento {
+            id: format!("meta-{marco}-{agora}"),
+            quantidade: quantos,
+            moedas: 0,
+            ..e.clone()
+        };
+        let chave = marco.to_string();
+        self.por_tela_com(&tela, &marcado, &marcado.id, &chave, Some(META), agora);
     }
 
     pub(super) fn repetir_marcos(&mut self) {
