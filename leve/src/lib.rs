@@ -87,9 +87,13 @@ pub fn abrir() {
             cx.new(|cx| Tela::nova(window, cx))
         });
         cx.spawn(async move |cx| {
-            let Ok(janela) = aberta.await else {
-                // Sem a janela, sair avisa o app, que abre a de reserva.
-                std::process::exit(1);
+            let janela = match aberta.await {
+                Ok(janela) => janela,
+                Err(erro) => {
+                    // Sem a janela, sair avisa o app, que abre a de reserva.
+                    eprintln!("a janela não abriu: {erro:#}");
+                    std::process::exit(1);
+                }
             };
             while let Some(recado) = chegando.next().await {
                 let vive = janela.update(cx, |tela, window, cx| tela.recebeu(recado, window, cx));

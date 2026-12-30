@@ -26,7 +26,7 @@ Baixe o zip em [Releases](../../releases), extraia a pasta e abra `Overlay Live.
 ## Compilar
 
 - Windows: `cargo build --release`
-- Linux, com `mingw-w64`: `cargo build --release --target x86_64-pc-windows-gnu`
+- Linux, com `mingw-w64`, `clang`, `lld` e `llvm`: `cargo build --release --target x86_64-pc-windows-gnu`, e depois `python3 ferramentas/manifesto.py <programa.exe> windows/app.manifest` (precisa do `pefile`)
 - Testes: `cargo test`
 
 `OVERLAY_LIVE_PASTA` muda a pasta de dados, e `OVERLAY_LIVE_SEM_TIKTOK=1` não conecta ao abrir.

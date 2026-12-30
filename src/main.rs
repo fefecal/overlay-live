@@ -52,6 +52,11 @@ fn main() {
         janela::painel();
         return;
     }
+    #[cfg(windows)]
+    if std::env::args().any(|a| a == janela::SO_O_MODO_LEVE) {
+        ::leve::abrir();
+        return;
+    }
     let ouvinte = match TcpListener::bind(("127.0.0.1", servidor::PORTA)) {
         Ok(ouvinte) => ouvinte,
         Err(erro) => {
