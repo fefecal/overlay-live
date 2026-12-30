@@ -142,7 +142,7 @@ function metaEm(q, onde) {
 const guardar = e => { if (e.oculto) return; conversa.push(e); if (conversa.length > 30) conversa.shift(); };
 
 function ligar() {
-  ws = new WebSocket(`ws://${location.host}/ws?link=${encodeURIComponent(link)}&quer=${pedido}`);
+  ws = new WebSocket(`ws://${location.host}/ws?link=${encodeURIComponent(link)}&quer=${pedido}&v=${encodeURIComponent(document.documentElement.dataset.v)}`);
   ws.onmessage = e => receber(JSON.parse(e.data));
   ws.onclose = () => { receber({ t: 'alerta', v: null }); setTimeout(ligar, ligar.antes === pedido ? 1500 : 0); ligar.antes = pedido; };
 }

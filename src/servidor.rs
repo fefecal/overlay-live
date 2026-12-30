@@ -44,6 +44,13 @@ const POLITICA_DO_TOCADOR: &str = "default-src 'self'; style-src 'self' 'unsafe-
      script-src 'self' https://www.youtube.com https://s.ytimg.com; \
      frame-src https://www.youtube.com https://www.youtube-nocookie.com";
 
+/// Esta compilação do app.
+const ESTA: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("COMPILACAO"));
+
+/// Pede um overlay que não existe: o módulo dele só recarrega a página. As
+/// páginas de versões antigas, ainda abertas no OBS, também sabem fazer isso.
+const RECARREGUE: &str = r#"{"t":"overlays","v":[{"id":"-","tipo":"recarregar"}]}"#;
+
 static PAGINAS: Dir = include_dir!("$CARGO_MANIFEST_DIR/paginas");
 
 #[derive(Clone)]
@@ -112,6 +119,26 @@ pub fn link_nosso(endereco: &str) -> bool {
     ["127.0.0.1", "localhost"]
         .iter()
         .any(|host| endereco.starts_with(&format!("http://{host}:{PORTA}/")))
+}
+
+/// O link da galeria que um endereço nosso abre: `tela`, `cena/{id}` ou o overlay.
+pub fn alvo_do_endereco(endereco: &str) -> Option<String> {
+    if !link_nosso(endereco) {
+        return None;
+    }
+    let url = reqwest::Url::parse(endereco).ok()?;
+    let caminho = url.path().trim_matches('/');
+    let limpo = |t: &str| {
+        percent_encoding::percent_decode_str(t)
+            .decode_utf8_lossy()
+            .into_owned()
+    };
+    match caminho.split_once('/') {
+        None if caminho == "tela" => Some(limpo(caminho)),
+        Some(("o", id)) => Some(limpo(id)),
+        Some(("cena", _)) => Some(limpo(caminho)),
+        _ => None,
+    }
 }
 
 /// Recusa outros sites: tanto os que apontam um domínio para cá quanto os que
@@ -190,6 +217,11 @@ async fn pagina(pedidos: HeaderMap, uri: axum::http::Uri) -> Response {
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::X_FRAME_OPTIONS, "SAMEORIGIN"),
     ];
+    if caminho == "galeria.html" {
+        // A página do OBS diz de qual versão ela é quando se liga ao motor.
+        let texto = arquivo.contents_utf8().unwrap_or_default();
+        return (cabecalhos, texto.replace("{{versao}}", ESTA)).into_response();
+    }
     (cabecalhos, arquivo.contents()).into_response()
 }
 
@@ -200,6 +232,8 @@ struct Quem {
     link: Option<String>,
     #[serde(default)]
     quer: String,
+    /// De qual versão do app é a página. As da 4.29 para trás não dizem.
+    v: Option<String>,
 }
 
 async fn abrir_ws(
@@ -207,6 +241,7 @@ async fn abrir_ws(
     Query(quem): Query<Quem>,
     State(contexto): State<Contexto>,
 ) -> Response {
+    let velha = pagina_velha(quem.link.as_deref(), quem.v.as_deref());
     let interesse = Interesse {
         papel: match quem.papel.as_deref() {
             Some("painel") => Papel::Painel,
@@ -220,10 +255,19 @@ async fn abrir_ws(
     };
     pedido
         .max_message_size(1_024)
-        .on_upgrade(move |ws| conversar(ws, interesse, contexto))
+        .on_upgrade(move |ws| conversar(ws, interesse, velha, contexto))
 }
 
-async fn conversar(ws: WebSocket, interesse: Interesse, contexto: Contexto) {
+/// A página do OBS foi aberta por outra versão do app e nunca mais recarregou.
+fn pagina_velha(link: Option<&str>, versao: Option<&str>) -> bool {
+    link.is_some_and(|l| l != crate::nucleo::TOCADOR) && versao != Some(ESTA)
+}
+
+async fn conversar(mut ws: WebSocket, interesse: Interesse, velha: bool, contexto: Contexto) {
+    // Antes de qualquer alerta, para nenhum ser cortado no meio.
+    if velha && ws.send(Message::Text(RECARREGUE.into())).await.is_err() {
+        return;
+    }
     let id = contexto.proxima.fetch_add(1, Ordering::Relaxed);
     let (fila, mut chegando) = mpsc::channel(FILA_DA_PAGINA);
     let entrou = Comando::Entrou(id, interesse, fila);
@@ -408,11 +452,13 @@ fn baixados() -> PathBuf {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
     let achada = unsafe {
-        SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None).ok().and_then(|texto| {
-            let pasta = texto.to_string().ok();
-            CoTaskMemFree(Some(texto.0 as *const _));
-            pasta
-        })
+        SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None)
+            .ok()
+            .and_then(|texto| {
+                let pasta = texto.to_string().ok();
+                CoTaskMemFree(Some(texto.0 as *const _));
+                pasta
+            })
     };
     let perfil = || PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
     achada.map_or_else(|| perfil().join("Downloads"), PathBuf::from)
@@ -578,18 +624,11 @@ async fn eleven_usar(State(c): State<Contexto>, Json(dados): Json<Value>) -> Res
     }
 }
 
-async fn eleven_clonar(
-    State(c): State<Contexto>,
-    cabecalhos: HeaderMap,
-    corpo: Bytes,
-) -> Response {
+async fn eleven_clonar(State(c): State<Contexto>, cabecalhos: HeaderMap, corpo: Bytes) -> Response {
     let tipo = cabecalhos.get(header::CONTENT_TYPE);
     let tipo = tipo.and_then(|t| t.to_str().ok()).unwrap_or_default();
     let eleven = c.voz.fora.eleven.clone();
-    match eleven
-        .clonar(tipo, corpo.into(), c.comandos.clone())
-        .await
-    {
+    match eleven.clonar(tipo, corpo.into(), c.comandos.clone()).await {
         Ok(feito) => Json(feito).into_response(),
         Err(erro) => recusar(&erro),
     }
@@ -887,6 +926,20 @@ async fn fala(State(c): State<Contexto>, Path(arquivo): Path<String>) -> Respons
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn paginas_velhas_e_links() {
+        assert!(!pagina_velha(None, None), "o painel não recarrega");
+        assert!(!pagina_velha(Some("tela"), Some(ESTA)));
+        assert!(pagina_velha(Some("tela"), None));
+        assert!(pagina_velha(Some("abc"), Some("4.30.0-1")));
+        let alvo = |fim: &str| alvo_do_endereco(&format!("http://127.0.0.1:{PORTA}/{fim}"));
+        assert_eq!(alvo("tela?som=1").as_deref(), Some("tela"));
+        assert_eq!(alvo("o/a%20b").as_deref(), Some("a b"));
+        assert_eq!(alvo("cena/x1").as_deref(), Some("cena/x1"));
+        assert_eq!(alvo("youtube.html"), None);
+        assert_eq!(alvo_do_endereco("https://exemplo.com/tela"), None);
+    }
 
     #[test]
     fn pedaco_do_video() {

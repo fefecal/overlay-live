@@ -104,6 +104,8 @@ pub enum Pedido {
     Criar(Navegador),
     /// Recarrega as fontes que abrem os nossos links.
     Recarregar,
+    /// Só as que não estão nesta lista de links ligados ao app: o OBS abriu antes dele.
+    RecarregarParadas(Vec<String>),
     Replay,
     Gravar,
     /// Liga ou desliga o som de uma fonte.
@@ -246,6 +248,8 @@ struct Leitor {
     faltam_sons: usize,
     sons: Vec<Som>,
     criando: Vec<Navegador>,
+    /// Links que já estão ligados ao app e não precisam recarregar.
+    abertos: Vec<String>,
 }
 
 impl Leitor {
@@ -284,6 +288,11 @@ impl Leitor {
                         self.criando.retain(|f| f.nome != fonte.nome);
                         self.criando.push(fonte);
                         pedir(ws, "GetInputSettings", &id, dados).await?;
+                    }
+                    Some(Pedido::RecarregarParadas(abertos)) => {
+                        self.abertos = abertos;
+                        let dados = json!({"inputKind": NAVEGADOR});
+                        pedir(ws, "GetInputList", "paradas", dados).await?;
                     }
                     Some(Pedido::Recarregar) => {
                         let dados = json!({"inputKind": NAVEGADOR});
@@ -444,17 +453,26 @@ impl Leitor {
         if id == "buffer" {
             self.agora.replay = dados["outputActive"] == true;
         }
-        if id == "navegadores" {
+        if id == "navegadores" || id == "paradas" {
+            let para = if id == "paradas" { "parada" } else { "ver" };
             let fontes = dados["inputs"].as_array().into_iter().flatten();
             let nomes = fontes.filter_map(|f| f["inputName"].as_str());
             let ver = |nome| {
                 (
                     "GetInputSettings",
-                    format!("ver:{nome}"),
+                    format!("{para}:{nome}"),
                     json!({"inputName": nome}),
                 )
             };
             return nomes.map(ver).collect();
+        }
+        if let Some(nome) = id.strip_prefix("parada:") {
+            let endereco = dados["inputSettings"]["url"].as_str().unwrap_or_default();
+            let alvo = crate::servidor::alvo_do_endereco(endereco);
+            if alvo.is_some_and(|a| !self.abertos.contains(&a)) {
+                let botao = json!({"inputName": nome, "propertyName": "refreshnocache"});
+                return vec![("PressInputPropertiesButton", "parado".into(), botao)];
+            }
         }
         if let Some(nome) = id.strip_prefix("ver:") {
             let endereco = dados["inputSettings"]["url"].as_str().unwrap_or_default();

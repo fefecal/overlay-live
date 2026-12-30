@@ -106,7 +106,8 @@ for s in deles['sons']:
         nossos['sons'].append(s)
 (destino / 'sons.json').write_text(json.dumps(nossos, ensure_ascii=False, separators=(',', ':')))
 for item in aqui.iterdir():
-    alvo = destino / 'overlays' if item.stem == 'imagem' else destino
+    # recarregar.js não é overlay, mas é de lá que a página do OBS carrega o que o motor pede.
+    alvo = destino / 'overlays' if item.stem in ('imagem', 'recarregar') else destino
     shutil.copyfile(item, alvo / item.name)
 for nome, lista in (('painel.js', PAINEL), ('paginas.js', PAGINAS), ('peca.js', PECA), ('cena.js', CENA), ('metas-tela.js', METAS), ('jogos.js', JOGOS), ('resumo.js', RESUMO), ('aovivo.js', AOVIVO)):
     arquivo = destino / nome

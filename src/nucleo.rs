@@ -34,6 +34,10 @@ use crate::vozia;
 const JUNTAR: Duration = Duration::from_millis(100);
 const SALVAR: Duration = Duration::from_secs(20);
 const MEDIR: Duration = Duration::from_secs(3);
+/// O tempo de as páginas do OBS se ligarem ao app antes de recarregar as que faltam.
+const ESPERAR_PAGINAS: Duration = Duration::from_secs(8);
+/// O link da página que toca o YouTube.
+pub const TOCADOR: &str = "youtube";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Papel {
@@ -94,6 +98,8 @@ pub enum Comando {
     #[cfg(windows)]
     Leve(std::sync::mpsc::Sender<crate::leve::Resumo>),
     Planilha(oneshot::Sender<String>),
+    /// O OBS se ligou há pouco: ver se as fontes dele chegaram até aqui.
+    ConferirObs,
     Encerrar,
 }
 
@@ -365,7 +371,23 @@ impl Nucleo {
             // Uma notícia da ligação que acabou de ser trocada não vale.
             Comando::Obs(situacao) => {
                 if self.obs.is_some() {
+                    let ligou = situacao.estado == obs::Estado::Ligado && !self.motor.obs_ligado();
                     self.motor.obs_mudou(situacao);
+                    if ligou {
+                        let comandos = self.comandos.clone();
+                        tokio::spawn(async move {
+                            sleep(ESPERAR_PAGINAS).await;
+                            let _ = comandos.send(Comando::ConferirObs).await;
+                        });
+                    }
+                }
+            }
+            // Com o OBS aberto antes do app, a fonte fica numa página de erro para sempre.
+            Comando::ConferirObs => {
+                let abertos = self.paginas.iter().filter_map(|p| p.alvo.clone()).collect();
+                let pedido = obs::Pedido::RecarregarParadas(abertos);
+                if let Some(obs) = &self.obs {
+                    let _ = obs.pedidos.try_send(pedido);
                 }
             }
             Comando::Voicemod(situacao) => {
@@ -949,7 +971,7 @@ impl Nucleo {
 
 /// A página do tocador do YouTube, que vive dentro do overlay dele.
 fn e_tocador(p: &Pagina) -> bool {
-    p.alvo.as_deref() == Some("youtube")
+    p.alvo.as_deref() == Some(TOCADOR)
 }
 
 /// Todas as teclas de atalho. As do app vêm primeiro: numa repetida, valem elas.
