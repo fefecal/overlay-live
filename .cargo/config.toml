@@ -1,8 +1,0 @@
-# Os desenhos do GPUI para a placa de vídeo, já prontos: fora do Windows não há com o que gerar.
-[env]
-GPUI_SHADERS_DIR = { value = "leve/shaders", relative = true }
-
-# O lld sabe deixar uma biblioteca do Windows para a primeira chamada (build.rs).
-[target.x86_64-pc-windows-gnu]
-linker = "clang"
-rustflags = ["-Cdlltool=llvm-dlltool"]
