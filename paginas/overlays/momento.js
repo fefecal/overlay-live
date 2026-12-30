@@ -9,6 +9,7 @@ import { bauAtras, bauFrente, cadeado } from '../bau.js';
 import { grandes } from '../cenas-grandes.js';
 import { novas } from '../cenas-novas.js';
 import { reais } from '../cenas-reais.js';
+import { tres } from '../cenas-tres.js';
 import { noPrazo } from '../placa.js';
 /* O palco dos alertas. Quem decide a cena, o texto, o som e a duração é o alerta que chega:
      { id, tipo, nome, foto, presente, imagem, imagem_propria, quantidade, moedas, nivel, fim, estilo (a cena), texto, som, volume, opcoes }
@@ -24,6 +25,14 @@ function estoura(T, s, x = X, y = Y) { // o clímax, igual em força para todas 
   for (let i = 0; i < [1, 1, 2, 3, 4][n - 1]; i++) T.anel(x, y, 240 + n * 75 + i * 70, i % 2 ? s.C[1] : s.C[0], 6 + n * 4, .55 + n * .07, i * .11); T.estouro(x, y, [12, 28, 60, 110, 160][n - 1] * q, c, 380 + n * 170); if (n > 2) T.moedas(x, y, [0, 0, 14, 34, 60][n - 1] * q, 800 + n * 90); if (n > 3) T.papeis(x, y, 60 * q, [...c, s.cor], 1250);
 }
 const inteiro = (T, s, t, o = {}) => T.figura(s.im, o.x ?? X, (o.y ?? Y) + solto(s, t), s.tam * (o.k ?? 1) * (1 + s.pulso * .22), { ...o, ang: (o.ang || 0) + s.pulso * .1 * (s.bate % 2 ? 1 : -1), branco: Math.max(o.branco || 0, s.pulso * .7) });
+/* o quebra-cabeça sem placa de vídeo */
+const antigas = {
+  estilhaco: { nome: 'Estilhaço', frase: 'Os pedaços voltam, montam e explodem', quadro(T, s, t) {
+    const N = 8, w = s.tam / N, { g } = T, im = s.im, iw = im.width / N, ia = im.height / N, k = s.tam / Math.max(im.width, im.height), lw = iw * k, la = ia * k; s.peca ||= Array.from({ length: N * N }, (_, i) => { const a = R(6.28); return { a, d: R(420, 780), g: R(-7, 7), at: R(.45), vx: Math.cos(a) * R(300, 900), vy: Math.sin(a) * R(300, 900) - 300, i: i % N, j: i / N | 0 }; }); const p = vai(t, 0, s.Ti);
+    if (t < s.Ti || s.x) { if (t < s.Ti) T.brilho(X, Y, s.tam * p, s.C[0], p * .8); for (const o of s.peca) { const q = t < s.Ti ? ent3(vai(p, o.at, .55 + o.at)) : 1, z = s.x * SAI, x = X + (o.i - N / 2 + .5) * lw, y = Y + (o.j - N / 2 + .5) * la; g.save(); g.globalAlpha = t < s.Ti ? .25 + .75 * q : 1 - s.x; if (t < s.Ti) { g.translate(passa(X + Math.cos(o.a + (1 - q) * 1.6) * o.d, x, q), passa(Y + Math.sin(o.a + (1 - q) * 1.6) * o.d, y, q)); g.rotate((1 - q) * o.g); } else { g.translate(x + o.vx * z, y + o.vy * z + 900 * z * z); g.rotate(o.g * z * 1.6); } g.drawImage(im, o.i * iw, o.j * ia, iw, ia, -lw / 2, -la / 2, lw + .6, la + .6); g.restore(); } if (s.x) s.uma('quebra', 0, () => { T.estouro(X, Y, 20 * s.n * s.q, cores(s), 800); T.anel(X, Y, 420, s.C[0], 20, .5); T.treme = 6 * s.tremor; }); return; }
+    raioSol(T, s, t); inteiro(T, s, t, { k: 1 + .3 * Math.exp(-(t - s.Ti) * 7), branco: 1 - vai(t, s.Ti, s.Ti + .5) });
+  } },
+};
 export const CENAS = {
   toque: { nome: 'Toque', frase: 'Rápida, para presente pequeno', quadro(T, s, t) {
     const e = mola(vai(t, s.Ti * .3, s.Ti * .3 + .55)), p = vai(t, 0, s.Ti); s.uma('sobe', 0, () => T.brasas(X, Y + 170, 60, 8 * s.q, cores(s)));
@@ -64,11 +73,6 @@ export const CENAS = {
     const q = vai(p, .72, 1), y = t < s.Ti ? passa(-300, Y + 40, ent3(q)) : Y + 40, a = t >= s.Ti ? Math.exp(-(t - s.Ti) * 6) * Math.cos((t - s.Ti) * 17) * .24 : -.1 * q; s.uma('lados', s.Ti, () => { T.papeis(60, chao, 16 * s.n * s.q, [...cores(s), s.cor], 1300, .5); T.papeis(1020, chao, 16 * s.n * s.q, [...cores(s), s.cor], 1300, .5); T.anel(X, chao, 460, '#ffffff', 16, .6, 0, .2); });
     if (t >= s.Ti) raioSol(T, s, t, Y + 40, .7); q > 0 && inteiro(T, s, t, { y, sx: 1 + a, sy: 1 - a, al: 1 - vai(s.x, .7, 1), k: 1 - .15 * ent3(s.x) });
   } },
-  estilhaco: { nome: 'Estilhaço', frase: 'Os pedaços voltam, montam e explodem', quadro(T, s, t) {
-    const N = 8, w = s.tam / N, { g } = T, im = s.im, iw = im.width / N, ia = im.height / N, k = s.tam / Math.max(im.width, im.height), lw = iw * k, la = ia * k; s.peca ||= Array.from({ length: N * N }, (_, i) => { const a = R(6.28); return { a, d: R(420, 780), g: R(-7, 7), at: R(.45), vx: Math.cos(a) * R(300, 900), vy: Math.sin(a) * R(300, 900) - 300, i: i % N, j: i / N | 0 }; }); const p = vai(t, 0, s.Ti);
-    if (t < s.Ti || s.x) { if (t < s.Ti) T.brilho(X, Y, s.tam * p, s.C[0], p * .8); for (const o of s.peca) { const q = t < s.Ti ? ent3(vai(p, o.at, .55 + o.at)) : 1, z = s.x * SAI, x = X + (o.i - N / 2 + .5) * lw, y = Y + (o.j - N / 2 + .5) * la; g.save(); g.globalAlpha = t < s.Ti ? .25 + .75 * q : 1 - s.x; if (t < s.Ti) { g.translate(passa(X + Math.cos(o.a + (1 - q) * 1.6) * o.d, x, q), passa(Y + Math.sin(o.a + (1 - q) * 1.6) * o.d, y, q)); g.rotate((1 - q) * o.g); } else { g.translate(x + o.vx * z, y + o.vy * z + 900 * z * z); g.rotate(o.g * z * 1.6); } g.drawImage(im, o.i * iw, o.j * ia, iw, ia, -lw / 2, -la / 2, lw + .6, la + .6); g.restore(); } if (s.x) s.uma('quebra', 0, () => { T.estouro(X, Y, 20 * s.n * s.q, cores(s), 800); T.anel(X, Y, 420, s.C[0], 20, .5); T.treme = 6 * s.tremor; }); return; }
-    raioSol(T, s, t); inteiro(T, s, t, { k: 1 + .3 * Math.exp(-(t - s.Ti) * 7), branco: 1 - vai(t, s.Ti, s.Ti + .5) });
-  } },
   coroa: { nome: 'Coroação', frase: 'A pessoa vira a estrela da live', quadro(T, s, t) {
     const { g } = T, p = vai(t, 0, s.Ti), c = cores(s), rF = .1 + (118 + s.n * 9) * sai3(vai(t, 0, .5)) * (1 + s.x * .5) * (1 + s.pulso * .06), al = 1 - ent3(s.x), y = Y + 50 + (1 - sai3(vai(t, 0, .5))) * 260; T.brilho(X, y, rF * 2.4, s.C[0], .5 * al * p); raioSol(T, s, t, y);
     const L = 13, f = sai3(vai(t, s.Ti, s.Ti + 1)); for (let l = -1; l < 2; l += 2) for (let i = 0; i < L; i++) { const q = vai(f, i / L, (i + 1) / L); if (!q) continue; const a = 1.5708 + l * (.22 + i * .165), rr = rF + 44; g.save(); g.globalAlpha = al * q; g.translate(X + Math.cos(a) * rr, y + Math.sin(a) * rr); g.rotate(a + l * 1.05 + (l < 0 ? 3.14 : 0)); g.scale(q, q); g.fillStyle = i % 2 ? '#f4c95a' : '#d99a24'; g.beginPath(); g.ellipse(0, -13, 11, 27, 0, 0, 7); g.fill(); g.restore(); }
@@ -76,7 +80,7 @@ export const CENAS = {
     const topo = y - rF - s.tam * .17; if (t < s.Ti) { const a = -1.57 + ent3(p) * 18.85 + t, r = passa(480, rF + s.tam * .17, p), x = X + Math.cos(a) * r, yy = y + Math.sin(a) * r * passa(.55, 1, p); for (let i = 0; i < 2 + s.n / 2; i++) T.por({ x: x + R(-14, 14), y: yy + R(-14, 14), cor: c[i % 3], luz: 1, r: R(12, 34), encolhe: 1, v: R(.3, .8) }); T.figura(s.im, x, yy, s.tam * .42, { ang: t * 5 }); } else inteiro(T, s, t, { y: topo - s.x * 160, k: passa(.9, .52, mola(vai(t, s.Ti, s.Ti + .6))), al });
   }, centro: 300 },
   ...novas({ cores, raioSol, inteiro, X, Y }), ...grandes({ cores, raioSol, inteiro, X, Y }),
-  ...reais({ inteiro }),
+  ...reais({ inteiro }), ...tres({ cores, raioSol, inteiro, X, Y }, () => CENAS, antigas),
 };
 const caraRedonda = im => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.beginPath(); g.arc(120, 120, 118, 0, 7); g.clip(); const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); g.beginPath(); g.arc(120, 120, 114, 0, 7); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); return c; };
 export const frase = (t, a) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => ({ presente: nomePresente(a.presente), nome: a.nome, quantidade: num(a.quantidade), moedas: num(a.moedas), curtidas: num(a.curtidas) })[k] ?? '');

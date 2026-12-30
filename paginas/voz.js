@@ -1,6 +1,6 @@
 import { h, num, nomePresente } from './peca.js';
 import { Exemplo, Voz } from './fonte.js';
-import { escolhaDeGrupos } from './quem.js';
+import { quemPode } from './quem.js';
 import { catalogoVozes, painelConta, nomeVoz, origemVoz } from './eleven.js';
 /* Voz do chat: a voz, quem é lido, filtros, agradecimentos, pessoas e a fila ao vivo. Formato em CONTRATO.md, "Etapa 2". */
 const EFEITOS = [['', 'Normal'], ['robo', 'Robô'], ['radio', 'Rádio'], ['eco', 'Eco'], ['caverna', 'Caverna'], ['esquilo', 'Esquilo'], ['monstro', 'Monstro']];
@@ -59,16 +59,10 @@ export function criarVoz(k, { chave, escolherPresente, janela, achar, desenho, p
         cartao('Movimento', liga('Cada pessoa com a sua voz', 'O app sorteia uma das vozes em português, e a pessoa fica sempre com a mesma.', v, 'sortear'), liga('Acelerar quando acumular', 'Com três ou mais esperando, lê 25% mais rápido.', v, 'acelera'))];
     },
     quem() {
-      /* quem já tinha um grupo só continua com ele; só muda o que está guardado quando a pessoa mexe */
-      const UM = ['seguidores', 'apoiadores', 'assinantes', 'moderadores'], antigo = UM.includes(v.chat);
-      const grupos = antigo ? { clube: false, assinantes: false, moderadores: false, seguidores: false, apoiadores: false, pessoas: [...(v.grupos?.pessoas || [])], nivel: v.grupos?.nivel || 1, [v.chat]: true } : (v.grupos ||= {});
-      const marcados = h('div', { hidden: !(antigo || v.chat === 'escolhidos') }, escolhaDeGrupos({ h, chave }, grupos, () => { v.grupos = grupos; v.chat = 'escolhidos'; salvar(); }));
-      const dica = h('p.dica'), DICAS = { todos: 'Lê cada comentário que passar pelos filtros.', escolhidos: 'Basta a pessoa ser de um dos grupos ligados.', ninguem: 'O chat fica quieto. Os agradecimentos continuam.' }, modo = antigo ? 'escolhidos' : v.chat;
-      dica.textContent = DICAS[modo] || '';
-      const g = escolha('Quem é lido', [['todos', 'Todo mundo'], ['escolhidos', 'Só quem eu escolher'], ['ninguem', 'Ninguém']], modo, x => { if (x === 'escolhidos') v.grupos = grupos; v.chat = x; dica.textContent = DICAS[x]; marcados.hidden = x !== 'escolhidos'; salvar(); });
+      const quem = quemPode({ h }, { nome: 'Quem é lido', modos: [['todos', 'Todo mundo', 'Todo comentário que passar pelos filtros'], ['escolhidos', 'Só alguns', 'Você marca quais'], ['ninguem', 'Ninguém', 'Os agradecimentos continuam']], modo: v.chat || 'todos', grupos: v.grupos, mudar: (modo, g) => { v.chat = modo; v.grupos = g; salvar(); } });
       const pre = h('input.de.largo', { type: 'text', value: v.prefixo, maxLength: 20, placeholder: '!falar', 'aria-label': 'Palavra que chama a voz', onchange: () => { v.prefixo = pre.value.trim() || '!falar'; pre.value = v.prefixo; salvar(); } }); pre.hidden = !v.prefixo;
       const modelo = h('input', { type: 'text', value: v.modelo, maxLength: 90, 'aria-label': 'Como a frase começa', onchange: () => { if (!modelo.value.includes('{texto}')) modelo.value = (modelo.value.trim() + ' {texto}').trim(); v.modelo = modelo.value; salvar(); } }), prontos = [['{nome} disse: {texto}', 'Nome e fala'], ['{texto}', 'Só a fala'], ['{nome}, {texto}', 'Curto']];
-      return [cartao('Quem é lido', g, dica, marcados), cartao('Quando ler', h('div.campo.quebra', null, h('span', null, 'Comentários', h('small', null, 'Com uma palavra, só lê quem começar por ela.')), escolha('Quando ler', [['', 'Todos'], ['p', 'Só com uma palavra']], v.prefixo ? 'p' : '', x => { v.prefixo = x ? pre.value || '!falar' : ''; pre.value = v.prefixo; pre.hidden = !x; salvar(); })), pre, h('div.campo.larga', null, h('span', null, 'Como fala'), modelo), h('div.fichas', null, prontos.map(([m, n]) => h('button', { type: 'button', onclick() { modelo.value = v.modelo = m; salvar(); } }, n)))),
+      return [cartao('Quem é lido', quem), cartao('Quando ler', h('div.campo.quebra', null, h('span', null, 'Comentários', h('small', null, 'Com uma palavra, só lê quem começar por ela.')), escolha('Quando ler', [['', 'Todos'], ['p', 'Só com uma palavra']], v.prefixo ? 'p' : '', x => { v.prefixo = x ? pre.value || '!falar' : ''; pre.value = v.prefixo; pre.hidden = !x; salvar(); })), pre, h('div.campo.larga', null, h('span', null, 'Como fala'), modelo), h('div.fichas', null, prontos.map(([m, n]) => h('button', { type: 'button', onclick() { modelo.value = v.modelo = m; salvar(); } }, n)))),
         cartao('Ritmo', faixa('Tamanho máximo', v, 'max_letras', 20, 300, 10, x => x + ' letras', 'O que passar disso é cortado no fim de uma palavra.'), faixa('Espera entre falas da mesma pessoa', v, 'espera_pessoa', 0, 120, 5, x => x ? x + ' s' : 'sem espera', 'Evita que uma pessoa só tome a voz.'), faixa('Quantas esperam na fila', v, 'max_fila', 1, 20, 1, x => String(x), 'Com a fila cheia, os comentários novos não são lidos.'))];
     },
     filtros() {
