@@ -55,16 +55,23 @@ const METAL = { ouro: [[[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53
 const num = n => n.toLocaleString('pt-BR');
 /* as letras nascem no primeiro uso: aí a fonte escolhida já está pronta */
 export const algarismos = (G, metal, larg) => G.alg ||= (() => { const [c, b] = METAL[metal], l = [...num(G.m)].map(x => letra(x, 330, G.fonte, c, b)), W = l.reduce((q, i) => q + i._w, 0); return { l, W, k: Math.min(.82, larg / W) }; })();
-/* cada algarismo cai com peso; depois passa uma onda leve por eles */
-export function cair(T, s, G, t, em, y, { metal, larg = 900, al = 1, passo = .13, some = 0, pronto = false }) {
-  if (t < em) return; const { g } = T, A = algarismos(G, metal, larg); let x = X - A.W * A.k / 2;
+/* quando os algarismos começam a cair para o último bater em "bate"; é também onde o contador para */
+const PASSO = .13; export const queda = (G, bate) => bate - .26 - (num(G.m).length - 1) * PASSO;
+/* o número inteiro crava de uma vez em "bate", descendo de onde o contador estava */
+export function cravar(T, G, t, bate, y, { metal, larg = 960, al = 1, some = 0, de = y }) {
+  const q = vai(t, bate - .2, bate); if (!q) return; const { g } = T, A = algarismos(G, metal, larg), u = t - bate, am = u < 0 ? 0 : Math.exp(-u * 7) * Math.sin(u * 22) * .16, K = passa(1.9, 1, q * q); if (u > 0) T.brilho(X, y, 480, '#ffb52e', .35 * al * vai(u, 0, .4));
+  let x = -A.W * A.k / 2; A.l.forEach((c, i) => { const cx = x + c._w * A.k / 2, onda = u > 1.2 ? Math.max(0, Math.sin((u - 1.2) * 3.4 - i * .6)) : 0; x += c._w * A.k; g.save(); g.globalAlpha = al * lim(q * 1.8); g.translate(X, passa(de, y, q * q) - onda * 12 - ent3(some) * 260); g.scale(K * (1 + am), K * (1 - am)); g.translate(cx, 0); g.scale(A.k, A.k); g.drawImage(c, -c.width / 2, -c.height / 2); const br = (u > 0 ? Math.exp(-u * 4) * .8 : 0) + onda ** 6 * .28; if (br > .03) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * lim(br); g.drawImage(c, -c.width / 2, -c.height / 2); } g.restore(); });
+}
+/* cada algarismo cai com peso, e o último bate no instante "bate"; depois passa uma onda leve por eles */
+export function cair(T, s, G, t, bate, y, { metal, larg = 900, al = 1, passo = PASSO, some = 0, pronto = false }) {
+  const em = queda(G, bate); if (t < em) return; const { g } = T, A = algarismos(G, metal, larg); let x = X - A.W * A.k / 2;
   A.l.forEach((c, i) => { const w = c._w * A.k, cx = x + w / 2, q = pronto ? 1 : vai(t, em + i * passo, em + i * passo + .26); x += w; if (!q) return; const u = t - em - i * passo - .26, am = pronto || u < 0 ? 0 : Math.exp(-u * 8) * Math.sin(u * 24) * .2, onda = t - em > 1.6 ? Math.max(0, Math.sin((t - em - 1.6) * 3.4 - i * .6)) : 0, k = A.k * passa(2.8, 1, q * q);
     g.save(); g.globalAlpha = al * lim(q * 1.6); g.translate(cx, y - onda * 12 - ent3(some) * 260); g.scale(k * (1 + am + onda * .03), k * (1 - am + onda * .03)); g.drawImage(c, -c.width / 2, -c.height / 2); const br = (u > 0 ? Math.exp(-u * 6) * .8 : 0) * (pronto ? 0 : 1) + onda ** 6 * .28; if (br > .03) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * lim(br); g.drawImage(c, -c.width / 2, -c.height / 2); } g.restore();
-    if (!pronto) G.uma('cai' + i, em + i * passo + .26, () => { if (c._w < 90) return; s.mudo || Som.efeito('msnumero', G.caiu = (G.caiu ?? -1) + 1); T.treme = Math.max(T.treme, (6 + G.n * 4) * s.tremor); T.anel(cx, y + 60, 190 + G.n * 30, G.cores[i % 3], 14, .5, 0, .3); for (let j = 0; j < 9 * s.q; j++) T.por({ x: cx + R(-50, 50), y: y + 70, vx: R(-420, 420), vy: -R(60, 380), cor: G.cores[j % 3], risco: .05, r: R(2, 5), v: R(.3, .6), g: 1100 }); }); });
+    if (!pronto) G.uma('cai' + i, em + i * passo + .26, () => { if (c._w < 90) return; s.mudo || Som.efeito('msnumero', 10 - A.l.slice(i + 1).filter(q => q._w >= 90).length); T.treme = Math.max(T.treme, (6 + G.n * 4) * s.tremor); T.anel(cx, y + 60, 190 + G.n * 30, G.cores[i % 3], 14, .5, 0, .3); for (let j = 0; j < 9 * s.q; j++) T.por({ x: cx + R(-50, 50), y: y + 70, vx: R(-420, 420), vy: -R(60, 380), cor: G.cores[j % 3], risco: .05, r: R(2, 5), v: R(.3, .6), g: 1100 }); }); });
 }
-/* o contador que sobe até o número */
+/* o contador que sobe até o número; o som dele começa e acaba junto */
 export function contador(g, G, t, de, ate, y, tam = 130) {
-  if (t < de || t >= ate) return; const p = vai(t, de, ate), v = Math.round(G.m * (p * p * (3 - 2 * p))), tx = num(v); g.save(); g.globalAlpha = vai(t, de, de + .3); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${tam * (1 + p * .12)}px ${G.fonte}`; const W = g.measureText(tx).width, k = Math.min(1, 900 / W); g.translate(X, y); g.scale(k, k); g.lineWidth = tam * .13; g.strokeStyle = '#0b0716'; g.strokeText(tx, 0, 0); g.fillStyle = '#ffffff'; g.fillText(tx, 0, 0); g.restore();
+  G.uma('conta', de, () => { G.mudo || Som.efeito('msconta', [ate - de, G.m < 1e5 ? 10 : 15]); }); if (t < de || t >= ate) return; const p = vai(t, de, ate), v = Math.max(1, Math.round(G.m * (p * p * (3 - 2 * p)))), tx = num(v); g.save(); g.globalAlpha = vai(t, de - .03, de + .06); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${tam * (1 + p * .12)}px ${G.fonte}`; const W = g.measureText(tx).width, k = Math.min(1, 900 / W); g.translate(X, y); g.scale(k, k); g.lineWidth = tam * .13; g.strokeStyle = '#0b0716'; g.strokeText(tx, 0, 0); g.fillStyle = '#ffffff'; g.fillText(tx, 0, 0); g.restore();
 }
 /* pontos de luz que pousam e escrevem o número; p de 0 a 1 */
 export function escrever(g, G, metal, y, p, { larg = 940, de, al = 1, cores = ['#ffd25a', '#ffffff'] }) { const A = algarismos(G, metal, larg); G.pts ||= alvos(A.l, A.k, 0); soma(g, () => G.pts.forEach(([px, py], i) => { const q = sai3(vai(p, acaso(i) * .45, .5 + acaso(i + 9) * .5)); if (!q) return; const [ox, oy] = de(i, q); ponto(g, passa(ox, px, q), passa(oy, py + y, q), 5 + acaso(i + 3) * 6 + (1 - q) * 6, cores[i % 5 ? 0 : 1], al * lim(q * 2)); })); }

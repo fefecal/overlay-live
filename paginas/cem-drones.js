@@ -55,7 +55,7 @@ export const drones = {
         soma(g, () => { for (let k = 0; k < (l ? l.length : 44); k++) { let dx, dy; if (l) { [dx, dy] = l[k]; dx *= 112; dy *= 112; } else { const a = k / 44 * TAU, r = 100 + acaso(k + i) * 60; dx = Math.cos(a) * r; dy = Math.sin(a) * r; } const px = x + dx * abre, py = y + dy * abre + v * v * 34; ponto(g, px, py, 13 * (1 - v * .3), cor, op); ponto(g, px, py, 4, '#ffffff', op); } }); }
       s.uma('fogo' + i, em, () => s.mudo || Som.efeito('gxfogo', i)); }
     /* o enxame */
-    const solido = vai(f, 2.1, 2.9) * (1 - vai(t, APICE - .5, APICE - .1)) + vai(t, APICE + .7, APICE + 1.5), H = G.formas;
+    const solido = vai(f, 1.95, 2.4) * (1 - vai(t, APICE - .5, APICE - .1)) + vai(t, APICE + .7, APICE + 1.5), H = G.formas;
     let n = 0; while (n + 1 < H.length && t >= H[n + 1][0]) n++;
     const [t0, para, cor] = H[n], de = n ? H[n - 1][1] : para, cde = n ? H[n - 1][2] : cor, dur = n === 6 ? 1.15 : .7;
     soma(g, () => { for (let i = 0; i < N; i++) {
@@ -76,7 +76,7 @@ export const drones = {
     /* sons e batidas */
     s.uma('ceu', .02, () => s.mudo || Som.efeito('gxceu', BOOM));
     s.uma('voa', .7, () => s.mudo || Som.efeito('gxenxame'));
-    [2.45, 3.55, 4.65].forEach((q, i) => s.uma('passo' + i, q + .25, () => { T.treme = (8 + i * 6) * s.tremor; s.mudo || (Som.efeito('gxenxame'), Som.efeito('gxpasso', i)); }));
+    [2.45, 3.55, 4.65].forEach((q, i) => { s.uma('voo' + i, q, () => s.mudo || Som.efeito('gxenxame')); /* o golpe espera os drones terminarem de escrever */ s.uma('passo' + i, q + .8, () => { T.treme = (8 + i * 6) * s.tremor; s.mudo || Som.efeito('gxpasso', i); }); });
     s.uma('sobe', 5.4, () => s.mudo || Som.efeito('gxsobe', BOOM - 5.4));
     s.uma('boom', BOOM, () => { T.cx = X; T.cy = 430; T.corClarao = '#fff4cc'; T.clarao = 1.3 * s.clarao; T.treme = 52 * s.tremor; for (let i = 0; i < 6; i++) T.anel(X, 430, 380 + i * 120, ['#fff3c4', '#ffcf4a', C[0], '#9db8ff'][i % 4], 40 - i * 3, 1.5, i * .11); T.estouro(X, 430, 190 * s.q, ['#ffffff', '#ffcf4a', C[0], '#6ad0ff'], 1800); s.mudo || Som.efeito('gxboom'); });
     s.uma('ouro', BOOM + 2.4, () => { T.treme = 24 * s.tremor; for (let i = 0; i < 3; i++) T.anel(X, 610, 520 + i * 90, i % 2 ? '#ffffff' : '#ffcf4a', 22, 1.1, i * .1, .35); T.papeis(120, 930, 60 * s.q, ['#ffcf4a', C[0], '#ffffff'], 1500, .5); T.papeis(960, 930, 60 * s.q, ['#ffcf4a', C[0], '#ffffff'], 1500, .5); s.mudo || Som.efeito('gxouro'); });

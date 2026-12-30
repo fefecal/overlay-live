@@ -3,7 +3,7 @@
 import { lim, vai, passa, sai3, ent3, mola, R, luz } from './emocao.js';
 import { ceu } from './cenas-reais.js';
 import * as Som from './som-cena.js';
-import { X, TAU, meio, tela, coracao3d, asas, mini, deLado, estrelas, cair, contador, escrever, assinatura, fogos, fogoCor, caminhoCor, acaso, soma, ponto, coroa } from './marcos-partes.js';
+import { cravar, queda, X, TAU, meio, tela, coracao3d, asas, mini, deLado, estrelas, cair, contador, escrever, assinatura, fogos, fogoCor, caminhoCor, acaso, soma, ponto, coroa } from './marcos-partes.js';
 const RUBI = ['#ff2d6f', '#ffb3cd', '#ffcf4a'], FESTA = ['#ff2d6f', '#ffcf4a', '#ff8cc6', '#c06cff'], toca = (s, n, d) => s.mudo || Som.efeito(n, d);
 /* os sons da cena, cada um no instante do seu golpe */
 const sons = (s, G, l) => l.forEach(([em, n, d], i) => G.uma('som' + i, em, () => toca(s, n, d)));
@@ -24,9 +24,9 @@ const mil = { B: 2.4, dura: 6.5, quadro(T, s, G, dt) {
   if (abre < 1) { soma(g, () => { g.lineCap = 'round'; for (let j = 0; j < 9; j++) { const h = j / 9, r = 60 + h ** 1.3 * 380; g.globalAlpha = .16 * al * (1 - abre) * vai(t, .2, .9); g.strokeStyle = j % 2 ? '#ff8cc6' : '#ffd9a0'; g.lineWidth = 5; g.beginPath(); g.ellipse(X + Math.sin(t * 2 + h * 5) * 22, 760 - h * 700, r, r * .2, 0, G.vento * 1.3 + j, G.vento * 1.3 + j + 3.6); g.stroke(); } }); funil(false); }
   ondas(g, G, t, dt, X, y); const nasce = sai3(vai(t, .5, B)), k = passa(70, 400, u < 0 ? ent3(nasce) * .8 : passa(.8, 1, mola(vai(u, 0, .5)))) * (1 + bat * .12), volta = u < 0 ? G.vento * .22 : 0; if (u >= 0) G.para ||= G.vento * .22; const resta = u < 0 ? volta : Math.round(G.para * 2) / 2 + (G.para - Math.round(G.para * 2) / 2) * (1 - sai3(vai(u, 0, .6))) + Math.sin(u * 1.5) * .035 * vai(u, .6, 1.2);
   coracao3d(g, X, passa(720, y, sai3(vai(t, .5, B - .2))) - ent3(some) * 160, k, resta, { al: al * vai(t, .5, .8), luz: bat * .22 }); if (abre < 1) funil(true);
-  contador(g, G, t, .6, B, 725); cair(T, s, G, t, B + .1, 725, { metal: 'curtidas', al, some, larg: 800 }); assinatura(g, s, G, t, B + .9, 850, al);
+  contador(g, G, t, .3, queda(G, B), 725); cair(T, s, G, t, B, 725, { metal: 'curtidas', al, some, larg: 800 }); assinatura(g, s, G, t, B + .4, 850, al);
   G.uma('chega', B, () => { T.cx = X; T.cy = y; T.corClarao = '#ff9ec4'; T.clarao = .55 * s.clarao; T.treme = 26 * s.tremor; chuvisco(T, X, y, 46 * s.q, 1150); T.estouro(X, y, 60 * s.q, RUBI, 1100); toca(s, 'msgolpe', 2); });
-  sons(s, G, [[.3, 'mssobe', B - .3], [.5, 'msenche', B - .5], [B + .1, 'msfundo', fim - B - .7]]);
+  sons(s, G, [[.3, 'mssobe', B - .3], [B + .1, 'msfundo', fim - B - .7]]);
   for (const [i, q] of [0, .38, 1.5, 1.88, 3, 3.38].entries()) G.uma('tum' + i, B + q, () => { onda(G, 420 + (i % 2) * 80, i % 2 ? '#ffcf4a' : '#ff5b90', 22, .95); T.treme = Math.max(T.treme, 9 * s.tremor); toca(s, 'mscoracao', i % 2 ? .65 : 1); });
   [[.8, 210, 190], [1.35, 880, 170], [2, 170, 420], [2.6, 920, 400], [3.1, 540, 110]].forEach(([d, x, yy], i) => G.uma('fogo' + i, B + d, () => { fogoCor(T, x, yy, 440, [FESTA[i % 4], '#ffffff'], s.q); toca(s, 'msfogo', i); }));
 } };
@@ -50,10 +50,10 @@ const dezmil = { B: 3.4, dura: 9, quadro(T, s, G, dt) {
     /* dois cordões de corações dão a volta por trás */
     for (let i = 0; i < 26; i++) { const q = mola(vai(u, .7 + i * .025, 1.4 + i * .025)), a = i / 26 * TAU + t * .4, r = (330 + 16 * Math.sin(t * 3 + i)) * q * (1 + bat * .06), tam = 58 * q; g.save(); g.globalAlpha = al * .95; g.translate(X + 16 * Math.sin(a) ** 3 / 17 * r * 1.2, y + sobe - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17 * r * .92); if (tam > 1) g.drawImage(mini('cor', 0, 90), -tam / 2, -tam / 2, tam, tam); g.restore(); }
     coracao3d(g, X, y + sobe, TAM * (1 + bat * .11 + .2 * Math.exp(-u * 5)), volta, { al, luz: .8 * Math.exp(-u * 3.5) + bat * .2 }); }
-  contador(g, G, t, .5, B, 745, 140); cair(T, s, G, t, B + .6, 745, { metal: 'ouro', al, some, larg: 900 }); assinatura(g, s, G, t, B + 1.7, 878, al);
+  contador(g, G, t, .5, queda(G, B), 745, 140); cair(T, s, G, t, B, 745, { metal: 'ouro', al, some, larg: 900 }); assinatura(g, s, G, t, B + .9, 878, al);
   G.uma('junta', B, () => { T.cx = X; T.cy = 360; T.corClarao = '#ffc4d8'; T.clarao = .95 * s.clarao; T.treme = 44 * s.tremor; onda(G, 640, '#ffffff', 34, 1.1); onda(G, 520, '#ff5b90', 28, 1.2, .12); onda(G, 420, '#ffcf4a', 22, 1.2, .24); chuvisco(T, X, 360, 60 * s.q, 1350); T.estouro(X, 360, 110 * s.q, RUBI, 1500); toca(s, 'msgolpe', 3); });
-  G.uma('asas', B + .6, () => { T.anel(X, y, 640, '#ffffff', 26, 1); toca(s, 'msasas'); }); for (const [i, q] of [1.5, 1.88, 3, 3.38, 4.5].entries()) G.uma('tum' + i, B + q, () => { onda(G, 460, i % 2 ? '#ffcf4a' : '#ff5b90', 20, 1); toca(s, 'mscoracao', i % 2 ? .65 : 1); });
-  sons(s, G, [[.02, 'gxceu', 2], [1.9, 'mssobe', B - 1.9], [B + .1, 'msfundo', fim - B - .9], [fim - .8, 'gxfim']]); fogos(T, s, G, B + 1.3, .55, 7, FESTA, i => toca(s, 'msfogo', i), true); if (u > .8 && !some && s.k % 7 === 0) T.chuva(1, mini('cor', deLado(s.k), 90));
+  G.uma('asas', B + .6, () => { T.anel(X, y, 640, '#ffffff', 26, 1); toca(s, 'msasas', 1); }); for (const [i, q] of [1.5, 1.88, 3, 3.38, 4.5].entries()) G.uma('tum' + i, B + q, () => { onda(G, 460, i % 2 ? '#ffcf4a' : '#ff5b90', 20, 1); toca(s, 'mscoracao', i % 2 ? .65 : 1); });
+  sons(s, G, [[.02, 'mscama', B], [1.9, 'mssobe', B - 1.9], [B + .1, 'msfundo', fim - B - .9], [fim - .8, 'gxfim']]); fogos(T, s, G, B + 1.3, .55, 7, FESTA, i => toca(s, 'msfogo', i), true); if (u > .8 && !some && s.k % 7 === 0) T.chuva(1, mini('cor', deLado(s.k), 90));
 } };
 
 /* ---------- 100.000 ---------- */
@@ -78,11 +78,10 @@ const cemmil = { BOOM: 6.4, dura: 13, quadro(T, s, G, dt) {
   if (f > 0) { const vem = mola(vai(f, .05, .95)), y = 335 + Math.sin(t * 1.6) * 11 - ent3(some) * 700, volta = 2 * (1 - sai3(vai(f, .05, 1.8))) + Math.sin(t * 1.2) * .035;
     asas(g, X, y + 50, 900, mola(vai(f, .3, 1.5)), t, { ouro: true, al, ritmo: 2 }); coracao3d(g, X, y, 430 * vem * (1 + bat * .1), volta, { al, luz: .8 * Math.exp(-f * 2) + bat * .2 });
     const c = mola(vai(f, 1.2, 2.1)); if (c > 0) { g.save(); g.globalAlpha = al; g.translate(X, passa(-160, y - 212 - bat * 14, c)); g.rotate(Math.sin(t * 1.5) * .04); g.drawImage(G.coroa ||= coroa(), -108, -61, 216, 122); g.restore(); }
-    const S = vai(f, 1.7, 2.2); if (S < 1) escrever(g, G, 'ouro', 700, vai(f, .15, 1.8), { al: al * (1 - S), cores: ['#ffcf4a', '#ffd9e6'], de: i => { const a = acaso(i + 7) * TAU, r = 60 + acaso(i + 11) * 620 * sai3(vai(f, 0, .7)); return [X + Math.cos(a) * r, y0 + Math.sin(a) * r * .8]; } });
-    if (S) { T.brilho(X, 700, 480, '#ffb52e', .35 * al * S); cair(T, s, G, t, Z + 1.7, 700, { metal: 'ouro', larg: 960, al: al * S, some, pronto: true }); }
-    G.uma('ouro', Z + 2, () => { T.cx = X; T.cy = 700; T.treme = 28 * s.tremor; for (let i = 0; i < 4; i++) T.anel(X, 700, 480 + i * 90, i % 2 ? '#ffffff' : '#ffcf4a', 24, 1, i * .1, .35); toca(s, 'msgolpe', 2); }); mar(g, t, mola(vai(f, .5, 1.9)) * (1 - ent3(some)), al, bat); assinatura(g, s, G, t, Z + 2.2, 815, al);
+    const S = vai(f, 1.4, 1.9); if (S < 1) escrever(g, G, 'ouro', 700, vai(f, .1, 1.5), { al: al * (1 - S), cores: ['#ffcf4a', '#ffd9e6'], de: i => { const a = acaso(i + 7) * TAU, r = 60 + acaso(i + 11) * 620 * sai3(vai(f, 0, .7)); return [X + Math.cos(a) * r, y0 + Math.sin(a) * r * .8]; } });
+    G.uma('ouro', Z, () => { for (let i = 0; i < 4; i++) T.anel(X, 700, 480 + i * 90, i % 2 ? '#ffffff' : '#ffcf4a', 24, 1, i * .1, .35); }); mar(g, t, mola(vai(f, .5, 1.9)) * (1 - ent3(some)), al, bat); assinatura(g, s, G, t, Z + .9, 815, al);
     for (const [i, q] of [.8, 1.18, 2.3, 2.68, 3.8, 4.18, 5.3].entries()) G.uma('tum' + i, Z + q, () => { onda(G, 520, i % 2 ? '#ffcf4a' : '#ff5b90', 20, 1.1); toca(s, 'mscoracao', i % 2 ? .65 : 1); }); }
-  contador(g, G, t, .7, Z - .5, 790, 130);
-  sons(s, G, [[.02, 'gxceu', Z], [2.4, 'mssobe', Z - 2.4], [Z + .1, 'msfundo', fim - Z - 1.1], [Z + .3, 'msasas'], [Z + 1.28, 'mscoroa'], [fim - 1, 'gxfim']]); fogos(T, s, G, Z + 2.4, .5, 8, FESTA, i => toca(s, 'msfogo', i), true); if (f > 2 && !some && s.k % 5 === 0) T.chuva(1, s.k % 2 ? mini('cor', deLado(s.k), 90) : undefined);
+  contador(g, G, t, .7, Z - .2, 790, 130); cravar(T, G, t, Z, 700, { metal: 'ouro', al, some, de: 790 });
+  sons(s, G, [[.02, 'mscama', Z], [Z - 2.4, 'mssobe', 2.4], [Z + .1, 'msfundo', fim - Z - 1.1], [Z + .35, 'msasas', 1], [Z + 1.28, 'mscoroa'], [fim - 1, 'gxfim']]); fogos(T, s, G, Z + 2.4, .5, 8, FESTA, i => toca(s, 'msfogo', i), true); if (f > 2 && !some && s.k % 5 === 0) T.chuva(1, s.k % 2 ? mini('cor', deLado(s.k), 90) : undefined);
 } };
 export const CURTIR = { 1000: mil, 10000: dezmil, 100000: cemmil }, CORES_CURTIR = m => m === 1000 ? ['#ff2d6f', '#ffb3cd', '#ffcf4a'] : ['#ff5b90', '#ffe2ec', '#ffcf4a'];
