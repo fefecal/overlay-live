@@ -9,7 +9,7 @@
 - Letras em `paginas/fontes/`: licença OFL.
 - `WebView2Loader.dll`: carregador do WebView2, da Microsoft, embutido sem mudança (licença do WebView2 SDK).
 - [bzip2](https://github.com/trifectatechfoundation/bzip2-rs), [tar](https://github.com/alexcrichton/tar-rs) e [zip](https://github.com/zip-rs/zip2): abrem os pacotes das vozes de IA (MIT ou Apache-2.0; o zip, MIT).
-- `Modo leve.exe`: [GPUI](https://crates.io/crates/gpui) 0.3.0, da Zed Industries (Apache-2.0), com os desenhos para a placa de vídeo em `leve/shaders/`. O campo de texto em `leve/src/campo.rs` parte do exemplo `input.rs` do GPUI, mudado aqui. As outras peças dele têm licenças MIT, Apache-2.0, BSD, Zlib, Unicode ou CC0.
+- Janela do Modo leve, dentro do `Overlay Live.exe`: [GPUI](https://crates.io/crates/gpui) 0.3.0, da Zed Industries (Apache-2.0), com os desenhos para a placa de vídeo em `leve/shaders/`. O campo de texto em `leve/src/campo.rs` parte do exemplo `input.rs` do GPUI, mudado aqui. As outras peças dele têm licenças MIT, Apache-2.0, BSD, Zlib, Unicode ou CC0.
 - Ícones: [Lucide](https://lucide.dev) (ISC).
 
 ## Vozes de IA, que não vêm no app

@@ -1,6 +1,6 @@
 [package]
 name = "leve"
-version = "4.49.0"
+version = "0.1.0"
 edition = "2024"
 description = "A janela do modo leve do Overlay Live, em GPUI"
 
@@ -25,13 +25,3 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Proc
 # Só para ver e testar a janela fora do Windows.
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["x11"] }
-
-[build-dependencies]
-winresource = "0.1"
-
-[profile.release]
-opt-level = "s"
-lto = "thin"
-codegen-units = 4
-strip = true
-panic = "abort"

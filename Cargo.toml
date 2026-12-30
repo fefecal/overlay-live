@@ -1,6 +1,6 @@
 [package]
 name = "overlay-live"
-version = "4.49.0"
+version = "4.50.0"
 edition = "2024"
 description = "Overlays do TikTok LIVE em um único link local para o OBS"
 
@@ -29,6 +29,8 @@ tiny-skia = { version = "0.11", default-features = false, features = ["std", "si
 ab_glyph = "0.2"
 
 [target.'cfg(windows)'.dependencies]
+# A janela do modo leve, em GPUI. Fora do Windows, `leve/` abre sozinha.
+leve = { path = "leve" }
 tao = "0.38"
 wry = "0.58"
 tray-icon = "0.29"
