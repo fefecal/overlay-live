@@ -5,6 +5,7 @@ import { drones } from './cem-drones.js';
 import { vulcao } from './cem-vulcao.js';
 import { hexa, lim, vai, passa, sai3, ent3, mola, R } from './emocao.js';
 import * as Som from './som-cena.js';
+import { ensaiar } from './ensaio.js';
 import { mais } from './marcos-mais.js';
 export const GRANDES = { 100000: { dura: 21 }, 10000: { dura: 10.6 }, 1000: { dura: 6.6 }, 100: { dura: 3.6 } }, MARCOS_GRANDES = [100, 1000, 10000, 100000];
 /* o marco grande que esta subida atravessou, se a pessoa deixou esse marco ligado */
@@ -22,13 +23,15 @@ const orbita = { nome: 'Em órbita', frase: 'Os presentes giram em volta do núm
 const coracao = { nome: 'Coração', frase: 'Tudo apaga, o coração bate e os algarismos caem um a um', som: () => Som.mil(), quadro: (...a) => mil(...a), prepara(G, s, fonte) { G.im = [...'1000'].map(x => letra(x, 330, fonte, [[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604')); } };
 const M = mais({ letra, raio, escurece: (...a) => escurece(...a), dura: m => GRANDES[m].dura, X, Y });
 /* 100.000 usa o desenho de cem-mil.js, que tem o próprio relógio e a própria lista de momentos */
-const grande = cena => ({ nome: cena.nome, frase: cena.frase, som() {}, prepara(G, s, fonte) { const S = G.s = { ...s, fonte, t: 0, x: 0, k: 0, mudo: G.mudo, cm: null, feito: new Set(), uma(id, em, f) { if (S.t >= em && !S.feito.has(id)) { S.feito.add(id); f(); } } }; cena.prepara(S); }, quadro(T, s, G, dt) { const S = G.s; S.t = G.t; S.k++; S.pulso = s.pulso; cena.quadro(T, S, G.t, dt); } });
+const grande = cena => ({ nome: cena.nome, frase: cena.frase, som() {}, prepara(G, s, fonte) { const S = G.s = { ...s, fonte, t: 0, x: 0, k: 0, mudo: G.mudo, cm: null, feito: new Set(), uma(id, em, f) { if (S.t >= em && !S.feito.has(id)) { S.feito.add(id); G.ouvidos?.has(id) ? Som.semSom(f) : f(); } } }; cena.prepara(S); }, quadro(T, s, G, dt) { const S = G.s; S.t = G.t; S.k++; S.pulso = s.pulso; cena.quadro(T, S, G.t, dt); } });
 /* as animações de cada marco; a primeira é a que vale quando nada foi escolhido */
 export const CENAS_COMBO = { 100: { orbita, ...M[100] }, 1000: { coracao, ...M[1000] }, 10000: M[10000], 100000: { galaxia: grande(cemmil), drones: grande(drones), vulcao: grande(vulcao) } };
 /* 'variar' passa pelas três em ordem embaralhada, sem repetir a que acabou de sair */
 const ultima = {}; export const escolhaDoMarco = (m, id) => { const l = Object.keys(CENAS_COMBO[m]); if (id !== 'variar') return CENAS_COMBO[m][id] ? id : l[0]; const outras = l.filter(x => x !== ultima[m]); return ultima[m] = outras[Math.random() * outras.length | 0]; };
-export function comecar(s, m, fonte, mudo, id, cenas) {
-  const g = s.grande = { m, t: 0, feito: new Set(), mudo, id: escolhaDoMarco(m, id) }, c = g.cena = CENAS_COMBO[m][g.id]; g.uma = (id, em, f) => { if (g.t >= em && !g.feito.has(id)) { g.feito.add(id); f(); } }; c.prepara(g, s, fonte, cenas); if (!mudo) c.som();
+/* marca os sons da cena na placa de som antes de ela começar; daí em diante a imagem anda pelo som */
+export function musicar(T, s, G, sons = []) { if (G.mudo) return; G.ouvidos = new Set(); const la = { ...s, uma() {} }; sons.push(...ensaiar(T, G, durou(G), (V, E, dt) => G.cena.quadro(V, la, E, dt), G.ouvidos)); G.som = Som.partitura(sons); }
+export function comecar(T, s, m, fonte, mudo, id, cenas) {
+  const g = s.grande = { m, t: 0, feito: new Set(), mudo, id: escolhaDoMarco(m, id) }, c = g.cena = CENAS_COMBO[m][g.id]; g.uma = (id, em, f) => { if (g.t >= em && !g.feito.has(id)) { g.feito.add(id); g.ouvidos?.has(id) ? Som.semSom(f) : f(); } }; c.prepara(g, s, fonte, cenas); musicar(T, s, g, [[0, () => c.som()]]);
 }
 const cem = (T, s, G, dt) => {
   const { g } = T, t = G.t, c = [s.C[0], s.C[1], '#ffffff'], fim = GRANDES[100].dura, sai = vai(t, fim - .6, fim), junta = sai3(vai(t, 0, .6)), forte = 1 - sai; escurece(g, .8 * vai(t, 0, .3) * forte); T.brilho(X, Y, 430, c[0], (.3 + .5 * vai(t, .4, .7)) * forte);
@@ -57,4 +60,4 @@ const mil = (T, s, G) => {
 let noite; const escurece = (g, al) => { if (al < .01) return; if (!noite) { noite = document.createElement('canvas'); noite.width = noite.height = 256; const q = noite.getContext('2d'), d = q.createRadialGradient(128, 128, 0, 128, 128, 128); d.addColorStop(0, '#07060d'); d.addColorStop(.62, '#07060dd9'); d.addColorStop(1, '#07060d00'); q.fillStyle = d; q.fillRect(0, 0, 256, 256); } for (; al > 0; al -= 1) { g.globalAlpha = Math.min(1, al); g.drawImage(noite, -60, -100, 1200, 1100); } g.globalAlpha = 1; };
 /* desenha por cima da cena; devolve true enquanto dura */
 export const durou = G => G.dura || GRANDES[G.m].dura;
-export function desenhar(T, s, dt) { const G = s.grande; G.t += T.passou || dt; /* junto do som, mesmo se um quadro demorar */ G.cena.quadro(T, s, G, dt); if (G.t >= durou(G)) s.grande = null; return !!s.grande; }
+export function desenhar(T, s, dt) { const G = s.grande, passou = T.passou || dt; G.r = G.som ? G.som.relogio(G.r || 0, passou) : (G.r || 0) + passou; G.t = Math.max(0, G.r); /* junto do som, mesmo se um quadro demorar */ G.cena.quadro(T, s, G, dt); if (G.t >= durou(G)) s.grande = null; return !!s.grande; }

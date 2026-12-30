@@ -65,6 +65,9 @@ pub struct Alerta {
     /// Até quando nada entra por cima: a cena de um combo grande está passando.
     #[serde(skip)]
     pub protegido: u64,
+    /// Veio de um botão de teste: o próximo teste toma o lugar deste.
+    #[serde(skip)]
+    pub teste: bool,
 }
 
 /// Combos que ganham uma cena só deles, e quanto ela dura na página.
@@ -175,6 +178,15 @@ impl Fila {
             *parado = novo;
             self.furar(agora);
             return;
+        }
+        // Apertar testar de novo recomeça na hora, em vez de esperar a vez.
+        if novo.teste && !self.pausada {
+            self.espera.retain(|a| !a.teste);
+            if self.atual.as_ref().is_some_and(|a| a.teste) {
+                self.atual = Some(novo);
+                self.entrar(agora);
+                return;
+            }
         }
         self.espera.push_back(novo);
         self.avancar(agora);

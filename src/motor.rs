@@ -980,6 +980,7 @@ impl Motor {
                 tela.som.clone()
             },
             falta_tocar: true,
+            teste: e.teste,
             ..Default::default()
         };
         self.fila.por(alerta, agora);
@@ -1518,6 +1519,7 @@ impl Motor {
             texto: self.preencher(texto, e),
             duracao: u64::from(segundos.clamp(1, 60)) * 1_000,
             falta_tocar: som.is_some(),
+            teste: e.teste,
             volume: som
                 .as_ref()
                 .map_or(0, |(som, v)| self.volume_do_som(som, *v)),

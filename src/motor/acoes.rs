@@ -607,6 +607,7 @@ impl Motor {
                 som.clone()
             },
             falta_tocar: true,
+            teste: e.teste,
             ..Default::default()
         };
         self.fila.por(alerta, agora);

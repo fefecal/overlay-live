@@ -1,3 +1,4 @@
+import * as Som from './som-cena.js';
 import { criarSons, catalogoVozes, nomeVoz } from './eleven.js';
 import { comMenu, maisDe, botoesDe } from './menu.js';
 import { h, num, nomePresente } from './peca.js';
@@ -32,9 +33,9 @@ export function criarPaginas(k) {
   let soAqui = false; const calado = f => () => { soAqui = true; try { f(); } finally { soAqui = false; } }, dosAlertas = () => meus().filter(o => ['alerta', 'momento'].includes(o.tipo)).map(o => o.id);
   function palcoDeProva() {
     const m = meus().find(o => o.tipo === 'momento') || { tipo: 'momento', estilo: 'estadio', opcoes: {} }, v = faixaDe({ ...m, id: 'prova', opcoes: { ...m.opcoes, cena: 'auto', quais: 'tudo' } }, 'prova', { folga: 1, max: 2, live: false, som: true }); let tc, ts, n = 0, mudo;
-    const mostra = a => { v.peca?.receber({ t: 'alerta', v: a }); mudo || NoObs.mandar({ tipos: ['alerta', 'momento'], m: { t: 'alerta', v: a } }); };
+    const mostra = a => { v.peca?.receber({ t: 'alerta', v: a }); mudo || NoObs.mandar({ mudo: ajustes.volume > 0, tipos: ['alerta', 'momento'], m: { t: 'alerta', v: a } }); };
     const manda = (r, e, dura = r.dura) => { const a = { ...Exemplo.PESSOAS[e.p ?? Math.random() * 10 | 0], id: 'p' + ++n, quantidade: 1, ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: e.opcoes || { marcos: cfg.combo.ligado ? cfg.combo.marcos : [], sobe: cfg.combo.sobe, cenas: cfg.combo.cenas }, fim: Date.now() + dura * 1e3 }; mostra(a); return a; };
-    const parar = () => { mudo = soAqui; clearInterval(tc); clearTimeout(ts); };
+    const parar = () => { mudo = soAqui; clearInterval(tc); clearTimeout(ts); Som.calar(); /* testar de novo recomeça do zero, sem somar os sons */ };
     return { get tocou() { return n; },
       el: v.el, tocar(r, e) { parar(); v.acordar(); manda(r, e); v.solta?.(Math.max(12000, r.dura * 1e3 + 600)); /* com as prévias paradas, o teste vai até o fim da cena */ },
       presente(p, quantidade = 1, r) { const e = { tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade, moedas: p.moedas * quantidade }; r ||= regra(cfg, e); if (!r) return avisar('Esse presente está sem animação.'); this.tocar(r, e); },

@@ -10,7 +10,7 @@ const [, tipo, id] = location.pathname.split('/').map(decodeURIComponent), cena 
 const palco = document.getElementById('palco'), pecas = new Map(), estado = {}, conversa = [];
 let ws, pedido = '', lista = [], alerta = null, toca = 0, comSom = new Set(), limpa = false, quadro;
 // o motor diz quais overlays desta página fazem som, porque o mesmo pode estar aberto em outro link
-const estados = new Map(), estadoDe = id => { if (!estados.has(id)) estados.set(id, Object.create(estado, { toca: { get: () => limpa || !comSom.has(id) ? 0 : toca } })); return estados.get(id); };
+const calados = new Map(); /* testes que já tocam no painel passam mudos aqui */ const estados = new Map(), estadoDe = id => { if (!estados.has(id)) estados.set(id, Object.create(estado, { toca: { get: () => limpa || !comSom.has(id) || calados.has(id) ? 0 : toca } })); return estados.get(id); };
 
 function ajustar() {
   if (cena) { const deitada = innerWidth > innerHeight; quadro?.virar(deitada); palco.style.transform = `scale(${innerWidth / medidas(deitada)[0]})`; return; }
@@ -115,6 +115,7 @@ function provarPeca(id, p, v) {
   const meu = estadoDe(id), x = emProva.get(id) || { nomes: new Set(), eventos: [] }; emProva.set(id, x);
   const por = (n, valor) => { x.nomes.add(n); Object.defineProperty(meu, n, { value: valor, configurable: true }); p.receber({ t: 'parte', n, v: valor }); };
   const volta = (ms = 12200) => { clearTimeout(x.volta); x.volta = setTimeout(() => { emProva.delete(id); for (const n of x.nomes) delete meu[n]; for (const n of x.nomes) p.receber({ t: 'parte', n, v: estado[n] }); }, ms); };
+  if (v.mudo) { if (v.m?.t === 'alerta') v = { ...v, m: { ...v.m, v: { ...v.m.v, som: 'nenhum' } } }; else { clearTimeout(calados.get(id)); calados.set(id, setTimeout(() => calados.delete(id), DURA[tipoDe(id)] || 12200)); } }
   if (v.m?.t === 'alerta') { // o da live, se houver, volta quando o teste acaba
     clearTimeout(x.alerta); p.receber(v.m); x.alerta = setTimeout(() => p.receber({ t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;
   }

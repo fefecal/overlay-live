@@ -1,3 +1,4 @@
+import * as Som from './som-cena.js';
 import { h, num, curto, relogio, carregar, montar, opcoesDe, padroes, nomePresente } from './peca.js';
 import { FAMILIAS, APARENCIA, vestirPaleta } from './familias.js';
 import { estaAparte, qualAparte, nomeEstilo, vestirAparte, vestirTema, doTema } from './aparte.js';
@@ -69,12 +70,14 @@ function vestirTudo(k, paleta = 0, depois = () => {}) {
 /* leva a meta de teste até perto do fim ou até bater */
 const testarMeta = (o, quanto) => { const op = { ...padroes(MOD[o.tipo], o.estilo), ...o.opcoes }, g = op.meta && Metas.ler().find(x => x.id === op.meta); if (g) return Exemplo.provarMeta(g, quanto); const n = Exemplo.estado.numeros, m = calcular(n[op.conta], op.alvo, op.passo), ir = q => Exemplo.encher(op.conta, m.de + (m.alvo - m.de) * q); if (quanto >= 1 && !m.bateu) return Exemplo.encher(op.conta, m.alvo); if (!m.bateu && m.trecho < quanto) return ir(quanto); Exemplo.encher(op.conta, m.bateu ? m.alvo * .35 : m.de); setTimeout(() => m.bateu ? Exemplo.encher(op.conta, m.alvo * quanto) : ir(quanto), 700); };
 
+/* todo botão de teste para o som do teste anterior antes de recomeçar */
+document.addEventListener('click', e => { if (e.target.closest?.('.testes button, .combos button')) Som.calar(); }, true);
 /* ---------- Prévia: o mesmo código que roda no OBS ---------- */
 let vivas = new Set(); const vigia = new IntersectionObserver(l => l.forEach(e => { const v = e.target._previa; if (v) { v.visivel = e.isIntersecting; e.isIntersecting ? v.acordar() : v.dormir(); } }), { rootMargin: '80px' });
 const comSom = Object.create(Exemplo.estado, { toca: { get: () => ajustes.volume }, fonteDoSom: { value: Object.assign(id => bytesDoSom(id), { vm: id => tocar(id).catch(e => avisar(e?.message || 'O Voicemod não tocou esse som.')) }) } }); // só o palco de prova e o simulador tocam
 /* com n, a mesma amostra sai igual em toda prévia: o cartão de tema e a prévia grande mostram a mesma pessoa, presente e animação */
 const comSomDoSimulador = Object.create(comSom, { toca: { get: () => Live.toca ? ajustes.volume : 0 } });
-const comSomNoPalco = o => Object.create(comSom, { toca: { get: () => (NoObs.ligado || o.id === 'jg') && !Live.toca && (o.id === 'prova' ? meus.some(x => ['momento', 'alerta'].includes(x.tipo) && NoObs.noAr(x.id)) : o.id === 'jg' ? meus.some(x => x.tipo === o.tipo && NoObs.noAr(x.id)) : NoObs.noAr(o.id)) ? 0 : ajustes.volume } }); // o mesmo teste não toca aqui e no OBS
+const comSomNoPalco = o => Object.create(comSom, { toca: { get: () => o.id === 'jg' && !Live.toca && meus.some(x => x.tipo === o.tipo && NoObs.noAr(x.id)) ? 0 : ajustes.volume } }); // o teste toca aqui, junto da prévia, e a cópia no OBS vai muda
 const semJogo = Object.create(Exemplo.estado, { jogo: { value: null } }); // os cartões da página Jogos ficam sempre na amostra
 const amostra = (tipo, x = {}) => amostraDe(null, tipo, x), amostraDe = (n, tipo, x = {}) => { const r = k => n == null ? Math.random() * k | 0 : n % k, p = Exemplo.PESSOAS[r(10)], g = Exemplo.PRESENTES[[0, 2, 3, 4, 5][r(5)]], q = 1 + r(5); return { id: 'a' + Math.random(), tipo, ...p, ...(tipo === 'presente' && { presente: g.nome, imagem: g.imagem, quantidade: q, moedas: q * g.moedas }), ...x, get estilo() { return ORDEM[(n ?? vez) % ORDEM.length]; }, texto: '' }; };
 let vez = 0; const ORDEM = ['cometa', 'dragao', 'bau', 'portal', 'baleia', 'palco', 'estilhaco', 'tempestade', 'coroa', 'fenix', 'carta', 'dobra'];
@@ -242,7 +245,7 @@ function editor(o, novo) {
   for (const k in m.estilos) { const p = minisV[k] = previa(daMini(k), { folga: .86, live: false }); p.el.classList.add('cena', 'c-' + ajustes.fundo); tiras.append(minis[k] = h('button', { type: 'button', 'aria-pressed': k === o.estilo, onclick() { vestirTema(m, o, k); marcarMini(); mudou(); if (['alerta', 'momento'].includes(o.tipo)) v.laco(); montarForm(); } }, p.el, h('span', null, m.estilos[k].nome))); }
   marcarMini(); montarForm();
   const testes = { alerta: 1, momento: 1 }[o.tipo] && ({ alerta: [['Rosa', () => amostra('presente', { presente: 'Rose', imagem: Exemplo.PRESENTES[0].imagem, quantidade: 1, moedas: 1 })], ['Leão', () => amostra('presente', { presente: 'Lion', imagem: Exemplo.PRESENTES[5].imagem, quantidade: 1, moedas: 29999 })], ['Combo', 'combo'], ['Seguidor', () => amostra('seguir')]] }).alerta;
-  const noObs = x => { novo || NoObs.mandar({ ids: [o.id], ...x }); }, noFim = a => ({ t: 'alerta', v: { ...a, fim: Date.now() + 5200 } });
+  const noObs = x => { novo || NoObs.mandar({ ids: [o.id], mudo: !!m.testes && ajustes.volume > 0, ...x }); }, noFim = a => ({ t: 'alerta', v: { ...a, fim: Date.now() + 5200 } });
   const testar = i => { v.peca?.testar(i, () => amostra('presente')); noObs({ i, amostras: Array.from({ length: 12 }, () => amostra('presente')), partes: NoObs.partes(m.usa) }); }, dispara = (...x) => { const e = Exemplo.disparar(...x); noObs({ m: { t: 'evento', v: { soma: e.quantidade || 1, ...e, teste: true } } }); };
   const testaMeta = q => { testarMeta(o, q); const op = { ...padroes(m, o.estilo), ...o.opcoes }; if (!op.meta || !Metas.ler().some(x => x.id === op.meta)) noObs({ quase: { conta: op.conta, alvo: op.alvo, passo: op.passo, q }, m: { t: 'evento', v: { ...amostra('presente'), teste: true } } }); };
   let tc; const prova = f => { clearInterval(tc); const manda = a => { v.peca?.receber({ t: 'alerta', v: a }); noObs({ m: noFim(a) }); }; if (f !== 'combo') { v.laco(); clearInterval(tc); return manda(f()); } const a = amostra('presente', { presente: 'Rose', imagem: Exemplo.PRESENTES[0].imagem, quantidade: 1 }); v.laco(); let n = 0; tc = setInterval(() => { n += 3; manda({ ...a, quantidade: n, moedas: n }); if (n > 27) clearInterval(tc); }, 240); };

@@ -60,6 +60,6 @@ const curtidas = { chega: 2.4, quadro(T, s, G, dt) {
 /* monta o marco por cima de um alerta; o resto do motor trata como um marco grande */
 export function comecarSocial(s, a, fonte, mudo) {
   const m = a.quantidade, n = MARCOS.indexOf(m) + 1, seguir = a.tipo === 'seguir', milhao = m === 1000000, cena = milhao ? (seguir ? SEGUIR_MILHAO : CURTIR_MILHAO) : seguir ? SEGUIR[m] : m > 100 ? CURTIR[m] : curtidas, cores = milhao ? CORES_MILHAO[a.tipo] : seguir ? CORES_SEGUIR(m) : m > 100 ? CORES_CURTIR(m) : ['#ff2d6f', '#ff9ec4', '#ffd1e0'];
-  const G = s.grande = { m, t: 0, feito: new Set(), mudo, dura: cena.dura || DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); f(); } };
+  const G = s.grande = { m, t: 0, feito: new Set(), mudo, dura: cena.dura || DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); G.ouvidos?.has(id) ? Som.semSom(f) : f(); } };
   return G;
 }

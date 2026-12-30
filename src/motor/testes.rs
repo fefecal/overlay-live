@@ -2397,6 +2397,23 @@ fn testar_marco_mostra_sem_contar() {
 }
 
 #[test]
+fn testar_de_novo_recomeca_sem_fila() {
+    let mut m = com_marcos(json!({}));
+    let testar = |m: &mut Motor, marco: u32, agora: u64| {
+        let pedido = json!({"tipo": "seguir", "marco": marco, "escopo": "live"});
+        m.acao("marcos_testar", &pedido, agora).unwrap();
+        let a = m.fila.atual.clone().expect("teste");
+        (a.id, a.quantidade, a.fim)
+    };
+    let um = testar(&mut m, 1_000, 1_000);
+    let dois = testar(&mut m, 1_000, 2_000);
+    assert_ne!(um.0, dois.0);
+    assert_eq!(dois.2, um.2 + 1_000);
+    assert_eq!(testar(&mut m, 100, 3_000).1, 100);
+    assert!(m.fila.espera.is_empty());
+}
+
+#[test]
 fn variar_sorteia_uma_vez_por_combo_e_o_teste_traz_a_escolha() {
     let mut m = comunidade();
     let alertas = json!({"ativo": true,

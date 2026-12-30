@@ -20,7 +20,7 @@ export function versao() {
 /* Ao lado dos botões de teste: se eles também aparecem no OBS, e se a fonte está aberta lá. */
 export function testesNoObs(quais, novo) {
   const liga = h('input', { type: 'checkbox', checked: NoObs.ligado, 'aria-label': 'Mostrar os testes também no OBS', onchange: () => { NoObs.ligado = liga.checked; dizer(); } }), diz = h('small', { role: 'status' });
-  const dizer = () => { const t = !liga.checked ? 'Os testes aparecem só aqui.' : novo ? 'Adicione à sua tela para testar no OBS.' : quais().some(NoObs.noAr) ? 'Aberto no OBS agora. Não conta nos números da live.' : 'Nenhuma fonte aberta no OBS mostra este overlay agora.'; if (diz.textContent !== t) diz.textContent = t; };
+  const dizer = () => { const t = !liga.checked ? 'Os testes aparecem só aqui.' : novo ? 'Adicione à sua tela para testar no OBS.' : quais().some(NoObs.noAr) ? 'Aberto no OBS agora. Não conta nos números da live. O som do teste sai só por aqui.' : 'Nenhuma fonte aberta no OBS mostra este overlay agora.'; if (diz.textContent !== t) diz.textContent = t; };
   const e = h('div.no-obs', null, h('label.liga', null, liga, h('i.chave')), h('span', null, 'Testar também no OBS'), diz); let visto; dizer();
   const larga = NoObs.escutar(() => { if (e.isConnected) visto = true; else if (visto) return larga(); dizer(); }); return e;
 }

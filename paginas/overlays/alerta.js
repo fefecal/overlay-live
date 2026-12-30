@@ -24,7 +24,7 @@ export default {
   criar() { const t = new Tela(900 + 2 * M, 460 + 2 * M), n = h('div.lugar', null, t.el); t.el.className = 'fogo'; n._t = t; return n; }, largar(n) { n._t.largar(); },
   alerta(n, c, a) { const { o } = c; // mesmo id: o combo cresce no lugar
     const v = n.querySelector('.alerta:not(.sai)'); if (a && !a.saindo && v?.dataset.id === String(a.id)) return this.combo(n, c, v, a);
-    sair(n); if (!a || a.saindo || (o.quais === 'presente' && a.tipo !== 'presente') || (o.quais === 'outros' && a.tipo === 'presente')) return;
+    if (a && !a.saindo && v && c.toca) Som.calar(.05, a.id); sair(n); if (!a || a.saindo || (o.quais === 'presente' && a.tipo !== 'presente') || (o.quais === 'outros' && a.tipo === 'presente')) return;
     const e = h('div.alerta' + (o.moedas ? '' : '.sem-moedas') + (o.fotos ? '' : '.sem-foto') + (a.imagem && o.mimo ? '' : '.sem-mimo'), null,
       h('i.enfeite'), h('div.placa.caixa', null, h('span.cara', null, foto(a.nome, a.foto)), h('div.dados', null, h('b.nome.corta', null, h('span', null, a.nome)), h('span.acao.corta'), h('span.moedas')), h('span.mimo', null, a.imagem && o.mimo && imagem(a.imagem, 'img'), h('b.vezes'))));
     e.dataset.id = a.id; e._q = a.quantidade; const nv = a.nivel || (a.tipo === 'presente' ? nivel(a.moedas) : 2), som = c.toca && a.som !== 'nenhum', bate = parseFloat(o.ritmo) * 760; e.style.setProperty('--niv', 1 + (nv - 1) * .09); escrever(e, a); n.append(e); encaixa(e.querySelector('.nome'));
