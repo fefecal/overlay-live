@@ -2,7 +2,7 @@
 .f-bloco{flex-direction:column;gap:4px;width:340px;height:190px}.f-bloco svg{display:none}.f-bloco .val{font-size:92px;color:var(--cor)}.f-bloco .tit{font-size:32px;max-width:100%}
 .e-estadio.f-pilula{padding:0 24px 6px 0;gap:20px;justify-content:flex-start}.e-estadio.f-pilula svg{width:88px;height:100%;padding:24px 22px;background:var(--cor);fill:var(--fundo);margin-bottom:-6px}.e-estadio .val{font-size:58px}.e-estadio .tit{font-size:30px}.e-estadio.f-bloco .val{font-size:112px}
 .e-vidro.f-pilula{border-radius:99px}.e-vidro .val{font-weight:650}.e-vidro .tit{font-weight:500}
-.e-neon .val{text-shadow:0 0 20px var(--cor)}.e-neon svg{fill:var(--cor2);filter:drop-shadow(0 0 8px var(--cor2))}
+.e-neon .val{text-shadow:0 0 9px color-mix(in srgb,var(--cor) 60%,#0000)}.e-neon svg{fill:var(--cor2);filter:drop-shadow(0 0 8px var(--cor2))}
 .e-gala .val{font-size:52px;color:var(--cor)}.e-gala.f-bloco .val{font-size:96px}
 .e-impacto.numeros{width:364px;height:84px}.e-impacto.f-bloco{width:324px;height:174px}.e-impacto svg{fill:var(--cor2)}.e-impacto .val{font-size:36px}.e-impacto .tit{font-size:17px}.e-impacto.f-bloco .val{font-size:62px;color:var(--cor2)}.e-impacto.f-bloco .tit{font-size:22px}
 .e-pixel .val{font-size:66px}.e-pixel .tit{font-size:38px}.e-pixel.f-bloco .val{font-size:120px;line-height:.8}.e-limpo .val{font-size:54px}.e-limpo svg{filter:drop-shadow(0 2px 4px #000a)}

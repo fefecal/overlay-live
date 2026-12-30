@@ -1,4 +1,4 @@
-import { h, num, txt, trocarFoto } from '../peca.js';
+import { h, num, txt, trocarFoto, encherAos } from '../peca.js';
 import { estilos } from '../familias.js';
 import { soar } from '../jogada.js';
 /* Resposta do comando: o app não escreve no chat do TikTok, então a resposta aparece aqui, uma por vez. */
@@ -14,7 +14,7 @@ export default {
   pintar(n, c) { const e = c.o.amostra; if (!e) return; this.vestir(n, c, e); n.hidden = !e.texto; },
   vestir(n, { o }, e) {
     const conta = ['pontos', 'nivel'].includes(e.faz), b = n.querySelector('.trilho'), nv = n.querySelector('.nv'), P = n.querySelector('p'); trocarFoto(n, '.cara', e); txt(n, '.nome', e.nome); nv.textContent = e.titulo ? `${e.titulo}, nível ${e.nivel}` : e.nivel ? `Nível ${e.nivel}` : ''; nv.classList.toggle('ficha', !!e.cor_titulo); nv.style.background = e.cor_titulo || '';
-    P.textContent = e.texto.startsWith(e.nome) ? e.texto.slice(e.nome.length).replace(/^[,:]?\s*/, '').replace(/^./, x => x.toUpperCase()) : e.texto; P.className = e.texto.length > 74 ? 'longo' : ''; b.hidden = !conta || !o.barra || e.trecho == null; if (!b.hidden) b.firstChild.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${e.trecho})` }], { duration: 900, delay: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    P.textContent = e.texto.startsWith(e.nome) ? e.texto.slice(e.nome.length).replace(/^[,:]?\s*/, '').replace(/^./, x => x.toUpperCase()) : e.texto; P.className = e.texto.length > 74 ? 'longo' : ''; b.hidden = !conta || !o.barra || e.trecho == null; if (!b.hidden) { n.hidden = false; /* precisa estar na tela para medir os blocos */ encherAos(b.firstChild, 0, e.trecho, { duration: 900, delay: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }); }
   },
   proximo(n, c) {
     const e = n._fila.shift(), { o } = c; clearTimeout(n._x); if (!e) { n._ex = 0; return; } n._ex = 1; this.vestir(n, c, e);

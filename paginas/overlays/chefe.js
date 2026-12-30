@@ -1,4 +1,4 @@
-import { h, num, txt, trocarFoto } from '../peca.js';
+import { h, num, txt, trocarFoto, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { R } from '../emocao.js';
 import { brilhos, voar, pulo, subir, soar, festejar, M } from '../jogada.js';
@@ -15,7 +15,7 @@ export default {
   criar: ({ o }) => h('div.chefe.f-' + o.formato, null, h('div.lugar'), h('div.painel.caixa', null, h('div.cab', null, h('b.nome.corta'), h('span.nv'), h('b.tempo')), h('div.vida', null, h('span.perde'), h('span.cheio'), h('i'), h('b.pv'))), o.formato === 'arena' && h('ol.quem'), h('div.fecho', { hidden: true }, h('b'), h('span'))),
   pintar(n, c) {
     const j = vez(n, c, 'chefe', amostra); n.hidden = !j; if (!j) return; const [w, a] = T[c.o.formato], L = n.querySelector('.lugar'); brilhos(n, w, a); if (n._cara !== j.cara) { n._cara = j.cara; L.replaceChildren(desenhoDoChefe(j.cara)); } const b = L.firstChild, q = j.vida / j.vida_max;
-    txt(n, '.nome', j.nome); txt(n, '.nv', 'Nível ' + j.nivel); txt(n, '.pv', `${num(j.vida)} / ${num(j.vida_max)}`); n.querySelector('.cheio').style.transform = n.querySelector('.perde').style.transform = `scaleX(${q})`; b.classList.toggle('m1', q < .67); b.classList.toggle('m2', q < .34); const fur = j.furia && j.fase === 'vale';
+    txt(n, '.nome', j.nome); txt(n, '.nv', 'Nível ' + j.nivel); txt(n, '.pv', `${num(j.vida)} / ${num(j.vida_max)}`); encher(n.querySelector('.cheio'), q); encher(n.querySelector('.perde'), q); b.classList.toggle('m1', q < .67); b.classList.toggle('m2', q < .34); const fur = j.furia && j.fase === 'vale';
     if (fur && !n._fur && n._visto) { this.urro(n, c); } n._fur = fur; n._visto = 1; n.classList.toggle('furia', fur);
     const Q = n.querySelector('.quem'); if (Q) { const l = c.o.quem ? (j.top || []).slice(0, 3) : []; if (Q.children.length !== l.length) Q.replaceChildren(...l.map(() => h('li.placa.caixa', null, h('span.cara'), h('div', null, h('b.corta'), h('em'))))); l.forEach((p, i) => { trocarFoto(Q.children[i], '.cara', p); txt(Q.children[i], 'b', p.nome); txt(Q.children[i], 'em', num(p.dano)); }); }
     const fim = j.fase === 'fim'; if (fim && n._fim !== j.fim) { n._fim = j.fim; b.getAnimations().forEach(x => x.cancel()); n.querySelector('.fecho').hidden = true; j.venceu ? this.cai(n, c, j) : this.vence(n, c, j); } if (!fim && n._fim) { n._fim = 0; n.querySelector('.fecho').hidden = true; b.getAnimations().forEach(x => x.cancel()); b.animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.9,.3,1)' }); } contar(n, '.tempo', j);

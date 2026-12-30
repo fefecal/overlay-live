@@ -1,12 +1,12 @@
 /* O que os overlays de jogo têm em comum: qual estado mostrar, a chamada para entrar, o pódio e as amostras das prévias. */
-import { h, num, txt, trocarFoto, relogio } from './peca.js';
+import { h, num, txt, trocarFoto, relogio, encher } from './peca.js';
 import { pulo, festejar, soar, novoSegundo, M } from './jogada.js';
 /* o teste do painel, o jogo que está no ar ou, só no painel, uma amostra parada */
 export function vez(n, c, qual, amostra) { const j = c.estado.jogo; if (n._teste) return n._teste; if (j?.qual === qual && j.fase !== 'parado' && !(j.fase === 'fim' && Date.now() - j.fim > 15e3)) return j; return c.estado.painel || c.estado.demo ? n._am ||= amostra(c) : null; }
 export const pessoas = (c, q) => { const l = c.estado.top?.moedas || []; return Array.from({ length: q }, (_, i) => ({ ...(l[i % Math.max(1, l.length)] || { nome: 'Jogador', foto: '' }), usuario: 'a' + i })); };
 /* a entrada: a palavra grande, as vagas enchendo e o tempo */
 export const entrada = () => h('div.entrada', { hidden: true }, h('small', null, 'Para jogar, escreva no chat'), h('b.pal'), h('div.vagas', null, h('span.cheio')), h('div.pe', null, h('span.qtd'), h('b.falta')));
-export function pintarEntrada(n, j, q) { const e = n.querySelector('.entrada'), some = j.fase !== 'entrada'; if (e.hidden !== some) e.hidden = some; if (some) return; txt(e, '.pal', j.entra); txt(e, '.qtd', `${q} de ${j.vagas} vagas`); e.querySelector('.cheio').style.transform = `scaleX(${Math.min(1, q / j.vagas)})`; if (n._q !== undefined && q > n._q) pulo(e.querySelector('.qtd'), 1.15); n._q = q; txt(e, '.falta', relogio((j.fim - Date.now()) / 1e3)); }
+export function pintarEntrada(n, j, q) { const e = n.querySelector('.entrada'), some = j.fase !== 'entrada'; if (e.hidden !== some) e.hidden = some; if (some) return; txt(e, '.pal', j.entra); txt(e, '.qtd', `${q} de ${j.vagas} vagas`); encher(e.querySelector('.cheio'), q / j.vagas); if (n._q !== undefined && q > n._q) pulo(e.querySelector('.qtd'), 1.15); n._q = q; txt(e, '.falta', relogio((j.fim - Date.now()) / 1e3)); }
 /* 3, 2, 1, Vai! na largada */
 export const largada = () => h('div.larga', { hidden: true }, h('b'));
 export function pintarLargada(n, c, j) { const e = n.querySelector('.larga'), s = (j.inicio - Date.now()) / 1e3, t = j.fase !== 'vale' || s <= -1 ? '' : s > 0 ? String(Math.min(3, Math.ceil(s))) : 'Vai!'; if (e._t === t) return; e._t = t; e.hidden = !t; if (!t) return; e.firstChild.textContent = t; e.firstChild.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: .35 }, { transform: 'none' }], 380); soar(c, S => t === 'Vai!' ? S.impacto(3) : S.passo(6), 200); }

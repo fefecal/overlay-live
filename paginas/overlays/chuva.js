@@ -1,4 +1,4 @@
-import { h, num, foto } from '../peca.js';
+import { h, num, foto, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela } from '../emocao.js';
 import { meio, pulo, soar, festejar, novoSegundo, M } from '../jogada.js';
@@ -16,7 +16,7 @@ export default {
     for (; n._pegos < l.length; n._pegos++) { const p = l[n._pegos], li = ol.children[n._pegos % Math.max(1, lugares)]; if (!li) continue; li.replaceChildren(foto(p.nome, p.foto)); li.classList.add('tem'); pulo(li, 1.9, 420); const [x, y] = meio(n, li); n._t.estouro(x + M, y + M, 14, [o.cor, '#ffffff'], 380); n._t.rodar(); soar(c, S => S.passo(4 + n._pegos), 200); }
     if (!u.ativa && !n._acabou && !n.hidden) { n._acabou = true; n._cai = false; n.classList.add('fim'); n.querySelector('.tit').textContent = o.fim; n.querySelector('.vale').textContent = l.length ? l.length === 1 ? `${l[0].nome} pegou ${num(u.pontos)} pontos` : `${num(l.length)} pessoas pegaram ${num(u.pontos)} pontos` : 'Ninguém pegou desta vez'; n._k = ''; if (l.length) { festejar(n, W / 2 + M, A / 2 + M, [o.cor, o.cor2, '#ffffff'], .7); soar(c, S => S.impacto(4)); } clearTimeout(n._x); n._x = setTimeout(() => { n.classList.add('sai'); n._x = setTimeout(() => { n.hidden = true; }, 400); }, 4200); } this.segundo(n, c);
   },
-  segundo(n, c) { const u = n._teste || c.estado.chuva || {}; if (!u.ativa) return; const s = (u.fim - Date.now()) / 1e3; n.querySelector('.cheio').style.transform = `scaleX(${Math.max(0, Math.min(1, s * 1e3 / (u.fim - u.inicio)))})`; n.classList.toggle('acaba', s <= 5); if (s <= 5 && s > 0 && novoSegundo(n, s)) { pulo(n.querySelector('.pal'), 1.1); soar(c, S => S.tique(Math.ceil(s)), 200); } },
+  segundo(n, c) { const u = n._teste || c.estado.chuva || {}; if (!u.ativa) return; const s = (u.fim - Date.now()) / 1e3; encher(n.querySelector('.cheio'), s * 1e3 / (u.fim - u.inicio)); n.classList.toggle('acaba', s <= 5); if (s <= 5 && s > 0 && novoSegundo(n, s)) { pulo(n.querySelector('.pal'), 1.1); soar(c, S => S.tique(Math.ceil(s)), 200); } },
   testar(n, c, i) { const P = c.estado.top?.moedas || [], x = c.estado.chuva || {}; clearTimeout(n._tt); clearInterval(n._ti); clearTimeout(n._x); if (!i || !n._teste) n._teste = { ativa: true, inicio: Date.now(), fim: Date.now() + 9000, pontos: x.pontos || 50, vagas: 10, palavra: x.palavra || '!pegar', pegaram: [] }; const pega = () => { const p = P[n._teste?.pegaram.length]; if (p) { n._teste.pegaram.push(p); this.pintar(n, c); } }, fim = () => { clearInterval(n._ti); if (!n._teste) return; n._teste = { ...n._teste, ativa: false }; this.pintar(n, c); n._tt = setTimeout(() => { n._teste = null; }, 4700); }; this.pintar(n, c); if (i === 1) pega(); if (i === 2) { for (let q = 0; q < 6; q++) pega(); return fim(); } n._ti = setInterval(pega, 900); n._tt = setTimeout(fim, 6000); },
   largar(n) { clearTimeout(n._x); clearTimeout(n._tt); clearInterval(n._ti); n._cai = false; n._t.largar(); },
 };

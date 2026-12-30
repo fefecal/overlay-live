@@ -11,6 +11,34 @@ export const h = (tag, props, ...filhos) => {
   for (const k in props) k.startsWith('on') ? n.addEventListener(k.slice(2), props[k]) : k in n ? n[k] = props[k] : n.setAttribute(k, props[k]);
   n.append(...filhos.flat().filter(f => f != null && f !== false)); return n;
 };
+/* Barra que se completa: o desenho fica inteiro, do tamanho do trilho, e só aparece até o valor. Nada estica, nem na subida nem na descida.
+   No Fliperama e no Tático ela acende e apaga um bloco inteiro por vez; no Estádio a ponta é cortada na diagonal.
+   op.pe: de pé, enche de baixo para cima. op.liso: sem blocos nem corte. op.bloco: [menor, maior, vão] em px, para quem não é tema. */
+const BLOCOS = { 'e-pixel': [16, 28, 4], 'e-tatico': [8, 13, 3] };
+function moldeDaBarra(e, { pe, bloco } = {}) {
+  const tema = e.getRootNode().firstElementChild?.classList, r = bloco || (tema && Object.entries(BLOCOS).find(([k]) => tema.contains(k))?.[1]), torta = !pe && tema?.contains('e-estadio');
+  if (!r && !torta) return {}; const pai = e.parentElement, l = pe ? pai.clientHeight : pai.clientWidth, lado = pe ? 'height' : 'width';
+  if (l && e._l !== l) { e._l = l; e.style[lado] = ''; const L = pe ? e.offsetHeight : e.offsetWidth; e._n = 0; e._c = torta ? Math.min(40, e.offsetHeight * .46) / L * 100 : 0;
+    if (r) { let melhor = 1e9; for (let b = r[1]; b >= r[0]; b--) { const n = Math.floor((L + r[2]) / b), sobra = L + r[2] - n * b; if (n > 1 && sobra < melhor) { melhor = sobra; e._n = n; e._b = b; } } if (e._n) { e._t = e._n * e._b - r[2]; e.style[lado] = e._t + 'px'; e.style.setProperty('--bl', e._b + 'px'); e.style.setProperty('--vao', r[2] + 'px'); } } }
+  return { espera: !l, n: l && e._n, b: e._b, t: e._t, c: e._c };
+}
+const emBlocos = (q, n) => q <= 0 ? 0 : q >= 1 ? n : Math.min(n - 1, Math.max(1, Math.round(q * n)));
+function recorte(m, q, pe) {
+  q = Math.max(0, Math.min(1, q || 0)); if (m.c) { const x = q * 100; return `polygon(0% 0%, ${x}% 0%, ${q >= 1 ? 100 : Math.max(0, x - m.c)}% 100%, 0% 100%)`; }
+  const resto = m.n ? (q >= 1 ? 0 : m.t - emBlocos(q, m.n) * m.b + (q > 0 ? 1.5 : 0)) + 'px' : (1 - q) * 100 + '%'; return pe ? `inset(${resto} 0px 0px 0px round var(--re,0px))` : `inset(0px ${resto} 0px 0px round var(--re,0px))`;
+}
+export function encher(e, q, op = {}) {
+  if (!e) return; const m = op.liso ? {} : moldeDaBarra(e, op), c = recorte(m, q, op.pe); if (e._r === c) return;
+  /* ainda fora da página: não dá para medir os blocos; acerta sozinha quando aparecer */
+  if (m.espera) { e._q = [q, op]; if (!e._ro) { e._ro = new ResizeObserver(() => { if (e.parentElement?.clientWidth) { e._ro.disconnect(); e._ro = null; e._seco = 1; encher(e, ...e._q); } }); e._ro.observe(e.parentElement); } }
+  if (e._seco && !m.espera) { e._seco = 0; e.style.transitionDuration = '0s'; e.style.transitionDelay = '0s'; e._r = c; e.style.clipPath = c; e.offsetWidth; requestAnimationFrame(() => { e.style.transitionDuration = e.style.transitionDelay = ''; }); return; }
+  if (m.n && e._r) { const ja = (m.t - parseFloat(getComputedStyle(e).clipPath.replace(/^inset\(/, '').split(' ')[op.pe ? 0 : 1])) / m.b, k = Math.max(1, Math.round(Math.abs(emBlocos(Math.min(1, q || 0), m.n) - ja))); e.style.transitionTimingFunction = `steps(${k},start)`; e.style.transitionDuration = Math.max(160, Math.min(1000, k * 70)) + 'ms'; }
+  e._r = c; e.style.clipPath = c;
+}
+/* a mesma barra andando sozinha, de um valor a outro (tempo que acaba, nível que sobe) */
+export function encherAos(e, de, ate, tempo, op = {}) {
+  const m = moldeDaBarra(e, op); e.style.transition = 'none'; return e.animate([{ clipPath: recorte(m, de, op.pe) }, { clipPath: recorte(m, ate, op.pe) }], { ...tempo, ...m.n && { easing: `steps(${Math.max(1, Math.abs(emBlocos(ate, m.n) - emBlocos(de, m.n)))},end)` } });
+}
 export const num = n => Math.round(n || 0).toLocaleString('pt-BR');
 export const curto = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.0', '').replace('.', ',') + ' mil' : num(n);
 export const relogio = s => { s = Math.max(0, Math.ceil(s)); const p = n => String(n).padStart(2, '0'), H = s / 3600 | 0; return (H ? H + ':' + p((s / 60 | 0) % 60) : (s / 60 | 0)) + ':' + p(s % 60); };

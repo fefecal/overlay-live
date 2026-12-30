@@ -1,5 +1,5 @@
 /* Meta em cena: a meta deixa de ser barra e vira uma coisa que acontece. Cada presente mexe na cena; bater a meta é o desfecho dela. */
-import { h, curto, num, txt, imagem } from '../peca.js';
+import { h, curto, num, txt, imagem, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, hexa, lim, vai, sai3, ent3, mola, passa, R } from '../emocao.js';
 import { Conta, OPCOES_META, metaDe } from '../metas.js';
@@ -114,7 +114,7 @@ export default {
     if (m.bateuAgora) return this.festejar(n, c, m); if (!s.f) this.mostrar(n, o, m);
     if (m.ganhou) { n._g = (n._g || 0) + m.ganhou; n._gm = m.marco || n._gm; clearTimeout(n._gt); n._gt = setTimeout(() => { const g = n._g, k = n._gm; n._g = n._gm = 0; this.ganhar(n, c, g, k); }, 60); }
   },
-  mostrar(n, o, m) { const vida = CENAS[o.cena].vida, f = curto; const g = n._m0; txt(n, '.tit', g.titulo); txt(n, '.val', vida ? `${f(Math.max(0, m.alvo - m.v))} de vida` : `${f(m.v)} / ${f(m.alvo)}`); n.querySelector('.cheio').style.transform = `scaleX(${vida ? 1 - m.trecho : m.trecho})`; n.classList.toggle('vida', !!vida); txt(n, '.festa b', g.festa || o.festa); },
+  mostrar(n, o, m) { const vida = CENAS[o.cena].vida, f = curto; const g = n._m0; txt(n, '.tit', g.titulo); txt(n, '.val', vida ? `${f(Math.max(0, m.alvo - m.v))} de vida` : `${f(m.v)} / ${f(m.alvo)}`); encher(n.querySelector('.cheio'), vida ? 1 - m.trecho : m.trecho); n.classList.toggle('vida', !!vida); txt(n, '.festa b', g.festa || o.festa); },
   ganhar(n, c, g, marco) {
     const { o } = c, s = n._s, t = n._t; if (s.f || t.fim) return; const f = lim(g / n._m0.alvo * 9, .12), cx = CENAS[s.cena], C = [o.cor, o.cor2, '#ffffff'];
     const bate = () => { if (s.f || t.fim) return; const [x, y] = cx.alvo(s); s.lado = Math.random() < .5 ? -1 : 1; s.golpe = Math.min(1.2, s.golpe + .3 + f * .8); t.estouro(M + x, M + y, 12 + f * 40, C, 340 + f * 460); t.anel(M + x, M + y, 90 + f * 180, o.cor, 6 + f * 14, .5); if (f > .3) t.treme = 3 + f * 10; const e = h('b.mais', null, (cx.vida ? '−' : '+') + num(g)); e.style.left = x + s.lado * 60 + 'px'; e.style.top = y + 'px'; n.append(e); e.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.4)' }, { opacity: 1, transform: `translate(-50%,-80px) scale(${1 + f * .5})`, offset: .25 }, { opacity: 0, transform: 'translate(-50%,-160px) scale(1)' }], { duration: 1200, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => e.remove(); if (c.toca && o.som && f > .13) { Som.saida.volume = c.toca / 190; Som.passo(Math.round(s.alvo * 14)); } if (marco) { t.papeis(M + x, M + y, 40, C, 900); if (c.toca && o.som) Som.impacto(2); } };

@@ -10,7 +10,7 @@
 .corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .img{object-fit:contain}
 .trilho{position:relative;overflow:hidden;border-radius:var(--cantos);background:color-mix(in srgb,var(--texto) 18%,transparent)}
-.cheio{display:block;height:100%;background:var(--cor);transform-origin:0 0;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.cheio{display:block;height:100%;background:var(--cor);transition:clip-path .7s cubic-bezier(.2,.8,.2,1)}/* a barra se completa: encher(), em peca.js, mostra o desenho inteiro só até o valor. --re é a ponta arredondada de cada tema */.e-vidro,.e-holo,.e-filete{--re:99px}.e-neon{--re:9px}.e-limpo{--re:min(var(--cantos),99px)}
 
 /* Material de cada coleção. ::before é a textura, ::after é o que se move; os dois ficam atrás do conteúdo.
    Os movimentos andam em passos (steps), para o navegador redesenhar poucas vezes por segundo. */
@@ -65,7 +65,7 @@
 .e-pixel .caixa:not(.placa)::after,.e-pixel.caixa::after{content:"";background:repeating-linear-gradient(90deg,var(--cor) 0 12px,color-mix(in srgb,var(--cor) 38%,#000) 12px 24px) 0 0/calc(100% + 24px) 6px no-repeat,repeating-linear-gradient(90deg,var(--cor) 0 12px,color-mix(in srgb,var(--cor) 38%,#000) 12px 24px) -24px 100%/calc(100% + 24px) 6px no-repeat,repeating-linear-gradient(0deg,var(--cor) 0 12px,color-mix(in srgb,var(--cor) 38%,#000) 12px 24px) 0 0/6px calc(100% + 24px) no-repeat,repeating-linear-gradient(0deg,var(--cor) 0 12px,color-mix(in srgb,var(--cor) 38%,#000) 12px 24px) 100% -24px/6px calc(100% + 24px) no-repeat;animation:luzes .9s infinite steps(2)}
 .e-pixel .cara{border-radius:0;box-shadow:0 0 0 5px var(--cor)}
 .e-pixel .trilho{border-radius:0;box-shadow:inset 0 0 0 4px var(--texto);background:#0006;padding:4px}
-.e-pixel .cheio{transition-timing-function:steps(6);background:linear-gradient(180deg,#ffffff8c 0 30%,#0000 0 78%,#0004 0),repeating-linear-gradient(90deg,var(--cor) 0 18px,#0000 18px 22px)}
+.e-pixel .perde{-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,22px) - var(--vao,4px)),#0000 0 var(--bl,22px));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,22px) - var(--vao,4px)),#0000 0 var(--bl,22px))}.e-pixel .cheio{background:linear-gradient(180deg,#ffffff8c 0 30%,#0000 0 78%,#0004 0),var(--cor);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,22px) - var(--vao,4px)),#0000 0 var(--bl,22px));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,22px) - var(--vao,4px)),#0000 0 var(--bl,22px))}
 @keyframes luzes{to{background-position:-24px 0,0 100%,0 -24px,100% 0}}
 
 /* Cordel: papel com fibra, borda talhada em dentes e carimbo que treme como impressão à mão */
@@ -102,7 +102,7 @@
 .e-tatico .caixa::before,.e-tatico.caixa::before{content:"";clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--cor) 30%,#0000) 92%,var(--cor) 98%,#0000) -160px 0/160px 100% no-repeat,linear-gradient(color-mix(in srgb,var(--cor) 13%,#0000) 1px,#0000 1px) 0 0/22px 22px,linear-gradient(90deg,color-mix(in srgb,var(--cor) 13%,#0000) 1px,#0000 1px) 0 0/22px 22px,linear-gradient(180deg,color-mix(in srgb,var(--cor) 14%,#0000),#0000 60%),var(--f);animation:varredura 6s infinite linear steps(110)}
 .e-tatico .caixa::after,.e-tatico.caixa::after{content:"";--c:linear-gradient(var(--cor) 0 0);background:var(--c) 0 0/28px 3px,var(--c) 0 0/3px 28px,var(--c) 100% 100%/28px 3px,var(--c) 100% 100%/3px 28px,linear-gradient(45deg,#0000 calc(50% - 2px),var(--cor) 0 calc(50% + 1px),#0000 0) 100% 0/19px 19px,linear-gradient(45deg,#0000 calc(50% - 2px),var(--cor) 0 calc(50% + 1px),#0000 0) 0 100%/19px 19px,repeating-linear-gradient(90deg,color-mix(in srgb,var(--cor) 75%,#0000) 0 2px,#0000 2px 11px) 26px 0/calc(100% - 62px) 6px;background-repeat:no-repeat}
 .e-tatico .cara{border-radius:0;clip-path:polygon(0 0,82% 0,100% 18%,100% 100%,18% 100%,0 82%)}.e-tatico .foto{filter:saturate(.75) contrast(1.05)}
-.e-tatico .trilho{border-radius:0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--cor) 24%,#0000) 0 7px,#0000 7px 10px)}.e-tatico .cheio{background:repeating-linear-gradient(90deg,var(--cor) 0 7px,#0000 7px 10px)}
+.e-tatico .trilho{border-radius:0;background:color-mix(in srgb,var(--cor) 16%,#0000)}.e-tatico .perde{-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,10px) - var(--vao,3px)),#0000 0 var(--bl,10px));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,10px) - var(--vao,3px)),#0000 0 var(--bl,10px))}.e-tatico .cheio{background:var(--cor);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,10px) - var(--vao,3px)),#0000 0 var(--bl,10px));mask:repeating-linear-gradient(90deg,#000 0 calc(var(--bl,10px) - var(--vao,3px)),#0000 0 var(--bl,10px))}
 @keyframes varredura{0%{background-position:-160px 0,0 0,0 0,0 0,0 0}70%,100%{background-position:calc(100% + 170px) 0,0 0,0 0,0 0,0 0}}
 
 /* Sem fundo */
@@ -116,7 +116,7 @@
 
 /* Jogos: chamada para entrar, largada e pódio, iguais em todos */
 .entrada{position:absolute;inset:0;z-index:4;display:grid;align-content:center;justify-items:center;gap:calc(14px*var(--k));padding:0 9%;text-align:center}.entrada small{font-size:calc(34px*var(--k));line-height:var(--lh)}.entrada .pal{font-size:calc(104px*var(--k));line-height:1.05;color:var(--cor);animation:chama 1.8s infinite}.entrada .vagas{width:100%;height:20px;border-radius:min(var(--cantos),10px);overflow:hidden;background:color-mix(in srgb,var(--texto) 20%,transparent)}.entrada .pe{width:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:calc(30px*var(--k));white-space:nowrap}.entrada .falta{font-size:calc(44px*var(--k))}@keyframes chama{0%,55%,100%{transform:none}65%{transform:scale(1.06) rotate(-1.2deg)}75%{transform:scale(.99) rotate(.8deg)}85%{transform:none}}
-.larga{position:absolute;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none}.larga b{font-size:240px;line-height:1;color:var(--cor);-webkit-text-stroke:28px #0b0c12;paint-order:stroke fill}
+.larga{position:absolute;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none}.larga b{font-size:240px;line-height:1;color:var(--cor);-webkit-text-stroke:min(.16em,28px) #0b0c12;paint-order:stroke fill}
 .podio{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:0 7%;border-radius:inherit}.podio .pt{position:absolute;top:5%;left:4%;right:4%;text-align:center;font-size:calc(64px*var(--k));line-height:var(--lh);color:var(--cor)}.podio .pd{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:14px}.podio .pd>div{display:grid;justify-items:center;gap:8px;min-width:0}.podio .cara{width:120px;height:120px;font-size:56px;box-shadow:0 0 0 6px color-mix(in srgb,var(--texto) 80%,transparent)}.podio .l1 .cara{width:172px;height:172px;font-size:80px;box-shadow:0 0 0 9px var(--cor)}.podio .nome{max-width:100%;font-size:calc(32px*var(--k));line-height:var(--lh)}.podio .l1 .nome{font-size:calc(40px*var(--k))}.podio i{font-style:normal;display:grid;place-items:start center;width:100%;padding-top:14px;font-size:64px;line-height:1;color:var(--fundo);background:linear-gradient(#ffffff40,#0000 40%),var(--cor);border-radius:min(var(--cantos),14px) min(var(--cantos),14px) 0 0}.podio .l1 i{height:190px;font-size:92px}.podio .l2 i{height:128px;background:linear-gradient(#ffffff40,#0000 40%),color-mix(in srgb,var(--cor) 72%,var(--fundo))}.podio .l3 i{height:86px;background:linear-gradient(#ffffff40,#0000 40%),color-mix(in srgb,var(--cor) 52%,var(--fundo))}
 .pouco .tempo{color:#ff5a4f}
 .e-impacto:is(.corrida,.palavra,.quiz)>*,.e-impacto:is(.chefe,.arena) .caixa>*{--cor:var(--cor2)}
@@ -153,7 +153,7 @@
 
 /* Enxuto (rankings e presentes): o desenho sem caixa com a letra e as cores do tema. Sem caixa: o que separa do jogo é o contorno da letra. */
 .enx{--tinta:#0b0c10}
-.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:var(--lug);-webkit-text-stroke:7px var(--tinta);paint-order:stroke fill;text-shadow:0 3px 6px #0009}
+.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:var(--lug);-webkit-text-stroke:min(.16em,7px) var(--tinta);paint-order:stroke fill;text-shadow:0 3px 6px #0009}
 .enx .tit{color:var(--cor)}
 .enx .cara{box-shadow:0 0 0 4px var(--lug),0 0 0 7px var(--tinta),0 6px 12px #0008!important}
 .e-estadio.enx{--tinta:color-mix(in srgb,var(--fundo) 75%,#000)}
@@ -164,8 +164,8 @@
 .e-filete.enx .cara{box-shadow:0 0 0 2px var(--lug),0 0 0 5px var(--tinta),0 0 0 6px var(--lug),0 6px 12px #0008!important}
 .e-vidro.enx :is(.tit,.nome,.val,.nome-m,.val-m){-webkit-text-stroke:0;text-shadow:0 0 3px #0b0c10,0 2px 5px #000c,0 0 18px color-mix(in srgb,var(--cor) 55%,#0000)}
 .e-vidro.enx .cara{box-shadow:0 0 0 3px var(--lug),0 0 0 9px color-mix(in srgb,var(--cor2) 40%,#0000),0 0 22px var(--cor)!important}
-.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:#fff;-webkit-text-stroke:4px var(--tinta);text-shadow:0 0 6px var(--lug),0 0 16px var(--lug)}
-.e-neon.enx .tit{text-shadow:0 0 6px var(--cor),0 0 18px var(--cor)}
+.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){color:#fff;-webkit-text-stroke:4px var(--tinta);text-shadow:0 0 4px color-mix(in srgb,var(--lug) 60%,#0000),0 0 7px color-mix(in srgb,var(--lug) 60%,#0000)}
+.e-neon.enx .tit{text-shadow:0 0 4px color-mix(in srgb,var(--cor) 60%,#0000),0 0 8px color-mix(in srgb,var(--cor) 60%,#0000)}
 .e-neon.enx .cara{box-shadow:0 0 0 3px var(--lug),0 0 14px 3px var(--lug),inset 0 0 8px var(--lug)!important}
 .e-gala.enx .tit{font-style:italic}
 .e-gala.enx .cara{box-shadow:0 0 0 2px var(--lug),0 0 0 5px var(--tinta),0 0 0 6px var(--cor),0 0 0 9px var(--tinta),0 0 0 10px var(--cor)!important}
@@ -193,14 +193,14 @@
 .e-cordel.joia.enx .val-m,.e-holo.joia.enx .val-m{--lug:color-mix(in srgb,var(--cor) 40%,#fff)}
 
 /* Sem caixa: o que separa do jogo é o contorno das letras. */
-.semcx{--tinta:#0b0c10;-webkit-text-stroke:5px var(--tinta);paint-order:stroke fill;text-shadow:0 2px 5px #000b}
+.semcx{--tinta:#0b0c10;-webkit-text-stroke:min(.16em,5px) var(--tinta);paint-order:stroke fill;text-shadow:0 1px 3px #000a}
 .semcx.caixa,.semcx .caixa{background:none!important;border-color:transparent!important;box-shadow:none!important}
 .semcx.caixa::before,.semcx.caixa::after,.semcx .caixa::before,.semcx .caixa::after{display:none!important}
 .semcx svg{paint-order:normal}
 .e-cordel.semcx,.e-holo.semcx{--tinta:#1d130e;color:#fff6e6}.e-cordel.semcx *,.e-holo.semcx *{text-shadow:0 2px 5px #000b}
 .e-cordel.semcx,.e-cordel.semcx *,.e-holo.semcx,.e-holo.semcx *{-webkit-text-stroke-color:var(--tinta)}
 .e-cordel.semcx :is(.tit,.val,.onde,.alvo),.e-holo.semcx :is(.tit,.val,.onde,.alvo){color:color-mix(in srgb,var(--cor) 35%,#fff)}
-.e-neon.semcx{text-shadow:0 0 12px var(--cor)}
+.e-neon.semcx{text-shadow:0 0 5px color-mix(in srgb,var(--cor) 60%,#0000)}
 .e-cordel.semcx,.e-holo.semcx{--texto:#fff6e6}.e-estadio.semcx.redes .onde,.e-estadio.semcx.placar .val{-webkit-text-stroke:0;text-shadow:none}
 
 /* o brilho da coroa: um piscar lento, bem abaixo de 3 por segundo */
@@ -223,19 +223,23 @@
 /* Contorno na medida da letra: espessura fixa comia o miolo das letras pequenas e finas e dobrava com a sombra do tema. */
 .enx :is(.tit,.nome,.val,.nome-m,.val-m),.enx :is(.tit,.nome,.val,.nome-m,.val-m) *{-webkit-text-stroke-width:min(.13em,7px)}
 .semcx,.semcx *{-webkit-text-stroke-width:min(.11em,5px)}
+/* Letra escura em cima de etiqueta colorida: já tem apoio, então fica lisa. O contorno e a sombra herdados do tema fechavam o miolo (a etiqueta "Lenda" do nível). */
+.peca :is(.inicial,.titulo,.grau,.fo,.lug,.le,.moedas,.casa.tem b,.feito .q,.diga .pal,.dentro .fo,.tres b,.degrau,.podio i,.c1,.disco em,.carta em,.c1 em,.c2 em,.selo-r .txt),.peca.f-fila .pos,.e-impacto.chat .msg,.e-impacto.chat .msg *,.peca .selo-r .txt *{-webkit-text-stroke:0!important;text-shadow:none!important}
+/* papel e película sem caixa: a cor de destaque é escura e sumia no contorno; clareia junto com o resto das letras */
+.semcx:is(.e-cordel,.e-holo) :is(.entrada .pal,.vs,.tempo,.falta,.quantos,.fala b,.dizer .nome,.resposta .nome,.cab .nome,.quem em,.cha,.perto em,.pos,.val-m,.val-m *){color:color-mix(in srgb,var(--cor) 35%,#fff)!important}.semcx.tarja:is(.e-cordel,.e-holo) .palavra .cha,.semcx.palavra.tarja:is(.e-cordel,.e-holo) .cha{color:var(--tgc)!important}.e-holo .fala b{-webkit-text-stroke-color:#fff}
 .e-impacto.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:.09em .09em 0 var(--cor)}.e-impacto.enx .tit{text-shadow:.09em .09em 0 var(--cor2)}
 .e-pixel.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:.1em .1em 0 #000}
 .e-cordel.enx .tit{text-shadow:.09em .09em 0 var(--cor)}
-.e-magma.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 .08em .22em #000c,0 0 .35em color-mix(in srgb,var(--cor) 70%,#0000)}
-.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 0 .2em var(--lug),0 0 .5em color-mix(in srgb,var(--lug) 60%,#0000)}
-.e-neon.enx .tit{text-shadow:0 0 .2em var(--cor),0 0 .55em var(--cor)}
+.e-magma.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 .06em .16em #000c,0 0 .26em color-mix(in srgb,var(--cor) 45%,#0000)}
+.e-neon.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:0 0 .1em color-mix(in srgb,var(--lug) 70%,#0000),0 0 .3em color-mix(in srgb,var(--lug) 45%,#0000)}
+.e-neon.enx .tit{text-shadow:0 0 .1em color-mix(in srgb,var(--cor) 70%,#0000),0 0 .3em color-mix(in srgb,var(--cor) 45%,#0000)}
 
 /* Tarja do tema: o material de cada tema só do tamanho das letras, para o enxuto continuar com a cara dele.
    --tg fundo, --tgh fundo do título, --tgb borda, --tgs sombra, --tgr cantos, --tgc cor do título, --tgi cor do nome, --tgv cor do número */
 .e-estadio.tarja{--tg:linear-gradient(180deg,#ffffff24,#0000 45%),repeating-linear-gradient(115deg,#ffffff0d 0 2px,#0000 2px 9px),color-mix(in srgb,var(--fundo) 94%,#0000);--tgh:linear-gradient(180deg,#ffffff55,#0000 55%),var(--cor);--tgb:0 solid #0000;--tgs:inset 0 -5px 0 var(--cor);--tghs:6px 6px 0 var(--cor2);--tgr:0px;--tgc:#0d1b2e;--tgi:var(--lug);--tgv:var(--cor);--tgclip:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
 .e-filete.tarja{--tg:linear-gradient(180deg,#ffffff14,#0000 50%),color-mix(in srgb,var(--fundo) 90%,#0000);--tgb:1px solid #ffffff1f;--tgs:inset 0 -3px 0 var(--cor),0 5px 14px #0007;--tgr:12px;--tgc:var(--cor);--tgi:var(--lug);--tgv:var(--cor)}
 .e-vidro.tarja{--tg:linear-gradient(110deg,color-mix(in srgb,var(--cor) 42%,#12162acc),color-mix(in srgb,var(--cor2) 48%,#12162acc));--tgb:1.5px solid #ffffff55;--tgs:inset 0 2px 1px #ffffff99,0 8px 22px #0006;--tgr:999px;--tgc:#fff;--tgi:#fff;--tgv:color-mix(in srgb,var(--cor) 55%,#fff)}
-.e-neon.tarja{--tg:color-mix(in srgb,var(--fundo) 90%,#0000);--tgb:3px solid color-mix(in srgb,var(--cor) 55%,#fff);--tgs:0 0 8px var(--cor),0 0 22px color-mix(in srgb,var(--cor) 60%,#0000),inset 0 0 0 3px var(--fundo),inset 0 0 0 4.5px var(--cor2),inset 0 0 12px var(--cor2);--tgr:14px;--tgc:color-mix(in srgb,var(--cor) 30%,#fff);--tgi:#fff;--tgv:var(--cor);--tgts:0 0 .3em var(--cor)}
+.e-neon.tarja{--tg:color-mix(in srgb,var(--fundo) 90%,#0000);--tgb:3px solid color-mix(in srgb,var(--cor) 55%,#fff);--tgs:0 0 8px var(--cor),0 0 22px color-mix(in srgb,var(--cor) 60%,#0000),inset 0 0 0 3px var(--fundo),inset 0 0 0 4.5px var(--cor2),inset 0 0 12px var(--cor2);--tgr:14px;--tgc:color-mix(in srgb,var(--cor) 30%,#fff);--tgi:#fff;--tgv:var(--cor);--tgts:0 0 .18em color-mix(in srgb,var(--cor) 55%,#0000)}
 .e-gala.tarja{--tg:linear-gradient(160deg,#ffffff20,#0000 35%,#0000 70%,#ffffff12),color-mix(in srgb,var(--fundo) 96%,#0000);--tgb:2px solid var(--cor);--tgs:inset 0 0 0 4px var(--fundo),inset 0 0 0 5px var(--cor2),0 8px 18px #0008;--tgr:0px;--tgc:var(--cor);--tgi:var(--texto);--tgv:var(--cor)}
 .e-impacto.tarja{--tg:radial-gradient(circle,#0002 30%,#0000 34%) 0 0/10px 10px,var(--cor);--tgb:5px solid var(--fundo);--tgs:-3px -3px 0 var(--cor2),7px 8px 0 var(--fundo);--tgr:14px;--tgc:#fff;--tgi:#fff;--tgv:var(--cor2);--tgts:.08em .08em 0 var(--fundo)}
 .e-pixel.tarja{--tg:repeating-linear-gradient(0deg,#00000045 0 3px,#0000 3px 6px),var(--fundo);--tgb:4px solid var(--cor);--tgs:0 0 0 4px #000,8px 8px 0 4px var(--cor2);--tgr:0px;--tgc:var(--cor);--tgi:#fff;--tgv:var(--cor);--tgts:.08em .08em 0 #000}
@@ -267,7 +271,7 @@
 .tarja:not(.e-limpo):not(.v-tema) :is(.item,.perg){flex-shrink:1;min-width:0;width:fit-content}
 .tarja:not(.e-limpo).placar .tit{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
 .tarja:not(.e-limpo).ranking.enx.f-podiolivre .nome{font-size:calc(27px*var(--k)*var(--cabe,1));padding-inline:14px}
-.tarja:not(.e-limpo).leilao .cab>div{flex:1;min-width:0}.tarja:not(.e-limpo).leilao .item{white-space:normal}
+.tarja:not(.e-limpo).leilao .cab>div{flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}.tarja:not(.e-limpo,.e-pixel).leilao .item{line-height:1.25}.tarja:not(.e-limpo).leilao .item{white-space:normal}
 
 /* com milhar o número cede espaço para o nome */
 .seq.grandao .vezes.vezes{font-size:62px}.seq.grandao .mimo{width:110px;height:110px}.seq.grandao .quadro{gap:16px;padding:0 12px}

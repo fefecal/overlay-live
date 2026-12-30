@@ -2779,3 +2779,25 @@ fn meta_da_live_espera_a_cena_do_combo_e_teste_nao_soma() {
     assert_eq!(m.fila.atual.as_ref().unwrap().combo, "c", "não corta o combo");
     assert_eq!(m.fila.espera[0].escopo, "meta");
 }
+
+#[test]
+fn fila_de_milhares_guarda_todos_e_mostra_so_o_comeco() {
+    let mut m = motor();
+    m.config.alertas.fila.max = 3_000.0;
+    m.ajustar_fila();
+    let mut chegou = std::time::Instant::now();
+    for i in 0..3_001 {
+        let mut e = presente(&format!("p{i}"), "Rose", 1, 1, true);
+        e.usuario = format!("u{i}");
+        m.evento(e, 1_000);
+        m.saidas();
+    }
+    assert_eq!(m.fila.espera.len(), 3_000);
+    let v = m.parte(Parte::Fila, 1_000);
+    assert_eq!(v["total"], 3_000);
+    assert_eq!(v["espera"].as_array().unwrap().len(), FILA_A_MOSTRA);
+    eprintln!("3001 alertas em {:?}", chegou.elapsed());
+    chegou = std::time::Instant::now();
+    m.fila.limpar(1_000);
+    assert!(m.fila.espera.is_empty(), "{:?}", chegou.elapsed());
+}

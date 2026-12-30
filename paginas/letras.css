@@ -2,20 +2,20 @@
 @font-face{font-family:Figtree;src:url(fontes/figtree.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:Onest;src:url(fontes/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Grenze;src:url(fontes/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Jersey 15";src:url(fontes/jersey-15.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Bowlby One";src:url(fontes/bowlby.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Jersey 15";src:url(fontes/jersey-15.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Bowlby One";src:url(fontes/bowlby.woff2) format("woff2");font-weight:400 900;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(fontes/barlow-condensed-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:"Chakra Petch";src:url(fontes/chakra-petch-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:Unbounded;src:url(fontes/unbounded-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:"Bodoni Moda";src:url(fontes/bodoni-moda-600.woff2) format("woff2");font-weight:600;font-display:swap}
 
-@font-face{font-family:Anton;src:url(fontes/anton.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Anton;src:url(fontes/anton.woff2) format("woff2");font-weight:400 900;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(fontes/jetbrains-mono-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
 @font-face{font-family:Syne;src:url(fontes/syne-700.woff2) format("woff2");font-weight:600 700;font-display:swap}
-@font-face{font-family:"Press Start 2P";src:url(fontes/press-start-2p.woff2) format("woff2");font-display:swap;size-adjust:68%}
-@font-face{font-family:"Pixelify Sans";src:url(fontes/pixelify-sans.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Bungee";src:url(fontes/bungee.woff2) format("woff2");font-display:swap;size-adjust:86%}
-@font-face{font-family:"Russo One";src:url(fontes/russo-one.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Lilita One";src:url(fontes/lilita-one.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Fredoka";src:url(fontes/fredoka.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Bebas Neue";src:url(fontes/bebas-neue.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Press Start 2P";src:url(fontes/press-start-2p.woff2) format("woff2");font-weight:400 900;font-display:swap;size-adjust:68%}
+@font-face{font-family:"Pixelify Sans";src:url(fontes/pixelify-sans.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Bungee";src:url(fontes/bungee.woff2) format("woff2");font-weight:400 900;font-display:swap;size-adjust:86%}
+@font-face{font-family:"Russo One";src:url(fontes/russo-one.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Lilita One";src:url(fontes/lilita-one.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Fredoka";src:url(fontes/fredoka.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Bebas Neue";src:url(fontes/bebas-neue.woff2) format("woff2");font-weight:400 900;font-display:swap}

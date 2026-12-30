@@ -1,4 +1,4 @@
-import { h, num, curto, txt, imagem } from '../peca.js';
+import { h, num, curto, txt, imagem, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela } from '../emocao.js';
 import { Conta, OPCOES_META, CONTAS, metaDe } from '../metas.js';
@@ -26,7 +26,7 @@ export default {
   },
   mostrar(n, { o }, g, m) {
     const f = curto; txt(n, '.tit', g.titulo); txt(n, '.val', o.porcento ? Math.floor(m.q * 100) + '%' : ['anel', 'termometro'].includes(o.formato) ? `${f(m.v)}\nde ${f(m.alvo)}` : `${f(m.v)} / ${f(m.alvo)}`); n.classList.toggle('bateu', m.bateu); n.classList.toggle('quase', m.q > .9 && !m.bateu);
-    n.style.setProperty('--q', m.q); n.style.setProperty('--volta', (o.corre ? 90 / o.corre : 0) + 's'); this.correr(n, m.bateu ? 2 : m.q > .9 ? 1.8 : 1); const c = n.querySelector('.cheio'); if (c) c.style.transform = o.formato === 'anel' ? '' : o.formato === 'termometro' ? `translateY(${(1 - m.q) * 100}%)` : `translateX(${(m.q - 1) * 100}%)`; n.querySelectorAll('.etapas i').forEach((e, i) => e.classList.toggle('sim', i < Math.floor(m.q * 10 + .001)));
+    n.style.setProperty('--q', m.q); n.style.setProperty('--volta', (o.corre ? 90 / o.corre : 0) + 's'); this.correr(n, m.bateu ? 2 : m.q > .9 ? 1.8 : 1); const c = n.querySelector('.cheio'); if (c && o.formato !== 'anel') encher(c, m.q, { pe: o.formato === 'termometro' }); n.querySelectorAll('.etapas i').forEach((e, i) => e.classList.toggle('sim', i < Math.floor(m.q * 10 + .001)));
     if (o.formato === 'marcos') { const p = g.premios ? g.premios.filter(x => x.em > 0 && x.em < 100) : String(o.marcas).split(',').map((texto, i) => ({ em: [25, 50, 75][i], texto: texto.trim() })).slice(0, 3), onde = x => g.premios ? 100 * (m.de + (m.alvo - m.de) * x.em / 100) / m.alvo : x.em, k = JSON.stringify([p, m.de, m.alvo]), cx = n.querySelector('.marcos'); if (n._mk !== k) { n._mk = k; cx.style.setProperty('--n', Math.max(3, p.length)); cx.replaceChildren(...p.map(x => h('div.marco', { style: `left:${onde(x)}%` }, h('i'), h('span.corta', null, x.texto)))); } cx.querySelectorAll('.marco').forEach((e, i) => e.classList.toggle('sim', m.q >= onde(p[i]) / 100 - .001)); }
   },
   /* as listras andam sem parar, como no poste de barbearia. Só o navegador as move, sem redesenhar; um presente as acelera por um instante */

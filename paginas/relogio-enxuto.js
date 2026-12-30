@@ -1,6 +1,6 @@
 /* Relógio enxuto: só o placar de quem somou, o tempo, a barra e a regra. A contagem nunca para de ser escrita,
    nem numa rajada de presentes: os algarismos rolam por cima do valor novo. */
-import { h, txt, num, trocarFoto, imagem } from './peca.js';
+import { h, txt, num, trocarFoto, imagem, encher } from './peca.js';
 import { moedinha } from './joias.js';
 export const MODELOS = [['tema', 'Do tema', null], ['filete', 'Filete', 'Onest'], ['branco', 'Branco', 'Russo One'], ['vidro', 'Placa', 'Fredoka'], ['led', 'Letreiro vermelho', 'Chakra Petch'], ['neon', 'Néon', 'Russo One'], ['ouro', 'Ouro', 'Bowlby One'], ['fogo', 'Brasa', 'Bebas Neue'], ['doce', 'Doce', 'Lilita One'], ['pixel', 'Fliperama', 'Press Start 2P']];
 export const TAM = () => [640, 300];
@@ -29,7 +29,7 @@ export function chegou(n, c, u, resta, dizer) {
 export function segundo(n, c, m, s) {
   if (!n._corre) escrever(n, s);
   /* a barra esvazia a cada minuto */
-  n.querySelector('.barra i').style.transform = `scaleX(${s > 0 ? ((Math.ceil(s) - 1) % 60 + 1) / 60 : 0})`;
+  encher(n.querySelector('.barra i'), s > 0 ? ((Math.ceil(s) - 1) % 60 + 1) / 60 : 0, n.classList.contains('m-pixel') ? { bloco: [10, 16, 3] } : {});
   const r = n.querySelector('.regra'), v = m.por?.moeda; r.hidden = c.o.rodape === false || !v; if (v) txt(r, 'span', `1 moeda = ${num(v)} ${v === 1 ? 'segundo' : 'segundos'}`);
 }
 export function largar(n) { clearInterval(n._tc); clearTimeout(n._av); }

@@ -1,4 +1,4 @@
-import { h, num, txt } from '../peca.js';
+import { h, num, txt, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, buscar, caixaPresente, hexa, lim, vai, sai3, ent3, mola, passa, nivel, R } from '../emocao.js';
 import { Conta, OPCOES_META, metaDe } from '../metas.js';
@@ -21,7 +21,7 @@ export default {
     const { o } = c, n = h('div.buraco', null, h('div.ceu'), o.barra && h('div.base.caixa', null, h('div.lin', null, h('span.tit.corta'), h('b.val')), h('div.trilho', null, h('i.cheio'))), h('div.festa', { hidden: true }, h('b'))), s = n._s = { conta: new Conta(), q: 0, golpe: 0, t: 0, vem: [], comeu: [], f: 0 }, t = n._t = new Tela(W + 2 * M, A + 2 * M, (g, dt) => this.quadro(n, c, g, dt)); t.borda = 110; t.calmo = .05; t.el.style.width = W + 2 * M + 'px'; t.el.style.height = A + 2 * M + 'px'; n.querySelector('.ceu').append(t.el); return n;
   },
   pintar(n, c) {
-    const { o } = c, s = n._s, g = metaDe(o, c.estado); if (!g) return; if (!o.meta) { g.modo = 'recomecar'; } if (n._soma) { g.valor += n._soma; if (g.pronta) g.pronta = null; } const m = s.conta.ler(g), k = o.cor + o.cor2; if (n._cor !== k) { n._cor = k; s.disco = disco(o.cor, o.cor2); } s.alvo = m.trecho; if (n._ja === undefined) { s.q = m.trecho; n._ja = 1; } txt(n, '.tit', g.titulo); txt(n, '.val', `${num(m.v)} / ${num(m.alvo)}`); const b = n.querySelector('.cheio'); if (b) b.style.transform = `scaleX(${m.trecho})`; if (m.bateuAgora) this.estourar(n, c); n._t.rodar();
+    const { o } = c, s = n._s, g = metaDe(o, c.estado); if (!g) return; if (!o.meta) { g.modo = 'recomecar'; } if (n._soma) { g.valor += n._soma; if (g.pronta) g.pronta = null; } const m = s.conta.ler(g), k = o.cor + o.cor2; if (n._cor !== k) { n._cor = k; s.disco = disco(o.cor, o.cor2); } s.alvo = m.trecho; if (n._ja === undefined) { s.q = m.trecho; n._ja = 1; } txt(n, '.tit', g.titulo); txt(n, '.val', `${num(m.v)} / ${num(m.alvo)}`); const b = n.querySelector('.cheio'); encher(b, m.trecho); if (m.bateuAgora) this.estourar(n, c); n._t.rodar();
   },
   async evento(n, c, e) { if (e.tipo !== 'presente') return; const im = await buscar(e.imagem) || caixaPresente, s = n._s, q = Math.min(6, Math.max(1, Math.ceil(Math.log2((e.quantidade || 1) + 1)))); if (n._t.fim) return; for (let i = 0; i < q && s.vem.length < 16; i++) s.vem.push({ im, t: -i * .16, a: R(6.283), r: R(300, 350), tam: 74 + nivel(e.moedas) * 14, gira: R(-3, 3), n: e.quantidade > 1 && !i ? '' : '' }); s.comeu.push(im); if (s.comeu.length > 12) s.comeu.shift(); n._t.rodar(); },
   /* 0 a 1,5 s encolhe; em ACENDE volta de uma vez; os presentes entram em órbita e, a partir de PUXA, caem um a um */

@@ -34,6 +34,8 @@ const REPETIR_EVENTO_MS: u64 = 300_000;
 const COMBO_MS: u64 = 8_000;
 /// Curtidas da mesma pessoa neste intervalo ficam numa linha só.
 const CURTIDAS_MS: u64 = 5_000;
+/// Quantos alertas à espera vão nos dados do painel, que mostra só o começo.
+const FILA_A_MOSTRA: usize = 20;
 const HISTORICO: usize = 60;
 const MAX_VISTOS: usize = 4_000;
 /// Letras da frase de um botão da mesa de sons.
@@ -436,10 +438,13 @@ impl Motor {
                     })
                 };
                 let atual = self.fila.atual.as_ref().filter(|a| !a.saindo);
-                let espera: Vec<Value> = self.fila.espera.iter().map(resumo).collect();
+                // A fila pode ter milhares: vai o começo dela e o total.
+                let espera: Vec<Value> =
+                    self.fila.espera.iter().take(FILA_A_MOSTRA).map(resumo).collect();
                 json!({
                     "pausada": self.fila.pausada, "muda": self.muda,
                     "limpa": self.limpa, "atual": atual.map(resumo), "espera": espera,
+                    "total": self.fila.espera.len(),
                 })
             }
             Parte::Roleta => self.parte_roleta_antiga(),
@@ -1918,7 +1923,7 @@ impl Motor {
     fn ajustar_fila(&mut self) {
         let fila = &self.config.alertas.fila;
         self.fila.ordem = fila.ordem;
-        self.fila.max = fila.max.clamp(0.0, 200.0) as usize;
+        self.fila.max = fila.max.clamp(0.0, 5_000.0) as usize;
         self.fila.fura = fila.fura.max(0.0) as u64;
         self.fila.pausa = (fila.pausa.clamp(0.0, 30.0) * 1_000.0) as u64;
     }
