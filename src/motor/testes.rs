@@ -816,6 +816,19 @@ fn com_telas() -> Motor {
 }
 
 #[test]
+fn presente_com_o_nome_da_tela_usa_a_regra_do_catalogo() {
+    let mut m = com_telas();
+    let mut a = m.config.alertas.clone();
+    let coroa = a.presentes["Lion"].clone();
+    a.presentes.insert("Tiny Diny".into(), coroa);
+    m.trocar_config("alertas", serde_json::to_value(a).unwrap(), 0)
+        .unwrap();
+    m.evento(presente("m", "Mini Dino", 1, 10, true), 0);
+    let a = m.fila.atual.as_ref().unwrap();
+    assert_eq!((&*a.estilo, &*a.presente), ("coroa", "Mini Dino"));
+}
+
+#[test]
 fn combo_sobe_de_faixa_e_comeca_a_animacao_maior() {
     let mut m = com_telas();
     m.evento(presente("c", "Rose", 5, 1, false), 0);

@@ -851,8 +851,12 @@ impl Motor {
         let alertas = &self.config.alertas;
         let evento = |nome: &str, tela: &Tela| tela.ligado.then(|| (nome.into(), tela.clone()));
         let (chave, tela) = match e.tipo {
-            Tipo::Presente => match alertas.presentes.get(&e.presente) {
-                Some(tela) => (e.presente.clone(), tela.clone()),
+            Tipo::Presente => match alertas
+                .presentes
+                .get_key_value(&e.presente)
+                .or_else(|| alertas.presentes.get_key_value(do_catalogo(&e.presente)?))
+            {
+                Some((nome, tela)) => (nome.clone(), tela.clone()),
                 None => {
                     let moedas = e.moedas.max(1) as f64;
                     let cabem = alertas.faixas.iter().filter(|f| f.de <= moedas);
@@ -2180,6 +2184,16 @@ fn minimo(regra: &Regra) -> (bool, u64, u32) {
 
 fn porcento(valor: u8, quanto: u8) -> u8 {
     (u32::from(valor) * u32::from(quanto.min(100)) / 100) as u8
+}
+
+/// O TikTok às vezes manda o nome da tela em vez do nome do catálogo. A página
+/// tem a mesma lista em regras.js.
+fn do_catalogo(presente: &str) -> Option<&'static str> {
+    match presente.to_lowercase().as_str() {
+        "mini dino" => Some("Tiny Diny"),
+        "mini lion" | "mini leão" => Some("Leon the Kitten"),
+        _ => None,
+    }
 }
 
 /// O que a página Alertas decide; o resto continua nas regras.

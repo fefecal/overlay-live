@@ -25,7 +25,7 @@ function estoura(T, s, x = X, y = Y) { // o clímax, igual em força para todas 
   for (let i = 0; i < [1, 1, 2, 3, 4][n - 1]; i++) T.anel(x, y, 240 + n * 75 + i * 70, i % 2 ? s.C[1] : s.C[0], 6 + n * 4, .55 + n * .07, i * .11); T.estouro(x, y, [12, 28, 60, 110, 160][n - 1] * q, c, 380 + n * 170); if (n > 2) T.moedas(x, y, [0, 0, 14, 34, 60][n - 1] * q, 800 + n * 90); if (n > 3) T.papeis(x, y, 60 * q, [...c, s.cor], 1250);
 }
 const inteiro = (T, s, t, o = {}) => T.figura(s.im, o.x ?? X, (o.y ?? Y) + solto(s, t), s.tam * (o.k ?? 1) * (1 + s.pulso * .22), { ...o, ang: (o.ang || 0) + s.pulso * .1 * (s.bate % 2 ? 1 : -1), branco: Math.max(o.branco || 0, s.pulso * .7) });
-/* o quebra-cabeça sem placa de vídeo */
+/* as cenas em 3D quando não há placa de vídeo */
 const antigas = {
   estilhaco: { nome: 'Estilhaço', frase: 'Os pedaços voltam, montam e explodem', quadro(T, s, t) {
     const N = 8, w = s.tam / N, { g } = T, im = s.im, iw = im.width / N, ia = im.height / N, k = s.tam / Math.max(im.width, im.height), lw = iw * k, la = ia * k; s.peca ||= Array.from({ length: N * N }, (_, i) => { const a = R(6.28); return { a, d: R(420, 780), g: R(-7, 7), at: R(.45), vx: Math.cos(a) * R(300, 900), vy: Math.sin(a) * R(300, 900) - 300, i: i % N, j: i / N | 0 }; }); const p = vai(t, 0, s.Ti);
@@ -33,6 +33,7 @@ const antigas = {
     raioSol(T, s, t); inteiro(T, s, t, { k: 1 + .3 * Math.exp(-(t - s.Ti) * 7), branco: 1 - vai(t, s.Ti, s.Ti + .5) });
   } },
 };
+const asGrandes = grandes({ cores, raioSol, inteiro, X, Y }); antigas.fenix = asGrandes.fenix; /* sem placa de vídeo, a fênix usa o desenho antigo */
 export const CENAS = {
   toque: { nome: 'Toque', frase: 'Rápida, para presente pequeno', quadro(T, s, t) {
     const e = mola(vai(t, s.Ti * .3, s.Ti * .3 + .55)), p = vai(t, 0, s.Ti); s.uma('sobe', 0, () => T.brasas(X, Y + 170, 60, 8 * s.q, cores(s)));
@@ -79,7 +80,7 @@ export const CENAS = {
     g.save(); g.globalAlpha = al; g.beginPath(); g.arc(X, y, rF, 0, 7); g.fillStyle = s.C[0]; g.fill(); g.clip(); if (s.foto) { const m = Math.min(s.foto.width, s.foto.height); g.drawImage(s.foto, (s.foto.width - m) / 2, (s.foto.height - m) / 2, m, m, X - rF, y - rF, rF * 2, rF * 2); } else { g.fillStyle = '#fff'; g.font = `800 ${rF}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((s.a.nome || '?')[0].toUpperCase(), X, y); } g.restore(); g.save(); g.globalAlpha = al; g.lineWidth = 10; g.strokeStyle = '#f4c95a'; g.beginPath(); g.arc(X, y, rF + 5, 0, 7); g.stroke(); g.restore();
     const topo = y - rF - s.tam * .17; if (t < s.Ti) { const a = -1.57 + ent3(p) * 18.85 + t, r = passa(480, rF + s.tam * .17, p), x = X + Math.cos(a) * r, yy = y + Math.sin(a) * r * passa(.55, 1, p); for (let i = 0; i < 2 + s.n / 2; i++) T.por({ x: x + R(-14, 14), y: yy + R(-14, 14), cor: c[i % 3], luz: 1, r: R(12, 34), encolhe: 1, v: R(.3, .8) }); T.figura(s.im, x, yy, s.tam * .42, { ang: t * 5 }); } else inteiro(T, s, t, { y: topo - s.x * 160, k: passa(.9, .52, mola(vai(t, s.Ti, s.Ti + .6))), al });
   }, centro: 300 },
-  ...novas({ cores, raioSol, inteiro, X, Y }), ...grandes({ cores, raioSol, inteiro, X, Y }),
+  ...novas({ cores, raioSol, inteiro, X, Y }), ...asGrandes,
   ...reais({ inteiro }), ...tres({ cores, raioSol, inteiro, X, Y }, () => CENAS, antigas),
 };
 const caraRedonda = im => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.beginPath(); g.arc(120, 120, 118, 0, 7); g.clip(); const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); g.beginPath(); g.arc(120, 120, 114, 0, 7); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); return c; };

@@ -1,16 +1,17 @@
 /* O leão em 3D: as malhas vêm de leao3d.js; aqui ficam o pelo, a juba ao vento, as pernas que dobram e as luzes da savana. */
 import { cenario } from './tres.js';
 export const leao = cenario({ nome: 'Leão', dados: () => import('./leao3d.js'),
-  unisV: 'uniform float boca, rugido, dorso, abana; uniform vec4 omb, joe, pat; uniform vec3 atraso, puxa; uniform mat4 vizinho;',
+  unisV: 'uniform float boca, rugido, sopro, dorso, abana; uniform vec4 omb, joe, pat; uniform vec3 atraso, puxa; uniform mat4 vizinho;',
   move: `
   if (b == 1) { vec3 c = vec3(0., -.12, -.12); mat3 r = gx(boca); q = r * (q - c) + c; k = r * k; }
   if (m == 5 && b < 2) { /* a juba é presa na raiz: só a ponta fica para trás quando a cabeça vira, e volta com ela */
-    float a = A * A * (3. - 2. * A); mat3 r = gy(atraso.x * a) * gx(atraso.y * a); q = r * q + puxa * a; k = r * k; q.xy += normalize(vX.xy + .0001) * a * rugido * .11; q.x += a * .016 * sin(t * 1.4 + vX.y * .9 - vX.z * .7); q.z += a * .012 * sin(t * 1.1 + vX.x * .8); }
+    float a = A * A * (3. - 2. * A); mat3 r = gy(atraso.x * a) * gx(atraso.y * a); q = r * q + puxa * a; k = r * k; q.xy += normalize(vX.xy + .0001) * a * rugido * .11; q.z -= a * sopro * .42; q.x += a * .016 * sin(t * 1.4 + vX.y * .9 - vX.z * .7); q.z += a * .012 * sin(t * 1.1 + vX.x * .8); }
   if (b < 2 && (m == 5 || m == 0)) { float w = clamp(smoothstep(-.42, -1.25, vX.z) * .75 + (m == 5 ? A * smoothstep(-.45, -1.35, vX.y) * .55 : 0.), 0., .8); q = mix(q, (vizinho * vec4(q, 1.)).xyz, w); k = mix(k, mat3(vizinho) * k, w); }
   if (b == 2 && m != 2 && m != 8 && m != 9 && m != 10) {
     if (m == 5 || q.y > -1.3) { float w = smoothstep(-1.45, -.45, q.y) * smoothstep(-1.75, -.55, q.z) * .75; q = mix(q, (vizinho * vec4(q, 1.)).xyz, w); k = mix(k, mat3(vizinho) * k, w); if (m == 5) { float a = A * A; q.x += atraso.x * a * .30; q.z += atraso.y * a * .25; q += puxa * a * .8; } }
     if (m != 5) { /* pernas: ombro, joelho e pata, com peso macio */
       bool fr = vX.z > -1.9; int i = (fr ? 0 : 2) + (vX.x > 0. ? 1 : 0); float w1 = smoothstep(-1.40, -1.95, vX.y) * max(smoothstep(.10, .22, abs(vX.x)), smoothstep(-1.92, -2.1, vX.y)), w2 = smoothstep(-2.28, -2.62, vX.y), w3 = smoothstep(-2.84, -3.02, vX.y), pz = fr ? -.95 : -2.75, jz = fr ? -.92 : -3.06, tz = fr ? -.84 : -2.98; vec3 c1 = vec3(q.x, -1.45, pz), c2 = vec3(q.x, -2.46, jz), c3 = vec3(q.x, -2.96, tz);
+      { float sobra = (1. - w1) * smoothstep(-1.40, -1.95, vX.y) * smoothstep(.45, 1.3, abs(fr ? .5 * (omb[0] + omb[1]) : .5 * (omb[2] + omb[3]))); q.y += sobra * .46; q.z -= sobra * .30 * smoothstep(-1.1, -.5, vX.z); } /* com as pernas esticadas no salto, a barriga encolhe junto */
       mat3 r3 = gx(pat[i] * w3), r2 = gx(joe[i] * w2), r1 = gx(omb[i] * w1); q = r3 * (q - c3) + c3; k = r3 * k; q = r2 * (q - c2) + c2; k = r2 * k; q = r1 * (q - c1) + c1; k = r1 * k; } }
   if (b == 3) { float c = smoothstep(-3.25, -4.4, vX.z) + (m == 5 ? .35 : 0.); q += c * vec3(sin(t * 2.1) * .55 * abana, sin(t * 2.9 + 1.) * .20 * abana, 0.) + c * puxa * 1.6; }
   if (b == 2 || b == 3) if (m != 8 && m != 9 && m != 10) { float w = smoothstep(-1.35, -2.45, vX.z); vec3 c = vec3(q.x, -1.15, -1.75); mat3 r = gx(dorso * w); q = r * (q - c) + c; k = r * k; }
