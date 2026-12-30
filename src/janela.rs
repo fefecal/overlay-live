@@ -45,9 +45,9 @@ use crate::ponte::{DaJanela, Ponte};
 use crate::servidor::PORTA;
 use crate::uso::Medidor;
 
-/// Pede ao programa só a janela do modo leve. Ela roda em outro processo: o peso
-/// do GPUI não entra no app, e uma queda dela não derruba a live.
-pub const SO_O_MODO_LEVE: &str = "--leve";
+/// O programa da janela do modo leve, na pasta do app. Fica à parte para o
+/// peso do GPUI não entrar no app nem na janela Super econômica.
+const PROGRAMA_DO_LEVE: &str = "Modo leve.exe";
 /// Sem desenhar nada até aqui, a janela não vai abrir.
 const PACIENCIA: Duration = Duration::from_secs(12);
 const NAO_ABRIU: &str = "O Modo leve não abriu. Usando o Super econômico";
@@ -208,7 +208,8 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
             Event::UserEvent(Aviso::AbrirLeve) => {
                 leve = None;
                 if nova.abrir(&comandos).is_err() {
-                    abrir_reserva(&mut leve, &mut painel, alvo);
+                    let falta = "Falta o arquivo Modo leve.exe na pasta do app";
+                    abrir_reserva(&mut leve, &mut painel, alvo, falta);
                 }
             }
             Event::UserEvent(Aviso::AbrirEconomico) => {
@@ -228,7 +229,7 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                     nova.fechar();
                     // No meio da live, a pessoa não pode ficar sem os botões.
                     if !de_proposito {
-                        abrir_reserva(&mut leve, &mut painel, alvo);
+                        abrir_reserva(&mut leve, &mut painel, alvo, NAO_ABRIU);
                     }
                 }
             },
@@ -358,7 +359,7 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
         if let Some(prazo) = nova.prazo() {
             if Instant::now() >= prazo {
                 nova.fechar();
-                abrir_reserva(&mut leve, &mut painel, alvo);
+                abrir_reserva(&mut leve, &mut painel, alvo, NAO_ABRIU);
             } else if *controle == ControlFlow::Wait {
                 *controle = ControlFlow::WaitUntil(prazo);
             }
@@ -481,8 +482,7 @@ impl Nova {
         }
         self.fechar();
         let vez = self.vez;
-        let mut programa = Command::new(std::env::current_exe()?);
-        programa.arg(SO_O_MODO_LEVE);
+        let mut programa = Command::new(std::env::current_exe()?.with_file_name(PROGRAMA_DO_LEVE));
         let tamanho = crate::disco::pasta_padrao().join("janela-leve.txt");
         programa.env("OVERLAY_LIVE_LEVE_TAMANHO", tamanho);
         let aviso = move |contou| avisar(Aviso::DaJanela(vez, contou));
@@ -509,10 +509,11 @@ fn abrir_reserva(
     leve: &mut Option<Leve>,
     painel: &mut Option<Child>,
     alvo: &EventLoopWindowTarget<Aviso>,
+    porque: &'static str,
 ) {
     abrir_leve(leve, painel, alvo);
     if let Some(aberta) = leve {
-        aberta.recado = Some((NAO_ABRIU.to_owned(), Instant::now() + Duration::from_secs(12)));
+        aberta.recado = Some((porque.to_owned(), Instant::now() + Duration::from_secs(12)));
         aberta.janela.request_redraw();
     }
 }
