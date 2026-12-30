@@ -581,6 +581,9 @@ impl Motor {
         };
         self.acoes.feitas += 1;
         let id = format!("acao-{}-{}", self.acoes.feitas, e.id);
+        // Tecla de atalho ou outro programa: foi a pessoa que mandou, e não a live.
+        let na_hora =
+            e.tipo == Tipo::Aviso && ["tecla-", "fora-"].iter().any(|p| e.id.starts_with(p));
         let alerta = Alerta {
             combo: id.clone(),
             regra: id.clone(),
@@ -607,6 +610,7 @@ impl Motor {
                 som.clone()
             },
             falta_tocar: true,
+            na_hora,
             teste: e.teste,
             ..Default::default()
         };
