@@ -202,8 +202,36 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 match aberta.acontecimento(event) {
                     Some(Toque::Acao(nome, dados)) => {
                         aberta.apagar = None;
-                        let _ = comandos.blocking_send(Comando::Acao(nome.to_owned(), dados));
-                        aberta.proxima = Instant::now();
+                        aberta.aberto = None;
+                        aberta.mandar(&comandos, nome, dados);
+                    }
+                    Some(Toque::SemOverlay(nome, dados)) => {
+                        aberta.aberto = None;
+                        if aberta.mandar(&comandos, nome, dados) {
+                            aberta.dizer("A live não vê: falta pôr esse overlay pela Galeria");
+                        }
+                    }
+                    Some(Toque::Dizer(recado)) => aberta.dizer(recado),
+                    Some(Toque::Abrir(id)) => {
+                        aberta.aberto = (aberta.aberto != Some(id)).then_some(id);
+                        aberta.janela.request_redraw();
+                    }
+                    Some(Toque::Frase) => {
+                        aberta.digitando = true;
+                        aberta.janela.request_redraw();
+                    }
+                    Some(Toque::Falar) => {
+                        let frase = aberta.frase.trim().to_owned();
+                        if frase.is_empty() {
+                            aberta.digitando = true;
+                            aberta.janela.request_redraw();
+                        } else if aberta.resumo.muda {
+                            aberta.dizer("A voz está calada. Toque em Soltar voz");
+                        } else {
+                            aberta.frase.clear();
+                            let dados = serde_json::json!({ "texto": frase });
+                            aberta.mandar(&comandos, "falar", dados);
+                        }
                     }
                     // Voltando do modo leve, o painel abre no Ao vivo.
                     Some(Toque::Painel) => {
@@ -221,6 +249,8 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                         aberta.aba = aba;
                         aberta.rolagem = 0.0;
                         aberta.apagar = None;
+                        aberta.aberto = None;
+                        aberta.digitando = false;
                         aberta.janela.request_redraw();
                     }
                     Some(Toque::Apagar(id)) => {
@@ -398,9 +428,14 @@ struct Leve {
     rolagem: f32,
     sobra: f32,
     /// Recado no rodapé e até quando ele fica.
-    recado: Option<(&'static str, Instant)>,
+    recado: Option<(String, Instant)>,
     /// Contador esperando o segundo toque no ×.
     apagar: Option<String>,
+    /// O que está com as escolhas abertas em Soltar.
+    aberto: Option<&'static str>,
+    /// A frase para a voz, e se o teclado escreve nela.
+    frase: String,
+    digitando: bool,
     medidor: Medidor,
     ram: Option<f32>,
     medir: Instant,
@@ -451,6 +486,9 @@ fn abrir_leve(
                 sobra: 0.0,
                 recado: None,
                 apagar: None,
+                aberto: None,
+                frase: String::new(),
+                digitando: false,
                 medidor: Medidor::novo(),
                 ram: None,
                 medir: Instant::now(),
@@ -470,7 +508,7 @@ impl Leve {
             return;
         }
         let mut mudou = false;
-        if self.recado.is_some_and(|(_, ate)| agora >= ate) {
+        if self.recado.as_ref().is_some_and(|(_, ate)| agora >= *ate) {
             self.recado = None;
             mudou = true;
         }
@@ -494,6 +532,43 @@ impl Leve {
         }
     }
 
+    /// Um recado passageiro no rodapé.
+    fn dizer(&mut self, recado: &str) {
+        self.recado = Some((recado.to_owned(), Instant::now() + Duration::from_secs(3)));
+        self.janela.request_redraw();
+    }
+
+    /// Manda a ação ao motor; se não der, o motivo fica no rodapé.
+    fn mandar(&mut self, comandos: &Sender<Comando>, nome: &str, dados: Value) -> bool {
+        let (envio, resposta) = std::sync::mpsc::channel();
+        let pedido = Comando::AcaoDoLeve(nome.to_owned(), dados, envio);
+        let _ = comandos.blocking_send(pedido);
+        self.proxima = Instant::now();
+        self.janela.request_redraw();
+        let feito = resposta.recv_timeout(Duration::from_secs(1));
+        if let Ok(Err(erro)) = &feito {
+            self.dizer(erro);
+        }
+        !matches!(feito, Ok(Err(_)))
+    }
+
+    /// Uma tecla no campo da frase.
+    fn tecla(&mut self, texto: &str) -> Option<Toque> {
+        for letra in texto.chars() {
+            match letra {
+                '\r' | '\n' => return Some(Toque::Falar),
+                '\u{8}' => {
+                    self.frase.pop();
+                }
+                '\u{1b}' => self.digitando = false,
+                l if !l.is_control() && self.frase.chars().count() < 300 => self.frase.push(l),
+                _ => {}
+            }
+        }
+        self.janela.request_redraw();
+        None
+    }
+
     fn em_cima(&self) -> Option<usize> {
         let (x, y) = self.mouse;
         self.botoes.iter().position(|b| b.tem(x, y))
@@ -509,6 +584,16 @@ impl Leve {
                 if antes != self.em_cima() {
                     self.janela.request_redraw();
                 }
+            }
+            WindowEvent::KeyboardInput { event, .. }
+                if self.digitando && event.state == ElementState::Pressed =>
+            {
+                // Com Ctrl vem um caractere de controle, que não entra na frase.
+                return self.tecla(event.text_with_all_modifiers().unwrap_or_default());
+            }
+            WindowEvent::ReceivedImeText(texto) if self.digitando => {
+                let texto = texto.clone();
+                return self.tecla(&texto);
             }
             WindowEvent::CursorLeft { .. } => {
                 self.mouse = (-1.0, -1.0);
@@ -538,8 +623,7 @@ impl Leve {
                     let texto = texto.clone();
                     let feito = copiar(HWND(self.janela.hwnd() as *mut _), &texto);
                     let recado = if feito { "Copiado" } else { "Não deu para copiar" };
-                    self.recado = Some((recado, Instant::now() + Duration::from_secs(2)));
-                    self.janela.request_redraw();
+                    self.dizer(recado);
                 }
             }
             WindowEvent::MouseInput {
@@ -568,8 +652,11 @@ impl Leve {
             ram: self.ram,
             aba: self.aba,
             rolagem: self.rolagem,
-            recado: self.recado.map(|(texto, _)| texto),
+            recado: self.recado.as_ref().map(|(texto, _)| texto.as_str()),
             apagar: self.apagar.as_deref(),
+            aberto: self.aberto,
+            frase: &self.frase,
+            digitando: self.digitando,
         };
         let Some(mut d) = crate::leve::desenhar(&self.resumo, &self.letras, escala, &vista) else {
             return;

@@ -129,6 +129,7 @@ impl Config {
         if self.integra.chave.is_empty() {
             self.integra.trocar_chave();
         }
+        self.alertas.estrear_o_milhao();
         // Só ao abrir: com o painel aberto, um Desfazer ainda pode querer o overlay.
         let cenas = &self.cenas;
         let usado = |id: &str| {
@@ -329,6 +330,8 @@ impl Config {
         for (secao, valor) in retrato.as_object().into_iter().flatten() {
             self.trocar(secao, valor.clone())?;
         }
+        // Um perfil guardado por uma versão antiga.
+        self.alertas.estrear_o_milhao();
         Ok(())
     }
 
@@ -908,7 +911,7 @@ pub struct Alertas {
     pub geral: Value,
 }
 
-/// Os marcos ligados (100, 1.000, 10.000 ou 100.000) de cada contagem.
+/// Os marcos ligados (de 100 a 1.000.000) de cada contagem.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LadosDoMarco {
@@ -921,8 +924,8 @@ pub struct LadosDoMarco {
 impl Default for LadosDoMarco {
     fn default() -> Self {
         Self {
-            live: vec![10_000, 100_000],
-            conta: vec![10_000, 100_000],
+            live: vec![10_000, 100_000, 1_000_000],
+            conta: vec![10_000, 100_000, 1_000_000],
         }
     }
 }
@@ -948,6 +951,27 @@ pub struct MarcosSociais {
     pub seguidores: LadosDoMarco,
     pub curtidas: SoDaLive,
     pub volume: f64,
+}
+
+impl Alertas {
+    /// Liga o marco de 1.000.000 onde o de 100.000 já estava, uma vez só. A marca
+    /// fica em `geral`, que o painel também lê e devolve.
+    fn estrear_o_milhao(&mut self) {
+        if self.geral["milhao"] == true {
+            return;
+        }
+        if !self.geral.is_object() {
+            self.geral = json!({});
+        }
+        self.geral["milhao"] = json!(true);
+        let m = &mut self.marcos;
+        let listas = [&mut m.seguidores.live, &mut m.seguidores.conta, &mut m.curtidas.live];
+        for l in listas {
+            if l.contains(&100_000) && !l.contains(&1_000_000) {
+                l.push(1_000_000);
+            }
+        }
+    }
 }
 
 impl Default for MarcosSociais {

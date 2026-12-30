@@ -83,7 +83,11 @@ const CENAS_DOS_MARCOS: [(u32, u64); 4] = [
     (100, 5_400),
 ];
 
-fn cena_do_marco(marco: u32) -> u64 {
+fn cena_do_marco(marco: u32, tipo: Tipo) -> u64 {
+    // A maior não dura igual nos dois.
+    if marco == 1_000_000 {
+        return if tipo == Tipo::Seguir { 17_400 } else { 16_900 };
+    }
     let achou = CENAS_DOS_MARCOS.iter().find(|(m, _)| *m == marco);
     achou.map_or(0, |(_, ms)| *ms)
 }
@@ -221,7 +225,7 @@ impl Fila {
             let cena = if atual.escopo.is_empty() {
                 cena_do_combo(1, atual.quantidade, &atual.opcoes)
             } else {
-                cena_do_marco(atual.quantidade)
+                cena_do_marco(atual.quantidade, atual.tipo)
             };
             // A cena de um marco já é o alerta inteiro.
             let base = if atual.escopo.is_empty() { atual.duracao } else { 0 };

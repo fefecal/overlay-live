@@ -2,6 +2,8 @@
    Quem chama confere antes se esta página é a que toca (c.toca). */
 export const saida = { volume: .7, ctx: null };
 const liga = () => { const c = saida.ctx ||= new AudioContext(); if (c.state === 'suspended') c.resume(); if (!saida.mestre) { const k = c.createDynamicsCompressor(); saida.mestre = c.createGain(); saida.mestre.connect(k).connect(c.destination); } saida.mestre.gain.value = saida.volume; return c; };
+/* na primeira vez o áudio demora a ligar; a cena espera por ele (até 0,4 s) para os dois saírem juntos */
+export const pronta = () => { const c = liga(); return c.state === 'running' ? null : Promise.race([c.resume(), new Promise(f => setTimeout(f, 400))]); };
 let ruido; const chiado = c => { if (!ruido) { ruido = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(); s.buffer = ruido; s.loop = true; return s; };
 const envelope = (c, t, sobe, pico, cai) => { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(pico, t + sobe); g.gain.exponentialRampToValueAtTime(.0001, t + sobe + cai); g.connect(saida.mestre); return g; };
 const nota = (c, f, t, pico, cai, onda = 'sine', sobe = .006) => { const o = c.createOscillator(); o.type = onda; o.frequency.value = f; o.connect(envelope(c, t, sobe, pico, cai)); o.start(t); o.stop(t + sobe + cai + .05); return o; };
@@ -124,7 +126,29 @@ Object.assign(EFEITOS, {
   gxfim: (c, t) => { banda(c, 'bandpass', 900, 7000, t, 1, .14, .7); [12, 9, 7, 4, 2, 0].forEach((n, i) => sino(c, t + .25 + i * .1, tom(n, 523.25), .06, 1.6)); },
 });
 
-/* marcos de seguidores: gente chegando em notas que sobem, o clique do "seguir" e o acorde; n de 1 a 4 */
-export function turma(n) { const c = liga(); if (!c) return; const t = c.currentTime + .01, b = t + 2; for (let i = 0; i < 8 + n * 4; i++) nota(c, tom(i % 15, 392), t + .25 + i * 1.5 / (8 + n * 4), .045, .2, 'triangle'); banda(c, 'bandpass', 300, 4200, t + .6, 1.35, .14, 1.2); nota(c, 1600, b, .18, .07, 'square', .002); final(c, b + .05, n > 2 ? [[0, DO, 1.2], [1, FA, 1.2], [1.9, ALTO, 1.8]] : [[0, ALTO, 1 + n * .3]], .55 + n * .12); }
-/* marcos de curtidas: o coração enchendo, duas batidas fortes e o acorde */
-export function batidas(n) { const c = liga(); if (!c) return; const t = c.currentTime + .01, b = t + 2.4; const o = nota(c, 220, t + .5, .09, 1.85, 'sine', 1.6); o.frequency.exponentialRampToValueAtTime(880, b); for (let i = 0; i < 14; i++) nota(c, tom(i, 523.25), t + .5 + i * .13, .03, .12); for (let k = 0; k < [2, 3, 4, 7][n - 1]; k++) for (const q of [k * 1.5, k * 1.5 + .38]) nota(c, 72, b + q, .8, .28).frequency.exponentialRampToValueAtTime(36, b + q + .2); final(c, b, n > 2 ? [[0, FA, 1.3], [1.5, DO, 1.3], [2.4, ALTO, 1.8]] : [[0, FA, 1 + n * .3]], .5 + n * .12); }
+/* ---------- marcos de seguidores e curtidas ----------
+   Um som por golpe, chamado no mesmo instante do desenho. Nada aqui traz outra batida escondida lá na frente. */
+const ACORDES = [DO, FA, SOL, ALTO];
+Object.assign(EFEITOS, {
+  /* o golpe principal, de 1 a 4 */
+  msgolpe: (c, t, n) => { nota(c, 130, t, .55 + n * .11, .7 + n * .35).frequency.exponentialRampToValueAtTime(26, t + .5 + n * .15); banda(c, 'lowpass', 9000, 260, t, .5 + n * .2, .26 + n * .07, .003); banda(c, 'highpass', 6000, 5000, t, 1 + n * .5, .05 + n * .025, .006); ALTO.forEach((f, i) => { nota(c, f, t, .05 + n * .008, 1 + n * .3, 'triangle', .004); if (n > 1) banda(c, 'lowpass', 3200, 600, t, 1 + n * .3, .018 + n * .005, .012, f * (i % 2 ? .996 : 1.004)); }); },
+  /* a festa depois do golpe: acordes que entram e saem devagar, sem batida */
+  msfundo: (c, t, d) => { const n = Math.max(1, Math.round(d / 1.9)), p = d / n; for (let i = 0; i < n; i++) manto(c, t + i * p, i === n - 1 ? ALTO : ACORDES[(i + 1) % 3], p + .5, .014, .45, 1900); },
+  /* cresce e acaba no instante do golpe */
+  mssobe: (c, t, d) => { banda(c, 'bandpass', 240, 5600, t, d, .17, d * .95); manto(c, t, [65.4, 130.8, 196], d, .022, d * .94, 3200); const o = nota(c, 98, t, .06, .05, 'sawtooth', d - .06); o.frequency.exponentialRampToValueAtTime(784, t + d); },
+  msenche: (c, t, d) => { const o = nota(c, 220, t, .09, .06, 'sine', d - .06); o.frequency.exponentialRampToValueAtTime(880, t + d); const n = Math.round(d * 8); for (let i = 0; i < n; i++) gota(c, t + i * d / n, 500 + i * 60, .035); },
+  /* a medalha girando: tiques que freiam junto com ela */
+  msgira: (c, t, l) => l.forEach((q, i) => { banda(c, 'bandpass', 1600, 3800, t + q, .11, .16, .03); sino(c, t + q, 1046.5 + i * 90, .028, .3); }),
+  mscai: (c, t, d) => banda(c, 'bandpass', 2600, 500, t, d, .2, d * .85),
+  mspouso: (c, t) => { nota(c, 140, t, .65, .4).frequency.exponentialRampToValueAtTime(40, t + .22); banda(c, 'lowpass', 1800, 160, t, .3, .26, .003); },
+  /* o "+" vira "✓" */
+  mscerto: (c, t) => { nota(c, 1600, t, .12, .06, 'square', .002); sino(c, t, 1046.5, .1, 1.2); sino(c, t + .07, 1568, .1, 1.6); },
+  mspulo: (c, t, i) => { const o = nota(c, 300 + i * 40, t, .1, .2, 'sine', .01); o.frequency.exponentialRampToValueAtTime(640 + i * 70, t + .17); },
+  mspapel: (c, t) => { banda(c, 'highpass', 1800, 6000, t, .28, .22, .003); nota(c, 210, t, .22, .14).frequency.exponentialRampToValueAtTime(80, t + .1); },
+  /* cada algarismo que bate no lugar */
+  msnumero: (c, t, i) => { nota(c, 150, t, .5, .28).frequency.exponentialRampToValueAtTime(46, t + .16); banda(c, 'lowpass', 3000, 240, t, .18, .22, .003); nota(c, tom(i, 523.25), t, .11, .5, 'triangle', .003); nota(c, tom(i, 1046.5), t, .035, .6); },
+  mscoracao: (c, t, f) => { nota(c, 78, t, .75 * f, .3).frequency.exponentialRampToValueAtTime(34, t + .2); banda(c, 'lowpass', 700, 90, t, .2, .22 * f, .004); },
+  msasas: (c, t) => { banda(c, 'bandpass', 380, 2400, t, .55, .26, .16); [0, 2, 4, 7, 9].forEach((n, i) => sino(c, t + i * .045, tom(n, 784), .035, 1.4)); },
+  mscoroa: (c, t) => { nota(c, 190, t, .3, .2).frequency.exponentialRampToValueAtTime(80, t + .12); [1046.5, 1568, 2093].forEach((f, i) => sino(c, t + i * .03, f, .07, 1.8)); },
+  msfogo: (c, t, i) => { nota(c, 105, t, .32, .4).frequency.exponentialRampToValueAtTime(36, t + .25); banda(c, 'lowpass', 3400, 150, t, .5, .2, .003); nota(c, tom([0, 2, 4, 3, 5, 7, 6, 9][i % 8], 392), t, .07, .7, 'triangle'); for (let k = 0; k < 7; k++) banda(c, 'highpass', 4500, 7000, t + .1 + Math.random() * .4, .03, .045, .002); },
+});

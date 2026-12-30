@@ -1,14 +1,16 @@
 /* Os marcos de seguidores e de curtidas. Não são combo: cada um tem a sua animação e o seu ícone, desenhados aqui.
    Aqui ficam a escolha da cena e a de 100 curtidas, o coração de vidro que enche. As outras estão em marcos-seguir.js e marcos-curtir.js.
-   O marco (100, 1.000, 10.000, 100.000) manda no tamanho da festa. Nada pisca mais de três vezes por segundo. */
+   As de 1.000.000 estão em marcos-milhao.js.
+   O marco (de 100 a 1.000.000) manda no tamanho da festa. Nada pisca mais de três vezes por segundo. */
 import { hexa, lim, vai, passa, sai3, ent3, mola, R } from './emocao.js';
 import { letra } from './marcos.js';
 import * as Som from './som-cena.js';
 import { SEGUIR, CORES_SEGUIR } from './marcos-seguir.js';
 import { CURTIR, CORES_CURTIR } from './marcos-curtir.js';
+import { SEGUIR_MILHAO, CURTIR_MILHAO, CORES_MILHAO } from './marcos-milhao.js';
 export { carregarArte } from './marcos-partes.js';
 
-export const MARCOS = [100, 1000, 10000, 100000], DURA_SOCIAL = { 100: 5, 1000: 6.5, 10000: 9, 100000: 13 };
+export const MARCOS = [100, 1000, 10000, 100000, 1000000], DURA_SOCIAL = { 100: 5, 1000: 6.5, 10000: 9, 100000: 13 };
 /* o alerta é um marco de seguidores ou de curtidas? devolve o número, ou 0 */
 export const marcoSocial = a => a?.escopo && (a.tipo === 'seguir' || a.tipo === 'curtidas') && MARCOS.includes(a.quantidade) ? a.quantidade : 0;
 
@@ -49,14 +51,15 @@ const curtidas = { chega: 2.4, quadro(T, s, G, dt) {
     for (const [fase, op, cor] of [[2, .55, c[2]], [0, 1, null]]) { g.globalAlpha = al * op; g.fillStyle = cor || degrade(g, -R0, R0 * .86, ouro ? ['#fff0b0', '#ffc23d', '#d97a0a'] : ['#ff8fb4', '#ff2d6f', '#b80c52']); g.beginPath(); g.moveTo(-R0 * 1.2, R0); for (let x = -R0 * 1.2; x <= R0 * 1.2; x += 12) g.lineTo(x, alto + Math.sin(x * .022 + t * 5 + fase) * amp - fase * 5); g.lineTo(R0 * 1.2, R0); g.fill(); }
     g.globalAlpha = al * .75; g.fillStyle = '#ffffff'; if (t < B) for (let i = 0; i < 7; i++) { const y = R0 * .8 - ((t * (60 + i * 17) + i * 53) % (R0 * 1.6)); if (y > alto + 20) { g.beginPath(); g.arc(Math.sin(i * 7 + t) * R0 * .6, y, 4 + i % 3 * 2, 0, TAU); g.fill(); } }
     g.restore(); g.globalAlpha = al; brilhoVidro(g, -R0 * .52, -R0 * .46, R0 * .3, R0 * .17, .85); g.lineWidth = 6; g.strokeStyle = '#ffffffb0'; coracao(g, 0, 0, R0); g.stroke(); g.restore(); }
-  G.uma('cheio', B, () => { T.cx = X; T.cy = Y; T.corClarao = c[1]; T.clarao = (.3 + n * .1) * s.clarao; T.treme = (12 + n * 7) * s.tremor; for (let i = 0; i < 1 + n; i++) T.anel(X, Y, 340 + i * 100, i % 2 ? '#ffffff' : c[0], 30, .85, i * .1); T.estouro(X, Y, (40 + n * 25) * s.q, c, 1100); for (let i = 0; i < (18 + n * 14) * s.q; i++) { const a = R(6.283), f = R(280, 1150); T.por({ x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f - 200, im: iconeCurtir(ouro), r: R(14, 40), vira: 0, gira: R(-2, 2), v: R(1, 1.9), g: 600 }); } });
+  G.uma('cheio', B, () => { G.mudo || Som.efeito('msgolpe', 1); T.cx = X; T.cy = Y; T.corClarao = c[1]; T.clarao = (.3 + n * .1) * s.clarao; T.treme = (12 + n * 7) * s.tremor; for (let i = 0; i < 1 + n; i++) T.anel(X, Y, 340 + i * 100, i % 2 ? '#ffffff' : c[0], 30, .85, i * .1); T.estouro(X, Y, (40 + n * 25) * s.q, c, 1100); for (let i = 0; i < (18 + n * 14) * s.q; i++) { const a = R(6.283), f = R(280, 1150); T.por({ x: X, y: Y, vx: Math.cos(a) * f, vy: Math.sin(a) * f - 200, im: iconeCurtir(ouro), r: R(14, 40), vira: 0, gira: R(-2, 2), v: R(1, 1.9), g: 600 }); } });
   G.uma('segunda', B + 1.5, () => { for (let i = 0; i < n; i++) T.anel(X, Y, 420 + i * 110, c[i % 3], 18, .7, i * .12); });
+  G.uma('enche', .5, () => G.mudo || Som.efeito('msenche', B - .5)); G.uma('fundo', B + .1, () => G.mudo || Som.efeito('msfundo', fim - B - .8)); [0, .38, 1.5, 1.88].forEach((q, i) => G.uma('tum' + i, B + q, () => G.mudo || Som.efeito('mscoracao', i % 2 ? .65 : 1)));
   rodape(T, G, t, B, al);
 } };
 
 /* monta o marco por cima de um alerta; o resto do motor trata como um marco grande */
 export function comecarSocial(s, a, fonte, mudo) {
-  const m = a.quantidade, n = MARCOS.indexOf(m) + 1, seguir = a.tipo === 'seguir', cena = seguir ? SEGUIR[m] : m > 100 ? CURTIR[m] : curtidas, cores = seguir ? CORES_SEGUIR(m) : m > 100 ? CORES_CURTIR(m) : ['#ff2d6f', '#ff9ec4', '#ffd1e0'];
-  const G = s.grande = { m, t: 0, feito: new Set(), mudo, dura: DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); f(); } };
-  if (!mudo && n < 3) Som[seguir ? 'turma' : 'batidas'](n); return G;
+  const m = a.quantidade, n = MARCOS.indexOf(m) + 1, seguir = a.tipo === 'seguir', milhao = m === 1000000, cena = milhao ? (seguir ? SEGUIR_MILHAO : CURTIR_MILHAO) : seguir ? SEGUIR[m] : m > 100 ? CURTIR[m] : curtidas, cores = milhao ? CORES_MILHAO[a.tipo] : seguir ? CORES_SEGUIR(m) : m > 100 ? CORES_CURTIR(m) : ['#ff2d6f', '#ff9ec4', '#ffd1e0'];
+  const G = s.grande = { m, t: 0, feito: new Set(), mudo, dura: cena.dura || DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); f(); } };
+  return G;
 }

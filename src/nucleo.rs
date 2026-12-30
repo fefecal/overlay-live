@@ -72,6 +72,9 @@ pub enum Comando {
     TeclasRecusadas(Vec<String>),
     /// Pedido por uma tecla de atalho ou pela bandeja.
     Acao(String, Value),
+    /// Um botão do modo leve, que mostra por que não deu.
+    #[cfg(windows)]
+    AcaoDoLeve(String, Value, std::sync::mpsc::Sender<Result<(), String>>),
     Obs(obs::Situacao),
     Musica(Option<musica::Situacao>),
     /// Um pedido a outro programa que não deu certo, e de qual ação ele veio.
@@ -354,6 +357,10 @@ impl Nucleo {
             Comando::TeclasRecusadas(teclas) => self.motor.atalhos_falharam(teclas),
             Comando::Acao(nome, dados) => {
                 let _ = self.motor.acao(&nome, &dados, hora);
+            }
+            #[cfg(windows)]
+            Comando::AcaoDoLeve(nome, dados, resposta) => {
+                let _ = resposta.send(self.motor.acao(&nome, &dados, hora));
             }
             // Uma notícia da ligação que acabou de ser trocada não vale.
             Comando::Obs(situacao) => {

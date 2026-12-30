@@ -10,22 +10,28 @@ export const PADRAO = {
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
   },
   /* marcos de seguidores e curtidas, separados do combo: quais números ligados, contando só esta live ou a conta toda. Curtida conta só a live */
-  marcos: { volume: 80, seguidores: { live: [10000, 100000], conta: [10000, 100000] }, curtidas: { live: [10000, 100000] } },
-  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true },
+  marcos: { volume: 80, seguidores: { live: [10000, 100000, 1000000], conta: [10000, 100000, 1000000] }, curtidas: { live: [10000, 100000, 1000000] } },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true, milhao: true },
 };
+export const MARCOS = [100, 1000, 10000, 100000, 1000000]; // de seguidores e curtidas
+/* o marco de 1.000.000 entra ligado, uma vez só, onde o de 100.000 já estava ligado. Quem desligou tudo continua sem nada */
+function comMilhao(c) {
+  if (c.geral?.milhao) return false; c.geral = { ...PADRAO.geral, ...c.geral, milhao: true };
+  for (const l of [c.marcos?.seguidores?.live, c.marcos?.seguidores?.conta, c.marcos?.curtidas?.live]) if (l?.includes(100000) && !l.includes(1000000)) l.push(1000000); return true;
+}
 /* quem já usava o app: o marco de 10.000 entra ligado, e a faixa de 10 mil moedas só troca de animação se ainda era a original, sem nada mudado. Roda uma vez, porque depois combo.cenas existe */
 const ERA = { cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' };
 export function atualizar(c) {
-  if (!c) return false;
+  if (!c) return false; const milhao = comMilhao(c);
   if (c.combo?.cenas) { /* o marco de 100.000 entra ligado em quem já tinha o de 10.000; também uma vez só */
-    if (c.combo.cenas[100000]) return false; c.combo.cenas[100000] = 'galaxia'; const l = c.combo.marcos || []; if (l.includes(10000) && !l.includes(100000)) c.combo.marcos = [...l, 100000]; return true; } const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000, 100000] : m.includes(10000) && !m.includes(100000) ? [...m, 100000] : m, cenas: { ...PADRAO.combo.cenas } };
+    if (c.combo.cenas[100000]) return milhao; c.combo.cenas[100000] = 'galaxia'; const l = c.combo.marcos || []; if (l.includes(10000) && !l.includes(100000)) c.combo.marcos = [...l, 100000]; return true; } const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000, 100000] : m.includes(10000) && !m.includes(100000) ? [...m, 100000] : m, cenas: { ...PADRAO.combo.cenas } };
   c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true;
 }
 export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, marcos: { volume: c?.marcos?.volume ?? 80, seguidores: { ...structuredClone(PADRAO.marcos.seguidores), ...c?.marcos?.seguidores }, curtidas: { live: c?.marcos?.curtidas?.live ?? [...PADRAO.marcos.curtidas.live] } }, combo: { ...PADRAO.combo, ...c?.combo, cenas: { ...PADRAO.combo.cenas, ...c?.combo?.cenas } }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });
 /* o marco que esta subida atravessou. O da conta passa na frente do da live, e só sai um por vez */
 export function marcoAtravessado(cfg, qual, live, conta) { for (const [escopo, par] of [['conta', conta], ['live', live]]) { const m = par && [...cfg.marcos[qual][escopo] || []].sort((a, b) => b - a).find(m => par[0] < m && par[1] >= m); if (m) return { quantidade: m, escopo }; } return null; }
 export function regra(cfg, e) {
-  if (e.escopo) return { cena: 'toque', som: 'cena', volume: cfg.marcos.volume, dura: { 100: 5, 1000: 6.5, 10000: 9, 100000: 13 }[e.quantidade] + .4, texto: `${e.escopo === 'conta' ? 'a conta' : 'a live'} chegou a ${Number(e.quantidade).toLocaleString('pt-BR')} ${e.tipo === 'seguir' ? 'seguidores' : 'curtidas'}` }; /* marco de seguidores ou curtidas: sai mesmo com o aviso comum desligado */
+  if (e.escopo) return { cena: 'toque', som: 'cena', volume: cfg.marcos.volume, dura: { 100: 5, 1000: 6.5, 10000: 9, 100000: 13, 1000000: e.tipo === 'seguir' ? 17 : 16.5 }[e.quantidade] + .4, texto: `${e.escopo === 'conta' ? 'a conta' : 'a live'} chegou a ${Number(e.quantidade).toLocaleString('pt-BR')} ${e.tipo === 'seguir' ? 'seguidores' : 'curtidas'}` }; /* marco de seguidores ou curtidas: sai mesmo com o aviso comum desligado */
   if (e.tipo !== 'presente') { const r = cfg.eventos[e.tipo]; return r?.ligado ? r : null; }
   const p = cfg.presentes[e.presente]; if (p) return p.desligado ? null : p; const l = [...cfg.faixas].sort((a, b) => a.de - b.de).filter(f => (e.moedas || 1) >= f.de); const f = l.at(-1); return !f || f.cena === 'nada' ? null : f;
 }

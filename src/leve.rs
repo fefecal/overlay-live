@@ -8,7 +8,7 @@ use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 /// Tamanho da janela, antes da escala da tela.
 pub const LARGURA: f32 = 360.0;
-pub const ALTURA: f32 = 640.0;
+pub const ALTURA: f32 = 672.0;
 
 /// Uma linha das listas: quem, o que fez e um detalhe à direita.
 #[derive(Clone, Default, PartialEq)]
@@ -19,12 +19,33 @@ pub struct Linha {
     pub lado: String,
 }
 
-/// Algo rodando agora, com os botões dele.
+/// Um botão: o nome, a ação e os dados dela.
+pub type Escolha = (String, &'static str, Value);
+
+/// Algo que se solta na live.
 #[derive(Clone, PartialEq)]
-pub struct Rodando {
+pub struct Solta {
+    pub id: &'static str,
     pub nome: String,
-    pub valor: String,
-    pub botoes: Vec<(String, &'static str, Value)>,
+    /// O tempo que falta, quando já está no ar.
+    pub no_ar: Option<String>,
+    /// Para começar; no ar, os controles.
+    pub escolhas: Vec<Escolha>,
+    /// Por que não dá para começar, quando não há escolha.
+    pub falta: &'static str,
+    /// Existe um overlay disso: sem ele, a live não vê.
+    pub visto: bool,
+}
+
+/// O OBS conectado.
+#[derive(Clone, PartialEq)]
+pub struct NoObs {
+    /// Nome e se é a que está no ar.
+    pub cenas: Vec<(String, bool)>,
+    /// Nome e se está mudo.
+    pub sons: Vec<(String, bool)>,
+    pub gravando: bool,
+    pub replay: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -75,11 +96,16 @@ pub struct Resumo {
     pub pedidos: Vec<Pedido>,
     /// id, nome e se é a que está no ar.
     pub cenas: Vec<(String, String, bool)>,
-    pub rodando: Vec<Rodando>,
+    pub soltas: Vec<Solta>,
     /// id, nome, valor e de quanto em quanto muda.
     pub contadores: Vec<(String, String, i64, i64, bool)>,
     /// id, nome e cor do botão da mesa de som.
     pub mesa: Vec<(String, String, String)>,
+    pub obs: Option<NoObs>,
+    /// id, nome e se está na tela.
+    pub overlays: Vec<(String, String, bool)>,
+    /// Os tipos de overlay que existem, onde se procura o de cada jogo.
+    pub tipos: Vec<String>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -89,7 +115,9 @@ pub enum Aba {
     Agradecer,
     Presentes,
     Chegando,
-    Mais,
+    Soltar,
+    NoAr,
+    TelaEVoz,
 }
 
 /// O que só a janela sabe.
@@ -104,6 +132,11 @@ pub struct Vista<'a> {
     pub recado: Option<&'a str>,
     /// Contador com o × tocado uma vez, esperando o segundo toque.
     pub apagar: Option<&'a str>,
+    /// O que está com as escolhas abertas em Soltar.
+    pub aberto: Option<&'a str>,
+    /// A frase sendo escrita, e se o teclado vai para ela.
+    pub frase: &'a str,
+    pub digitando: bool,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -112,6 +145,15 @@ pub enum Toque {
     Aba(Aba),
     /// Uma linha de lista: o botão direito copia o texto.
     Linha(String),
+    /// Abre ou fecha as escolhas de algo em Soltar.
+    Abrir(&'static str),
+    /// Solta algo que a live não vê, por falta do overlay.
+    SemOverlay(&'static str, Value),
+    /// Só um recado no rodapé.
+    Dizer(&'static str),
+    /// O campo da frase, e mandar a voz falar.
+    Frase,
+    Falar,
     /// O primeiro toque no × de um contador.
     Apagar(String),
     /// Fechar esta e abrir o painel inteiro.
@@ -371,7 +413,7 @@ fn numero(n: u64) -> String {
 }
 
 /// A área da lista, que rola.
-pub const LISTA: [f32; 4] = [12.0, 288.0, 336.0, 268.0];
+pub const LISTA: [f32; 4] = [12.0, 320.0, 336.0, 268.0];
 
 /// Desenha a janela inteira.
 pub fn desenhar(r: &Resumo, letras: &Letras, escala: f32, v: &Vista) -> Option<Desenho> {
@@ -396,30 +438,37 @@ pub fn desenhar(r: &Resumo, letras: &Letras, escala: f32, v: &Vista) -> Option<D
     t.botao([col(2), 211.0, l, a], "Parar sons", Jeito::Comum, acao("parar_sons"));
 
     let abas = [
-        (Aba::Chat, "Chat".to_owned(), 44.0),
-        (Aba::Agradecer, contado("Agradecer", r.agradecer.len()), 90.0),
-        (Aba::Presentes, "Presentes".to_owned(), 68.0),
-        (Aba::Chegando, "Chegando".to_owned(), 68.0),
-        (Aba::Mais, contado("Mais", r.pedidos.len()), 66.0),
+        (Aba::Chat, "Chat".to_owned(), 60.0),
+        (Aba::Agradecer, contado("Agradecer", r.agradecer.len()), 100.0),
+        (Aba::Presentes, "Presentes".to_owned(), 89.0),
+        (Aba::Chegando, "Chegando".to_owned(), 89.0),
+        (Aba::Soltar, "Soltar".to_owned(), 112.0),
+        (Aba::NoAr, contado("No ar", r.no_ar()), 113.0),
+        (Aba::TelaEVoz, "Tela e voz".to_owned(), 113.0),
     ];
     let mut x = 12.0;
-    for (aba, nome, largo) in abas {
+    for (i, (aba, nome, largo)) in abas.into_iter().enumerate() {
+        // As listas em cima, os controles embaixo.
+        if i == 4 {
+            x = 12.0;
+        }
+        let y = if i < 4 { 254.0 } else { 286.0 };
         let jeito = if aba == v.aba { Jeito::Principal } else { Jeito::Comum };
-        t.botao_letra([x, 254.0, largo - 2.0, 28.0], &nome, 8.8, jeito, Toque::Aba(aba));
+        t.botao_letra([x, y, largo - 2.0, 28.0], &nome, 9.0, jeito, Toque::Aba(aba));
         x += largo;
     }
 
     let sobra = lista(&mut t, r, v);
 
-    t.caixa([12.0, 562.0, 336.0, 1.0], 0.0, c.linha);
-    t.botao([12.0, 570.0, 336.0, 38.0], "Voltar ao painel completo", Jeito::Principal, Toque::Painel);
+    t.caixa([12.0, 594.0, 336.0, 1.0], 0.0, c.linha);
+    t.botao([12.0, 602.0, 336.0, 38.0], "Voltar ao painel completo", Jeito::Principal, Toque::Painel);
     let rodape = match (v.recado, v.ram) {
         (Some(recado), _) => recado.to_owned(),
         (None, Some(ram)) => format!("O app está usando {} MB agora", ram.round() as u32),
         (None, None) => String::new(),
     };
     let w = t.mede(&rodape, 9.0, false);
-    t.texto((LARGURA - w) / 2.0, 624.0, 336.0, &rodape, 9.0, false, c.suave);
+    t.texto((LARGURA - w) / 2.0, 656.0, 336.0, &rodape, 9.0, false, c.suave);
     Some(Desenho { imagem: t.px, botoes: t.botoes, sobra })
 }
 
@@ -493,7 +542,7 @@ fn lista(t: &mut Tela, r: &Resumo, v: &Vista) -> f32 {
     let mut d = Tela { px, escala: t.escala, letras: t.letras, botoes: Vec::new(), mouse, c };
     // O conteúdo é desenhado já deslocado; os botões guardam a posição na tela.
     let mut linha = 3.0 - v.rolagem;
-    if v.aba != Aba::Mais {
+    if v.aba != Aba::NoAr {
         if let Some(p) = r.pedidos.first() {
             linha = pedido(&mut d, linha, p);
         }
@@ -503,7 +552,9 @@ fn lista(t: &mut Tela, r: &Resumo, v: &Vista) -> f32 {
         Aba::Presentes => linhas(&mut d, linha, &r.presentes, "Os presentes aparecem aqui.", c.ouro, false),
         Aba::Chegando => linhas(&mut d, linha, &r.chegaram, "Seguidores e quem compartilha.", c.suave, false),
         Aba::Agradecer => linhas(&mut d, linha, &r.agradecer, "Ninguém esperando.", c.ouro, true),
-        Aba::Mais => mais(&mut d, linha, r, v.apagar),
+        Aba::Soltar => soltar(&mut d, linha, r, v.aberto),
+        Aba::NoAr => no_ar(&mut d, linha, r, v.apagar),
+        Aba::TelaEVoz => tela_e_voz(&mut d, linha, r, v),
     };
     let sobra = (linha + v.rolagem + 4.0 - dentro_a).max(0.0);
     let (ox, oy) = (((x + 1.0) * t.escala) as i32, ((y + 6.0) * t.escala) as i32);
@@ -599,8 +650,68 @@ fn cor_do_botao(texto: &str) -> Option<Cor> {
     (texto.len() == 7).then(|| hex(n))
 }
 
-/// Tudo o que no painel fica ao lado das colunas.
-fn mais(d: &mut Tela, mut y: f32, r: &Resumo, apagar: Option<&str>) -> f32 {
+impl Resumo {
+    /// Quantas coisas pedem um olhar na aba No ar.
+    fn no_ar(&self) -> usize {
+        self.pedidos.len() + self.soltas.iter().filter(|s| s.no_ar.is_some()).count()
+    }
+}
+
+/// O toque de uma escolha; o que a live não vai ver sai com um aviso.
+fn ao_soltar(r: &Resumo, s: &Solta, (_, acao, dados): &Escolha) -> Toque {
+    let jogo = dados["qual"].as_str();
+    let visto = s.no_ar.is_some() || jogo.map_or(s.visto, |j| r.tipos.iter().any(|t| t == j));
+    match visto {
+        true => Toque::Acao(acao, dados.clone()),
+        false => Toque::SemOverlay(acao, dados.clone()),
+    }
+}
+
+/// O que se solta na live, dois por linha, e a mesa de som.
+fn soltar(d: &mut Tela, mut y: f32, r: &Resumo, aberto: Option<&str>) -> f32 {
+    let c = d.c;
+    y += 4.0;
+    for par in r.soltas.chunks(2) {
+        for (i, s) in par.iter().enumerate() {
+            let toque = match (&s.no_ar, s.escolhas.as_slice()) {
+                (None, []) => Toque::Dizer(s.falta),
+                (Some(_), []) => Toque::Dizer("Já está no ar"),
+                (None, [so]) => ao_soltar(r, s, so),
+                _ => Toque::Abrir(s.id),
+            };
+            let area = [8.0 + i as f32 * 160.5, y, 157.0, 34.0];
+            let (nome, jeito) = match &s.no_ar {
+                Some(tempo) => (format!("{} · {tempo}", s.nome), Jeito::Ligado),
+                None if aberto == Some(s.id) => (s.nome.clone(), Jeito::Principal),
+                None => (s.nome.clone(), Jeito::Comum),
+            };
+            d.botao_letra(area, &nome, 10.0, jeito, toque);
+        }
+        y += 40.0;
+        // As escolhas abrem logo abaixo da linha tocada.
+        if let Some(s) = par.iter().find(|s| aberto == Some(s.id) && s.escolhas.len() + usize::from(s.no_ar.is_some()) > 1) {
+            let altura = s.escolhas.len().div_ceil(3) as f32 * 36.0 + 6.0;
+            d.caixa([4.0, y - 3.0, 326.0, altura], 8.0, c.linha);
+            let botoes = s.escolhas.iter().map(|e| (e.0.clone(), Jeito::Comum, ao_soltar(r, s, e)));
+            y = grade(d, y, botoes.collect()) + 6.0;
+        }
+    }
+    if !r.mesa.is_empty() {
+        y = titulo(d, y, "Mesa de som");
+        for (i, (id, nome, cor)) in r.mesa.iter().enumerate() {
+            let area = [8.0 + (i % 3) as f32 * 107.0, y + (i / 3) as f32 * 40.0, 104.0, 34.0];
+            d.botao_letra(area, nome, 9.5, Jeito::Comum, Toque::Acao("mesa", json!({"id": id})));
+            if let Some(cor) = cor_do_botao(cor) {
+                d.caixa([area[0] + 8.0, area[1] + area[3] - 6.0, area[2] - 16.0, 3.0], 1.5, cor);
+            }
+        }
+        y += r.mesa.len().div_ceil(3) as f32 * 40.0;
+    }
+    y
+}
+
+/// O que está acontecendo: alertas, música, dinâmicas e contadores.
+fn no_ar(d: &mut Tela, mut y: f32, r: &Resumo, apagar: Option<&str>) -> f32 {
     let c = d.c;
     let comeco = y;
     if !r.fila.is_empty() {
@@ -627,34 +738,11 @@ fn mais(d: &mut Tela, mut y: f32, r: &Resumo, apagar: Option<&str>) -> f32 {
             y = pedido(d, y, p);
         }
     }
-    if r.cenas.len() > 1 {
-        y = titulo(d, y, "Cena");
-        let nomes: Vec<(String, Jeito, Toque)> = r
-            .cenas
-            .iter()
-            .map(|(id, nome, ativa)| {
-                let jeito = if *ativa { Jeito::Principal } else { Jeito::Comum };
-                let toque = Toque::Acao("cena", json!({"cena": id}));
-                (nome.clone(), jeito, toque)
-            })
-            .collect();
-        y = grade(d, y, nomes);
-    }
-    if !r.rodando.is_empty() {
-        y = titulo(d, y, "Rodando agora");
-        for item in &r.rodando {
-            if !item.nome.is_empty() {
-                let texto = format!("{}  {}", item.nome, item.valor);
-                d.texto(12.0, y + 14.0, 318.0, &texto, 10.0, true, c.texto);
-                y += 26.0;
-            }
-            let botoes = item
-                .botoes
-                .iter()
-                .map(|(nome, a, dados)| (nome.clone(), Jeito::Comum, Toque::Acao(a, dados.clone())))
-                .collect();
-            y = grade(d, y, botoes);
-        }
+    for s in &r.soltas {
+        let Some(tempo) = &s.no_ar else { continue };
+        d.texto(12.0, y + 13.0, 318.0, &format!("{}  {tempo}", s.nome), 10.0, true, c.texto);
+        let botoes = s.escolhas.iter().map(|e| (e.0.clone(), Jeito::Comum, ao_soltar(r, s, e)));
+        y = grade(d, y + 26.0, botoes.collect());
     }
     if !r.contadores.is_empty() {
         y = titulo(d, y, "Contadores");
@@ -679,20 +767,84 @@ fn mais(d: &mut Tela, mut y: f32, r: &Resumo, apagar: Option<&str>) -> f32 {
             y += 34.0;
         }
     }
-    if !r.mesa.is_empty() {
-        y = titulo(d, y, "Mesa de som");
-        for (i, (id, nome, cor)) in r.mesa.iter().enumerate() {
-            let area = [8.0 + (i % 3) as f32 * 107.0, y + (i / 3) as f32 * 40.0, 104.0, 34.0];
-            d.botao_letra(area, nome, 9.5, Jeito::Comum, Toque::Acao("mesa", json!({"id": id})));
-            if let Some(cor) = cor_do_botao(cor) {
-                d.caixa([area[0] + 8.0, area[1] + area[3] - 6.0, area[2] - 16.0, 3.0], 1.5, cor);
-            }
-        }
-        y += r.mesa.len().div_ceil(3) as f32 * 40.0;
-    }
     if y == comeco {
         d.texto(12.0, y + 12.0, 312.0, "Nada rodando agora.", 10.0, false, c.suave);
         y += 28.0;
+    }
+    y
+}
+
+/// Cena, frase para a voz, OBS e quais overlays aparecem.
+fn tela_e_voz(d: &mut Tela, mut y: f32, r: &Resumo, v: &Vista) -> f32 {
+    let c = d.c;
+    if r.cenas.len() > 1 {
+        y = titulo(d, y, "Cena");
+        let nomes: Vec<(String, Jeito, Toque)> = r
+            .cenas
+            .iter()
+            .map(|(id, nome, ativa)| {
+                let jeito = if *ativa { Jeito::Principal } else { Jeito::Comum };
+                let toque = Toque::Acao("cena", json!({"cena": id}));
+                (nome.clone(), jeito, toque)
+            })
+            .collect();
+        y = grade(d, y, nomes);
+    }
+    y = titulo(d, y, "Falar uma frase");
+    let campo = [8.0, y, 246.0, 32.0];
+    d.cartao(campo, 9.0, c.sup, if v.digitando { c.cor } else { c.forte });
+    if v.frase.is_empty() && !v.digitando {
+        d.texto(18.0, y + 16.0, 226.0, "Escreva e a voz fala", 10.0, false, c.suave);
+    } else {
+        // Numa frase comprida, o que se vê é o fim dela.
+        let mut fim = v.frase;
+        while d.mede(fim, 10.0, false) > 222.0 {
+            fim = &fim[fim.chars().next().map_or(0, char::len_utf8)..];
+        }
+        d.texto(18.0, y + 16.0, 228.0, fim, 10.0, false, c.texto);
+        if v.digitando {
+            let x = 19.0 + d.mede(fim, 10.0, false);
+            d.caixa([x, y + 8.0, 1.5, 16.0], 0.0, c.cor);
+        }
+    }
+    d.botoes.push(Botao { area: campo, toque: Toque::Frase });
+    d.botao([260.0, y, 66.0, 32.0], "Falar", Jeito::Principal, Toque::Falar);
+    y += 42.0;
+    if let Some(o) = &r.obs {
+        y = titulo(d, y, "OBS");
+        let fazer = |dados| Toque::Acao("obs_fazer", dados);
+        let mut botoes = Vec::new();
+        if o.cenas.len() > 1 {
+            for (nome, ativa) in &o.cenas {
+                let jeito = if *ativa { Jeito::Principal } else { Jeito::Comum };
+                botoes.push((nome.clone(), jeito, fazer(json!({"fazer": "cena", "cena": nome}))));
+            }
+            y = grade(d, y, std::mem::take(&mut botoes));
+        }
+        for (nome, mudo) in &o.sons {
+            let (nome_do_botao, jeito) = match mudo {
+                true => (format!("Mudo: {nome}"), Jeito::Ligado),
+                false => (nome.clone(), Jeito::Comum),
+            };
+            botoes.push((nome_do_botao, jeito, fazer(json!({"fazer": "mudo", "fonte": nome}))));
+        }
+        let (gravar, jeito) = match o.gravando {
+            true => ("Parar de gravar", Jeito::Ligado),
+            false => ("Gravar", Jeito::Comum),
+        };
+        botoes.push((gravar.to_owned(), jeito, fazer(json!({"fazer": "gravar"}))));
+        if o.replay {
+            botoes.push(("Salvar replay".to_owned(), Jeito::Comum, fazer(json!({"fazer": "replay"}))));
+        }
+        y = grade(d, y, botoes);
+    }
+    if !r.overlays.is_empty() {
+        y = titulo(d, y, "Overlays na tela");
+        let botoes = r.overlays.iter().map(|(id, nome, na_tela)| {
+            let jeito = if *na_tela { Jeito::Principal } else { Jeito::Comum };
+            (nome.clone(), jeito, Toque::Acao("overlay_tela", json!({ "id": id })))
+        });
+        y = grade(d, y, botoes.collect());
     }
     y
 }
@@ -715,6 +867,26 @@ mod testes {
         Linha { id: id.into(), nome: nome.into(), que: que.into(), lado: lado.into() }
     }
 
+    fn soltas() -> Vec<Solta> {
+        let solta = |id, nome: &str, no_ar: Option<&str>, escolhas: &[(&str, &'static str)], visto| Solta {
+            id,
+            nome: nome.into(),
+            no_ar: no_ar.map(Into::into),
+            escolhas: escolhas.iter().map(|(n, a)| ((*n).to_owned(), *a, Value::Null)).collect(),
+            falta: "Os pontos estão desligados",
+            visto,
+        };
+        vec![
+            solta("chuva", "Chuva", None, &[], true),
+            solta("roleta", "Roleta", None, &[("Prêmios", "roleta"), ("Castigos", "roleta")], true),
+            solta("enquete", "Enquete", None, &[("Qual jogo?", "enquete")], false),
+            solta("batalha", "Batalha", Some("1:20"), &[("Encerrar", "batalha_fim")], true),
+            solta("leilao", "Leilão", None, &[("Abrir", "leilao")], true),
+            solta("jogo", "Jogo", None, &[("Chefão", "jogo_abrir"), ("Corrida", "jogo_abrir")], true),
+            solta("maratona", "Maratona", None, &[("Começar o relógio", "maratona_iniciar")], true),
+        ]
+    }
+
     fn exemplo() -> Resumo {
         let chat = (0..30).map(|i| linha(&i.to_string(), "Ana", "boa noite gente, cheguei agora na live 🎉", ""));
         Resumo {
@@ -735,7 +907,9 @@ mod testes {
             pedidos: vec![Pedido { id: "m1".into(), titulo: "Legião Urbana - Tempo Perdido".into(), quem: "João".into(), ruim: false }],
             tocando: Some(Tocando { titulo: "Evidências".into(), artista: "Chitãozinho e Xororó".into(), tocando: true, pausa: true, proxima: true }),
             cenas: vec![("c1".into(), "Jogo".into(), true), ("c2".into(), "Conversa".into(), false)],
-            rodando: vec![Rodando { nome: "Batalha".into(), valor: "1:20".into(), botoes: vec![("Encerrar".into(), "batalha_fim", Value::Null)] }],
+            soltas: soltas(),
+            obs: Some(NoObs { cenas: vec![("Jogo".into(), true), ("Pausa".into(), false)], sons: vec![("Microfone".into(), true)], gravando: false, replay: true }),
+            overlays: vec![("o1".into(), "Meta de presentes".into(), true), ("o2".into(), "Chat".into(), false)],
             contadores: vec![("k".into(), "Mortes".into(), 7, 1, false)],
             mesa: (0..7).map(|i| (format!("b{i}"), format!("Som {i}"), "#d92d2f".into())).collect(),
             ..Default::default()
@@ -748,7 +922,7 @@ mod testes {
         let r = exemplo();
         let foto = std::env::var("OVERLAY_LIVE_FOTO").ok();
         let pinta = |aba, rolagem, nome: &str| {
-            let v = Vista { mouse: (-1.0, -1.0), fixada: true, ram: Some(9.4), aba, rolagem, recado: None, apagar: None };
+            let v = Vista { mouse: (-1.0, -1.0), fixada: true, ram: Some(9.4), aba, rolagem, recado: None, apagar: None, aberto: Some("roleta"), frase: "boa noite, gente", digitando: true };
             let d = desenhar(&r, &letras, 1.0, &v).unwrap();
             if let Some(onde) = &foto {
                 d.imagem.save_png(format!("{onde}-{nome}.png")).unwrap();
@@ -762,17 +936,32 @@ mod testes {
         assert!(tem(&chat, Toque::Acao("limpar_fila", Value::Null)));
         let em = |x, y| chat.botoes.iter().find(|b| b.tem(x, y)).map(|b| b.toque.clone());
         assert_eq!(em(60.0, 185.0), Some(Toque::Acao("pausar", Value::Null)));
-        assert_eq!(em(100.0, 590.0), Some(Toque::Painel));
+        assert_eq!(em(100.0, 620.0), Some(Toque::Painel));
         assert_eq!(em(100.0, 21.0), None);
         // Nada da lista responde fora dela.
         assert!(chat.botoes.iter().all(|b| !matches!(b.toque, Toque::Linha(_)) || (b.area[1] >= LISTA[1] && b.area[1] + b.area[3] <= LISTA[1] + LISTA[3])));
         let obrigado = pinta(Aba::Agradecer, 0.0, "agradecer");
         assert!(tem(&obrigado, Toque::Acao("agradecer", json!({"id": "a1"}))));
-        let alto = pinta(Aba::Mais, 0.0, "mais");
-        assert!(tem(&alto, Toque::Acao("cena", json!({"cena": "c2"}))));
+        let alto = pinta(Aba::Soltar, 0.0, "soltar");
+        assert!(tem(&alto, Toque::Dizer("Os pontos estão desligados")));
+        assert!(tem(&alto, Toque::Abrir("roleta")));
+        assert!(tem(&alto, Toque::Abrir("batalha")), "no ar, abre os controles");
+        assert!(tem(&alto, Toque::SemOverlay("enquete", Value::Null)));
+        assert!(tem(&alto, Toque::Acao("leilao", Value::Null)));
         assert!(!tem(&alto, Toque::Acao("mesa", json!({"id": "b6"}))), "ainda abaixo");
-        let fim = pinta(Aba::Mais, alto.sobra, "mais-fim");
+        let fim = pinta(Aba::Soltar, alto.sobra, "soltar-fim");
         assert!(tem(&fim, Toque::Acao("mesa", json!({"id": "b6"}))));
-        assert!(tem(&fim, Toque::Acao("contador", json!({"id": "k", "quanto": 1}))) || tem(&fim, Toque::Acao("batalha_fim", Value::Null)));
+        let no_ar = pinta(Aba::NoAr, 0.0, "no-ar");
+        let fim = pinta(Aba::NoAr, no_ar.sobra, "no-ar-fim");
+        let nos_dois = |t: Toque| tem(&no_ar, t.clone()) || tem(&fim, t);
+        assert!(nos_dois(Toque::Acao("batalha_fim", Value::Null)));
+        assert!(nos_dois(Toque::Acao("contador", json!({"id": "k", "quanto": 1}))));
+        let tela = pinta(Aba::TelaEVoz, 0.0, "tela");
+        let fim = pinta(Aba::TelaEVoz, tela.sobra, "tela-fim");
+        let nos_dois = |t: Toque| tem(&tela, t.clone()) || tem(&fim, t);
+        assert!(nos_dois(Toque::Acao("cena", json!({"cena": "c2"}))));
+        assert!(nos_dois(Toque::Frase) && nos_dois(Toque::Falar));
+        assert!(nos_dois(Toque::Acao("obs_fazer", json!({"fazer": "mudo", "fonte": "Microfone"}))));
+        assert!(nos_dois(Toque::Acao("overlay_tela", json!({"id": "o2"}))));
     }
 }

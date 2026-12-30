@@ -9,7 +9,7 @@ use super::{Motor, Parte, com_milhar};
 use crate::config::Tela;
 use crate::evento::{Evento, Tipo};
 
-pub const MARCOS: [u32; 4] = [100, 1_000, 10_000, 100_000];
+pub const MARCOS: [u32; 5] = [100, 1_000, 10_000, 100_000, 1_000_000];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]

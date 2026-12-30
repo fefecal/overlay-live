@@ -60,7 +60,7 @@ PAGINAS = [
     ("import { abrirSite, enviar, Exemplo,", "import { testesNoObs } from './ligacao.js';\nimport { abrirSite, enviar, NoObs, Exemplo,"),
     ("  function palcoDeProva() {", "  let soAqui = false; const calado = f => () => { soAqui = true; try { f(); } finally { soAqui = false; } }, dosAlertas = () => meus().filter(o => ['alerta', 'momento'].includes(o.tipo)).map(o => o.id);\n  function palcoDeProva() {"),
     ("let tc, ts, n = 0;\n", "let tc, ts, n = 0, mudo;\n    const mostra = a => { v.peca?.receber({ t: 'alerta', v: a }); mudo || NoObs.mandar({ tipos: ['alerta', 'momento'], m: { t: 'alerta', v: a } }); };\n"),
-    ("fim: Date.now() + dura * 1e3 }; v.peca?.receber({ t: 'alerta', v: a }); return a; };", "fim: Date.now() + dura * 1e3 }; mostra(a); return a; };"),
+    ("fim: Date.now() + dura * 1e3 }; v.peca?.receber({ t: 'alerta', v: a }); v.solta", "fim: Date.now() + dura * 1e3 }; mostra(a); v.solta"),
     ("const parar = () => { clearInterval(tc);", "const parar = () => { mudo = soAqui; clearInterval(tc);"),
     ("v.peca?.receber({ t: 'alerta', v: { ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(ate) : 0) } });", "mostra({ ...a, quantidade: q, moedas: q * p.moedas, nivel: nivel(q * p.moedas), fim: Date.now() + Math.max(2600, q >= ate && grande ? 1e3 * tempoDoMarco(ate) : 0) });"),
     ("editorRegra(r, provar, pintarCab, presente)", "editorRegra(r, calado(provar), pintarCab, presente)"),

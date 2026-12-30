@@ -1,5 +1,6 @@
 /* Peças dos marcos de seguidores e de curtidas: o boneco, a medalha "+" que vira "✓", o coração de rubi, as asas, o número e a assinatura.
    A arte 3D é nossa (ferramentas/marcos3d.py) e só é carregada quando um marco vai tocar. */
+import * as Som from './som-cena.js';
 import { lim, vai, passa, sai3, ent3, mola, R, luz, caixaPresente } from './emocao.js';
 import { letra } from './marcos.js';
 import { acaso, soma, ponto, alvos, coroa } from './cem-mil.js';
@@ -59,7 +60,7 @@ export function cair(T, s, G, t, em, y, { metal, larg = 900, al = 1, passo = .13
   if (t < em) return; const { g } = T, A = algarismos(G, metal, larg); let x = X - A.W * A.k / 2;
   A.l.forEach((c, i) => { const w = c._w * A.k, cx = x + w / 2, q = pronto ? 1 : vai(t, em + i * passo, em + i * passo + .26); x += w; if (!q) return; const u = t - em - i * passo - .26, am = pronto || u < 0 ? 0 : Math.exp(-u * 8) * Math.sin(u * 24) * .2, onda = t - em > 1.6 ? Math.max(0, Math.sin((t - em - 1.6) * 3.4 - i * .6)) : 0, k = A.k * passa(2.8, 1, q * q);
     g.save(); g.globalAlpha = al * lim(q * 1.6); g.translate(cx, y - onda * 12 - ent3(some) * 260); g.scale(k * (1 + am + onda * .03), k * (1 - am + onda * .03)); g.drawImage(c, -c.width / 2, -c.height / 2); const br = (u > 0 ? Math.exp(-u * 6) * .8 : 0) * (pronto ? 0 : 1) + onda ** 6 * .28; if (br > .03) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * lim(br); g.drawImage(c, -c.width / 2, -c.height / 2); } g.restore();
-    if (!pronto) G.uma('cai' + i, em + i * passo + .26, () => { if (c._w < 90) return; T.treme = Math.max(T.treme, (6 + G.n * 4) * s.tremor); T.anel(cx, y + 60, 190 + G.n * 30, G.cores[i % 3], 14, .5, 0, .3); for (let j = 0; j < 9 * s.q; j++) T.por({ x: cx + R(-50, 50), y: y + 70, vx: R(-420, 420), vy: -R(60, 380), cor: G.cores[j % 3], risco: .05, r: R(2, 5), v: R(.3, .6), g: 1100 }); }); });
+    if (!pronto) G.uma('cai' + i, em + i * passo + .26, () => { if (c._w < 90) return; s.mudo || Som.efeito('msnumero', G.caiu = (G.caiu ?? -1) + 1); T.treme = Math.max(T.treme, (6 + G.n * 4) * s.tremor); T.anel(cx, y + 60, 190 + G.n * 30, G.cores[i % 3], 14, .5, 0, .3); for (let j = 0; j < 9 * s.q; j++) T.por({ x: cx + R(-50, 50), y: y + 70, vx: R(-420, 420), vy: -R(60, 380), cor: G.cores[j % 3], risco: .05, r: R(2, 5), v: R(.3, .6), g: 1100 }); }); });
 }
 /* o contador que sobe até o número */
 export function contador(g, G, t, de, ate, y, tam = 130) {

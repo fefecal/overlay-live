@@ -5,7 +5,9 @@ use serde_json::{Value, json};
 use super::{Estado, Motor, com_milhar};
 use crate::evento::{Evento, Tipo, nome_do_presente};
 use crate::falas::improprio;
-use crate::leve::{Linha, Pedido, Resumo, Rodando, Tocando};
+use crate::config::Faz;
+use crate::leve::{Escolha, Linha, NoObs, Pedido, Resumo, Solta, Tocando};
+use crate::obs;
 
 const NA_LISTA: usize = 40;
 
@@ -140,62 +142,141 @@ impl Motor {
             tocando,
             pedidos: pedidos.collect(),
             cenas: cenas.collect(),
-            rodando: self.rodando(agora),
+            soltas: self.soltas(agora),
             contadores: contadores.collect(),
             mesa: mesa.collect(),
+            obs: self.obs_leve(),
+            overlays: self
+                .config
+                .overlays
+                .iter()
+                .filter(|o| !o.solto)
+                .map(|o| (o.id.clone(), o.nome.clone(), o.na_tela))
+                .collect(),
+            tipos: self
+                .config
+                .overlays
+                .iter()
+                .filter(|o| !o.solto)
+                .map(|o| o.tipo.clone())
+                .collect(),
         }
     }
 
-    /// Jogo, maratona, batalha, enquete, leilão e roletas, com os botões de cada.
-    fn rodando(&self, agora: u64) -> Vec<Rodando> {
-        let botao = |nome: &str, acao: &'static str| (nome.to_owned(), acao, Value::Null);
-        let item = |nome: &str, valor: String, botoes| Rodando { nome: nome.to_owned(), valor, botoes };
+    fn obs_leve(&self) -> Option<NoObs> {
+        let o = &self.obs;
+        (o.estado == obs::Estado::Ligado).then(|| NoObs {
+            cenas: o.cenas.iter().take(6).map(|c| (c.nome.clone(), c.nome == o.cena)).collect(),
+            sons: o.sons.iter().take(4).map(|s| (s.nome.clone(), s.mudo)).collect(),
+            gravando: o.gravando,
+            replay: o.replay,
+        })
+    }
+
+    /// O que dá para soltar na live, com as escolhas de cada um. O que já está
+    /// no ar traz os controles no lugar das escolhas.
+    fn soltas(&self, agora: u64) -> Vec<Solta> {
+        let escolha = |nome: &str, acao: &'static str, dados: Value| -> Escolha {
+            (nome.to_owned(), acao, dados)
+        };
+        let so = |nome: &str, acao: &'static str| escolha(nome, acao, Value::Null);
+        // O jogo é visto pelo overlay do próprio jogo.
+        let na_tela = |tipo: &str| {
+            let mut overlays = self.config.overlays.iter();
+            overlays.any(|o| o.tipo == tipo && !o.solto)
+        };
+        let solta = |id: &'static str, nome: &str, no_ar: Option<String>, escolhas, falta: &'static str| {
+            Solta { id, nome: nome.to_owned(), no_ar, escolhas, falta, visto: na_tela(id) }
+        };
+        let relogio = |ativo: bool, fim: &Value| {
+            ativo.then(|| match falta(fim, agora) {
+                t if t.is_empty() => "No ar".to_owned(),
+                t => t,
+            })
+        };
         let mut lista = Vec::new();
-        let jogo = self.parte_jogo();
-        if matches!(jogo["fase"].as_str(), Some("entrada" | "vale")) {
-            let nome = match jogo["qual"].as_str().unwrap_or_default() {
-                "chefe" => "Chefão",
-                "corrida" => "Corrida",
-                "arena" => "Arena",
-                "palavra" => "Palavra secreta",
-                "quiz" => "Quiz",
-                _ => "Jogo",
-            };
-            let valor = falta(&jogo["fim"], agora);
-            lista.push(item(nome, valor, vec![botao("Parar o jogo", "jogo_parar")]));
-        }
-        let maratona = self.parte_maratona(agora);
-        if maratona["rodando"] == true {
-            let somar = |nome: &str, segundos: i32| {
-                (nome.to_owned(), "maratona_somar", json!({"segundos": segundos}))
-            };
-            let botoes = vec![somar("−5 min", -300), somar("+5 min", 300)];
-            lista.push(item("Maratona", falta(&maratona["fim"], agora), botoes));
-        }
-        // O que dá para começar ou girar fica junto, sem título.
-        let mut soltos = Vec::new();
-        let batalha = self.parte_batalha(agora);
-        if batalha["ativa"] == true {
-            let fim = falta(&batalha["fim"], agora);
-            lista.push(item("Batalha", fim, vec![botao("Encerrar", "batalha_fim")]));
+
+        let u = self.parte_chuva();
+        let pegar = self.config.comandos.iter().any(|c| c.ligado && c.faz == Faz::Pegar);
+        let no_ar = relogio(u["ativa"] == true, &u["fim"]).map(|t| {
+            let pegaram = u["pegaram"].as_array().map_or(0, Vec::len);
+            format!("{t}, {pegaram}/{}", u["vagas"])
+        });
+        let (escolhas, porque) = match (no_ar.is_some(), self.config.pontos.ligado, pegar) {
+            (true, ..) => (vec![], ""),
+            (_, false, _) => (vec![], "Os pontos estão desligados"),
+            (_, _, false) => (vec![], "Ligue o comando de pegar"),
+            _ => (vec![so("Soltar", "chuva")], ""),
+        };
+        lista.push(solta("chuva", "Chuva", no_ar, escolhas, porque));
+
+        let roletas = self.config.roletas.iter().filter(|r| r.ligada);
+        let roletas = roletas.map(|r| escolha(&r.nome, "roleta", json!({"roleta": r.id})));
+        lista.push(solta("roleta", "Roleta", None, roletas.collect(), "Crie uma roleta primeiro"));
+
+        let q = self.parte_enquete();
+        let no_ar = relogio(q["ativa"] == true, &q["fim"]);
+        let escolhas = match no_ar {
+            Some(_) => vec![so("Encerrar", "enquete_fim")],
+            None => {
+                let salvas = self.config.enquetes.iter();
+                salvas.map(|q| escolha(&q.pergunta, "enquete", json!({"id": q.id}))).collect()
+            }
+        };
+        lista.push(solta("enquete", "Enquete", no_ar, escolhas, "Crie uma enquete primeiro"));
+
+        let b = self.parte_batalha(agora);
+        let no_ar = relogio(b["ativa"] == true, &b["fim"]);
+        let escolhas = match no_ar {
+            Some(_) => vec![so("Encerrar", "batalha_fim")],
+            None => vec![so("Começar", "batalha")],
+        };
+        lista.push(solta("batalha", "Batalha", no_ar, escolhas, ""));
+
+        let l = self.parte_leilao();
+        let no_ar = relogio(l["ativo"] == true, &l["fim"]);
+        let escolhas = match no_ar {
+            Some(_) => vec![so("Bater o martelo", "leilao_fim")],
+            None => vec![so("Abrir", "leilao")],
+        };
+        lista.push(solta("leilao", "Leilão", no_ar, escolhas, ""));
+
+        const JOGOS: [(&str, &str); 5] = [
+            ("chefe", "Chefão"),
+            ("corrida", "Corrida"),
+            ("arena", "Arena"),
+            ("palavra", "Palavra secreta"),
+            ("quiz", "Quiz"),
+        ];
+        let j = self.parte_jogo();
+        let vivo = matches!(j["fase"].as_str(), Some("entrada" | "vale"));
+        let qual = JOGOS.iter().find(|(id, _)| j["qual"] == *id).map_or("Jogo", |(_, nome)| nome);
+        let no_ar = vivo.then(|| format!("{qual} {}", falta(&j["fim"], agora)).trim_end().to_owned());
+        let escolhas = if vivo {
+            let largada = (j["fase"] == "entrada").then(|| so("Dar a largada", "jogo_comecar"));
+            largada.into_iter().chain([so("Parar o jogo", "jogo_parar")]).collect()
         } else {
-            soltos.push(botao("Batalha", "batalha"));
-        }
-        let enquete = self.parte_enquete();
-        if enquete["ativa"] == true {
-            let nome = format!("Enquete: {}", texto(&enquete["pergunta"]));
-            let fim = falta(&enquete["fim"], agora);
-            lista.push(item(&nome, fim, vec![botao("Encerrar", "enquete_fim")]));
-        }
-        let leilao = self.parte_leilao();
-        if leilao["ativo"] == true {
-            let fim = falta(&leilao["fim"], agora);
-            lista.push(item("Leilão", fim, vec![botao("Bater o martelo", "leilao_fim")]));
-        }
-        for r in self.config.roletas.iter().filter(|r| r.ligada).take(3) {
-            soltos.push((format!("Girar {}", r.nome), "roleta", json!({"roleta": r.id})));
-        }
-        lista.push(item("", String::new(), soltos));
+            let jogos = JOGOS.iter();
+            jogos.map(|(id, nome)| escolha(nome, "jogo_abrir", json!({"qual": id}))).collect()
+        };
+        let mut jogo = solta("jogo", "Jogo", no_ar, escolhas, "");
+        // Vale o overlay do jogo escolhido, conferido ao tocar.
+        jogo.visto = true;
+        lista.push(jogo);
+
+        let m = self.parte_maratona(agora);
+        let no_ar = relogio(m["rodando"] == true, &m["fim"]);
+        let escolhas = if no_ar.is_some() {
+            let somar = |nome: &str, s: i32| escolha(nome, "maratona_somar", json!({"segundos": s}));
+            let dobro = match m["dobro_ate"].as_u64().unwrap_or(0) > agora {
+                true => escolha("Tirar o dobro", "maratona_dobro", json!({"segundos": 0})),
+                false => escolha("Dobro por 5 min", "maratona_dobro", json!({"segundos": 300})),
+            };
+            vec![somar("−5 min", -300), somar("+5 min", 300), dobro, so("Pausar", "maratona_pausar")]
+        } else {
+            vec![so("Começar o relógio", "maratona_iniciar")]
+        };
+        lista.push(solta("maratona", "Maratona", no_ar, escolhas, ""));
         lista
     }
 }

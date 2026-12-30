@@ -1921,6 +1921,15 @@ impl Motor {
                 self.fila.pausada = !self.fila.pausada;
                 self.sujar(Parte::Fila);
             }
+            // Mostra ou esconde no link único, como o olho do painel.
+            "overlay_tela" => {
+                let mut overlays = self.config.overlays.clone();
+                let o = overlays.iter_mut().find(|o| dados["id"] == o.id.as_str());
+                let o = o.ok_or("esse overlay não existe mais")?;
+                o.na_tela = !o.na_tela;
+                self.trocar_config("overlays", json!(overlays), agora)?;
+                self.salvar_config = true;
+            }
             "calar" => {
                 self.muda = !self.muda;
                 if self.muda {

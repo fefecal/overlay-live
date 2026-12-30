@@ -2573,3 +2573,64 @@ fn escolhidos_vale_ser_de_um_grupo() {
     (e.clube, e.origem.arroba) = (0, "leo".into());
     assert!(pode(&e));
 }
+
+#[test]
+fn marco_de_um_milhao_conta_e_entra_ligado_uma_vez() {
+    let mut m = motor();
+    m.config.trocar("alertas", json!({"ativo": true})).unwrap();
+    assert!(seguiu(&mut m, 999_998, 1_000).is_none_or(|a| a.escopo.is_empty()));
+    let a = seguiu(&mut m, 1_000_000, 50_000).expect("marco");
+    assert_eq!((a.quantidade, a.escopo.as_str()), (1_000_000, "conta"));
+    assert!(a.texto.contains("1.000.000"), "{}", a.texto);
+    // Quem vem da 4.26 ganha o novo só onde o de 100.000 estava ligado.
+    let antiga = json!({"alertas": {"marcos": {
+        "seguidores": {"live": [100], "conta": [10_000, 100_000]}, "curtidas": {"live": []},
+    }}});
+    let c: crate::config::Config = serde_json::from_value(antiga.clone()).unwrap();
+    let mut c = c.atualizar();
+    let ligados = |c: &crate::config::Config| {
+        let m = &c.alertas.marcos;
+        (m.seguidores.live.clone(), m.seguidores.conta.clone(), m.curtidas.live.clone())
+    };
+    assert_eq!(ligados(&c), (vec![100], vec![10_000, 100_000, 1_000_000], vec![]));
+    // Desligado no painel, continua desligado ao reabrir.
+    let mut nova = json!(c.alertas);
+    nova["marcos"]["seguidores"]["conta"] = json!([10_000, 100_000]);
+    c.trocar("alertas", nova).unwrap();
+    let c: crate::config::Config = serde_json::from_value(json!(c)).unwrap();
+    assert_eq!(ligados(&c.atualizar()).1, [10_000, 100_000]);
+}
+
+#[test]
+fn modo_leve_solta_e_controla_o_que_esta_no_ar() {
+    let mut m = comunidade();
+    let overlays = json!([{"id": "m1", "tipo": "maratona", "nome": "Maratona"}]);
+    m.config.trocar("overlays", overlays).unwrap();
+    let de_agora = |m: &Motor, id: &str| {
+        m.resumo_leve(5_000).soltas.into_iter().find(|s| s.id == id).expect("está na lista")
+    };
+    for id in ["batalha", "leilao", "maratona"] {
+        let antes = de_agora(&m, id);
+        assert!(antes.no_ar.is_none(), "{id}");
+        let (_, acao, dados) = &antes.escolhas[0];
+        m.acao(acao, dados, 4_000).unwrap();
+        let depois = de_agora(&m, id);
+        assert!(depois.no_ar.is_some(), "{id}");
+        assert!(depois.escolhas.iter().all(|e| e.1 != *acao), "{id} traz os controles");
+    }
+    let maratona = de_agora(&m, "maratona");
+    let (_, acao, dados) = maratona.escolhas.iter().find(|e| e.0.starts_with("Dobro")).unwrap();
+    m.acao(acao, dados, 4_000).unwrap();
+    assert!(de_agora(&m, "maratona").escolhas.iter().any(|e| e.0 == "Tirar o dobro"));
+    for (_, acao, dados) in &de_agora(&m, "jogo").escolhas[1..2] {
+        m.acao(acao, dados, 4_000).unwrap();
+    }
+    assert!(de_agora(&m, "jogo").no_ar.unwrap().starts_with("Corrida"));
+    let largada = de_agora(&m, "jogo").escolhas[0].1;
+    assert_eq!(largada, "jogo_comecar");
+    // O olho de cada overlay.
+    let antes = m.resumo_leve(5_000).overlays[0].clone();
+    m.acao("overlay_tela", &json!({"id": antes.0}), 4_000).unwrap();
+    assert_eq!(m.resumo_leve(5_000).overlays[0].2, !antes.2);
+    assert!(m.acao("overlay_tela", &json!({"id": "nada"}), 4_000).is_err());
+}

@@ -57,4 +57,4 @@ const mil = (T, s, G) => {
 let noite; const escurece = (g, al) => { if (al < .01) return; if (!noite) { noite = document.createElement('canvas'); noite.width = noite.height = 256; const q = noite.getContext('2d'), d = q.createRadialGradient(128, 128, 0, 128, 128, 128); d.addColorStop(0, '#07060d'); d.addColorStop(.62, '#07060dd9'); d.addColorStop(1, '#07060d00'); q.fillStyle = d; q.fillRect(0, 0, 256, 256); } for (; al > 0; al -= 1) { g.globalAlpha = Math.min(1, al); g.drawImage(noite, -60, -100, 1200, 1100); } g.globalAlpha = 1; };
 /* desenha por cima da cena; devolve true enquanto dura */
 export const durou = G => G.dura || GRANDES[G.m].dura;
-export function desenhar(T, s, dt) { const G = s.grande; G.t += dt; G.cena.quadro(T, s, G, dt); if (G.t >= durou(G)) s.grande = null; return !!s.grande; }
+export function desenhar(T, s, dt) { const G = s.grande; G.t += T.passou || dt; /* junto do som, mesmo se um quadro demorar */ G.cena.quadro(T, s, G, dt); if (G.t >= durou(G)) s.grande = null; return !!s.grande; }
