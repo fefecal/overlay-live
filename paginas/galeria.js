@@ -1,5 +1,6 @@
 /* Página dos links do OBS. /tela junta os overlays ligados; /cena/{id} segue as camadas de uma cena; /o/{id} mostra um só, no tamanho da fonte.
    Carrega apenas os módulos que vai desenhar e pede ao motor apenas os assuntos que eles usam. */
+import { preparo } from './placa.js';
 import { carregar, montar } from './peca.js';
 import { criarCena, medidas, lugarDe } from './cena.js';
 import { folga } from './folga.js';
@@ -106,6 +107,7 @@ const DURA = { musica: 7200, tocador: 7200, enquete: 7200, leilao: 10200, marato
 const vazio = x => !x || (typeof x === 'object' && Object.values(x).every(vazio));
 const completa = (real, exemplo) => vazio(real) && Array.isArray(exemplo) ? exemplo : { ...exemplo, ...real, ...Object.fromEntries(Object.entries(exemplo).map(([k, v]) => [k, real?.[k] !== undefined && (typeof v !== 'object' && typeof v !== 'string' || !vazio(real[k])) ? real[k] : typeof v === 'boolean' ? false : v])) };
 async function provar(v) {
+  if (v.prepara) return void preparo.cena(v.prepara); // o teste desta cena 3D vem logo depois
   if (v.i !== undefined && !estado.catalogo) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []);
   const l = cena ? [...quadro?.pecas || []].map(([id, p]) => [id, p.peca]) : [...pecas];
   for (const [id, p] of l) if (v.ids ? v.ids.includes(id) : (v.tipos || []).includes(tipoDe(id)) || (v.quase?.id && p.mod.usa.includes('metas'))) provarPeca(id, p, v);
@@ -117,7 +119,7 @@ function provarPeca(id, p, v) {
   const volta = (ms = 12200) => { clearTimeout(x.volta); x.volta = setTimeout(() => { emProva.delete(id); for (const n of x.nomes) delete meu[n]; for (const n of x.nomes) p.receber({ t: 'parte', n, v: estado[n] }); }, ms); };
   if (v.mudo) { if (v.m?.t === 'alerta') v = { ...v, m: { ...v.m, v: { ...v.m.v, som: 'nenhum' } } }; else { clearTimeout(calados.get(id)); calados.set(id, setTimeout(() => calados.delete(id), DURA[tipoDe(id)] || 12200)); } }
   if (v.m?.t === 'alerta') { // o da live, se houver, volta quando o teste acaba
-    clearTimeout(x.alerta); p.receber(v.m); x.alerta = setTimeout(() => p.receber({ t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;
+    clearTimeout(x.alerta); p.receber({ ...v.m, v: { ...v.m.v, teste: true } }); x.alerta = setTimeout(() => p.receber({ t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;
   }
   if (v.quase) for (const [ms, q] of passosDaMeta(v.quase)) setTimeout(() => { por(...metaEm(v.quase, q)); volta(); }, ms);
   if (v.m?.t === 'evento') {

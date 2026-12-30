@@ -1,6 +1,7 @@
 /* Ligação do painel com o motor: WebSocket para o que acontece, HTTP para os comandos.
    O painel lê e guarda por aqui; as prévias continuam usando a live de mentira de exemplo.js. */
 import * as Demo from './exemplo.js';
+import { preparo } from './placa.js';
 import { criarDinamicas } from './dinamicas-exemplo.js';
 import { criarComunidade } from './comunidade-exemplo.js';
 import { completar } from './regras.js';
@@ -86,13 +87,18 @@ export const Conexao = {
 export const acao = async (nome, dados) => { await tudoGuardado(); return pedir('acao', { ...dados, acao: nome }); };
 let teste = 0; export async function testar(e) { await tudoGuardado(); return pedir('teste', { id: `teste-${Date.now()}-${teste++}`, final: true, ...e }).catch(falhou); }
 
+/* Testes com cena 3D: o OBS prepara a dele na mesma hora, e o teste só vai para lá quando a prévia também está pronta. Assim os dois começam juntos.
+   É só nos testes: o alerta da live vai do motor para o OBS sem passar por aqui. */
+preparo.painel = true; const noAr = () => Live.estado.fontes?.no_ar?.length;
+const pronta = async cena => { const p = cena && noAr() && preparo.cena(cena); if (!p) return 0; const de = Date.now(), t = setTimeout(() => acao('prova', { prova: { prepara: cena } }).catch(() => {}), 25); await Promise.race([p, new Promise(f => setTimeout(f, 12000))]); clearTimeout(t); return Date.now() - de; };
+let testes = Promise.resolve();
 /* O simulador e os botões da fila: a prévia responde aqui, e o motor manda o mesmo teste para o OBS. Não conta na live. */
 const noMotor = (nome, dados) => { acao(nome, dados).catch(falhou); };
 export const Exemplo = {
   ...Demo,
   disparar(tipo, dados = {}) {
     const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas } = e;
-    testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); return e; // com id é um combo: o motor encerra quando ele para
+    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
   },
   girar: id => noMotor('roleta', { roleta: id }), // a prévia gira junto com a de verdade
   pular() { Demo.pular(); noMotor('pular'); },
@@ -105,7 +111,10 @@ export const Exemplo = {
 let provas = Promise.resolve();
 export const NoObs = {
   get ligado() { return daqui('testes_no_obs') ?? true; }, set ligado(v) { daqui('testes_no_obs', v); },
-  mandar(prova) { if (NoObs.ligado && Live.estado.fontes?.no_ar?.length) provas = provas.then(() => acao('prova', { prova })).catch(falhou); }, // em ordem, para o combo não voltar atrás
+  mandar(prova) { if (NoObs.ligado && Live.estado.fontes?.no_ar?.length) provas = provas.then(async () => {
+    const a = prova.m?.t === 'alerta' ? prova.m.v : null, q = a ? await pronta(a.estilo) : 0;
+    return acao('prova', { prova: q > 60 && a.fim ? { ...prova, m: { t: 'alerta', v: { ...a, fim: a.fim + q } } } : prova });
+  }).catch(falhou); }, // em ordem, para o combo não voltar atrás
   noAr: id => !!Live.estado.fontes?.no_ar?.includes(id), escutar: f => partes(['fontes'], f),
   /* exemplos para o overlay que ainda não tem dados da live, como ranking vazio ou nenhuma enquete */
   partes: usa => Object.fromEntries(['top', 'pontos', ...usa].filter(n => !['toca', 'evento', 'catalogo', 'numeros', 'metas', 'contadores', 'roletas', 'maratona', 'fila', 'jogo'].includes(n) && Demo.estado[n] && typeof Demo.estado[n] === 'object').map(n => [n, Demo.estado[n]])),

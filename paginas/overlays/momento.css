@@ -20,3 +20,5 @@
 .dados .nome{min-width:0;overflow:clip;overflow-clip-margin:.3em}
 /* Meta da live nas cenas de 100.000: o cartão desce para não tapar o pé do número */
 .desce .dizer{translate:-50% 56px}
+/* só na prévia do painel: a cena 3D está sendo montada pela primeira vez */
+.momento.preparando:after{content:"Preparando a animação…";position:absolute;left:0;right:0;top:500px;text-align:center;font:600 44px system-ui,sans-serif;color:#fff;text-shadow:0 2px 12px #000c;animation:sobe .3s both}

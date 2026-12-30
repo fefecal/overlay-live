@@ -1,5 +1,6 @@
 /* Uma live de mentira, com o mesmo formato de mensagens do motor (CONTRATO.md). Serve às prévias e ao botão Simular.
    No app, as prévias continuam usando isto; só "Na live" e os overlays do OBS recebem o motor de verdade. */
+import { preparo } from './placa.js';
 import MIMOS from './mimos.js';
 import { completar, regra, marcoAtravessado } from './regras.js';
 import { nivel } from './emocao.js';
@@ -85,7 +86,10 @@ function cenasDe(e) {
 }
 const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : [], sobe: cfg.combo.sobe, numeros: cfg.combo.numeros, cenas: (e.cenas = cenasDe(e)) } });
 const marcarFim = () => { clearTimeout(some); some = setTimeout(() => { emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 300 + cfg.fila.pausa * 1e3); }, Math.max(0, alerta.fim - Date.now())); };
-const mostrar = a => { alerta = { ...a, fim: Date.now() + (a.dura + tempoDoMarco(marcoGrande(1, a.quantidade || 1, a.opcoes.marcos, a.opcoes))) * 1e3 }; emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); };
+/* a cena 3D da primeira vez leva um tempo para montar: o alerta da prévia só começa a contar depois */
+const esperarCena = a => { const de = Date.now(); preparo.cena(a.estilo)?.then(() => { const q = Date.now() - de; if (q < 60 || alerta?.id !== a.id) return; alerta = { ...alerta, fim: alerta.fim + q }; emitir({ t: 'alerta', v: alerta }); marcarFim(); }); };
+export const cenaDe = e => { const s = e.tipo === 'curtidas' || e.tipo === 'seguir' ? null : regra(cfg, e); return s?.cena; };
+const mostrar = a => { alerta = { ...a, fim: Date.now() + (a.dura + tempoDoMarco(marcoGrande(1, a.quantidade || 1, a.opcoes.marcos, a.opcoes))) * 1e3 }; emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); esperarCena(a); };
 function proximo() { alerta = null; const x = parado ? null : espera.shift(); x ? mostrar(x) : emitir({ t: 'alerta', v: null }); }
 let parado = false; export const pausar = v => { parado = v; if (!v && !alerta) proximo(); return v; };
 export const alertar = e => { const r = regra(cfg, e); if (r) alertarCom(e, r); };
