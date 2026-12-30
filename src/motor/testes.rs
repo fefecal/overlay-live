@@ -2765,6 +2765,20 @@ fn meta_da_live_soma_todo_mundo_e_mostra_quem_completou() {
 }
 
 #[test]
+fn meta_com_dragao_avisa_a_pagina_quando_esta_perto() {
+    for (cena, avisa) in [("guardiao", true), ("eclipse", false)] {
+        let mut m = com_combo(json!({"ligado": false, "marcos": [],
+            "meta": {"marcos": [10000], "numeros": {"10000": 100}, "cenas": {"10000": cena}}}));
+        rosas(&mut m, "ana", "a", 20, 100_000);
+        let aquece = |m: &Motor| m.fila.atual.as_ref().unwrap().opcoes["aquece"] == "dragao";
+        assert!(!aquece(&m), "ainda longe");
+        m.fila.atual = None;
+        rosas(&mut m, "bia", "b", 40, 200_000);
+        assert_eq!(aquece(&m), avisa);
+    }
+}
+
+#[test]
 fn meta_da_live_espera_a_cena_do_combo_e_teste_nao_soma() {
     let mut m = com_combo(json!({"ligado": true, "marcos": [100],
         "meta": {"marcos": [10000], "numeros": {"10000": 105}}}));

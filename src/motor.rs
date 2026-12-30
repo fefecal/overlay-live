@@ -978,6 +978,9 @@ impl Motor {
         if !cenas.is_empty() {
             opcoes["cenas"] = json!(cenas);
         }
+        if presente && !meta && self.dragao_perto() {
+            opcoes["aquece"] = json!("dragao");
+        }
         let alerta = Alerta {
             id: id.to_owned(),
             combo: e.id.clone(),
@@ -1014,6 +1017,18 @@ impl Motor {
         };
         self.fila.por(alerta, agora);
         self.mostrar_alerta();
+    }
+
+    /// A Meta da live de 10.000 está da metade em diante e pode tocar o dragão:
+    /// a página do OBS já o deixa pronto, porque essa cena entra na hora.
+    fn dragao_perto(&self) -> bool {
+        let meta = &self.config.alertas.combo.meta;
+        let cena = meta.cenas.get("10000").map(String::as_str);
+        let alvo = u64::from(alvo(10_000, &json!(meta.numeros)));
+        let soma = self.sessao.numeros.presentes;
+        meta.marcos.contains(&10_000.0)
+            && matches!(cena, Some("guardiao" | "variar"))
+            && (alvo / 2..alvo).contains(&soma)
     }
 
     /// "variar" é decidido aqui, uma vez por combo, para todas as fontes do OBS
