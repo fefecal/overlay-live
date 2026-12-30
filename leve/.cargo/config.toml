@@ -1,0 +1,3 @@
+# Os desenhos do GPUI para a placa de vídeo, já prontos: fora do Windows não há com o que gerar.
+[env]
+GPUI_SHADERS_DIR = { value = "shaders", relative = true }

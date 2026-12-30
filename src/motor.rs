@@ -246,6 +246,8 @@ pub struct Motor {
     /// (combo, marco, cena) dos últimos "variar", e a vez de cada marco.
     sorteadas: VecDeque<(String, u32, &'static str)>,
     vez_da_cena: HashMap<u32, usize>,
+    /// O último contador apagado e onde ele estava, para desfazer.
+    contador_apagado: Option<(usize, crate::config::Contador)>,
     pub config: Config,
     pub sessao: Sessao,
     pub lives: Vec<Live>,
@@ -1973,6 +1975,7 @@ impl Motor {
             "contador" => self.contador(dados)?,
             "contador_ocultar" => self.contador_ocultar(dados)?,
             "contador_apagar" => self.contador_apagar(dados),
+            "contador_voltar" => self.contador_voltar(),
             "testar_meta" => self.testar_meta(dados, agora)?,
             // As páginas só desenham o teste: nada passa pelos números da live.
             "prova" => {
@@ -2384,7 +2387,6 @@ pub mod comunidade;
 pub mod contas;
 pub mod dinamicas;
 mod jogos;
-#[cfg(any(windows, test))]
 mod leve;
 pub mod marcos;
 mod minecraft;

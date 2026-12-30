@@ -41,9 +41,16 @@ use wry::{
 
 use crate::leve::{ALTURA, Aba, LARGURA, LISTA, Letras, Resumo, Toque, Vista};
 use crate::nucleo::{Atalho, Comando};
+use crate::ponte::{DaJanela, Ponte};
 use crate::servidor::PORTA;
 use crate::uso::Medidor;
 
+/// O programa da janela do modo leve, na pasta do app. Fica à parte para o
+/// peso do GPUI não entrar no app nem na janela Super econômica.
+const PROGRAMA_DO_LEVE: &str = "Modo leve.exe";
+/// Sem desenhar nada até aqui, a janela não vai abrir.
+const PACIENCIA: Duration = Duration::from_secs(12);
+const NAO_ABRIU: &str = "O Modo leve não abriu. Usando o Super econômico";
 const TITULO: PCWSTR = w!("Overlay Live");
 /// Ações da bandeja, que mostram ao lado a tecla escolhida.
 const DA_BANDEJA: [(&str, &str); 3] = [
@@ -121,8 +128,12 @@ fn pedir_ao_motor(caminho: &str) -> std::io::Result<bool> {
 
 pub enum Aviso {
     AbrirPainel,
-    /// Fecha o painel, com o navegador junto, e abre a janela do modo leve.
+    /// Troca o painel, com o navegador junto, pela janela do modo leve.
     AbrirLeve,
+    /// O mesmo, pela janela que gasta menos ainda.
+    AbrirEconomico,
+    /// O que a janela do modo leve de número tal contou.
+    DaJanela(u64, DaJanela),
     /// Todas as teclas de atalho, no lugar das de antes.
     Atalhos(Vec<Atalho>),
     Menu(MenuEvent),
@@ -176,6 +187,7 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
 
     let mut painel: Option<Child> = None;
     let mut leve: Option<Leve> = None;
+    let mut nova = Nova::default();
     let mut motor = Some(motor);
     let mut icone = None;
     let itens = DA_BANDEJA.map(|(acao, texto)| MenuItem::with_id(acao, texto, true, None));
@@ -190,9 +202,37 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
             }
             Event::UserEvent(Aviso::AbrirPainel) => {
                 leve = None;
+                nova.fechar();
                 abrir_painel(&mut painel);
             }
-            Event::UserEvent(Aviso::AbrirLeve) => abrir_leve(&mut leve, &mut painel, alvo),
+            Event::UserEvent(Aviso::AbrirLeve) => {
+                leve = None;
+                if nova.abrir(&comandos).is_err() {
+                    let falta = "Falta o arquivo Modo leve.exe na pasta do app";
+                    abrir_reserva(&mut leve, &mut painel, alvo, falta);
+                }
+            }
+            Event::UserEvent(Aviso::AbrirEconomico) => {
+                nova.fechar();
+                abrir_leve(&mut leve, &mut painel, alvo);
+            }
+            Event::UserEvent(Aviso::DaJanela(vez, contou)) if vez == nova.vez => match contou {
+                DaJanela::Pronta => {
+                    nova.pronta = true;
+                    fechar_painel(&mut painel);
+                }
+                DaJanela::Painel(tela) => {
+                    nova.fechar();
+                    abrir_painel_em(&mut painel, &tela);
+                }
+                DaJanela::Fechou { de_proposito } => {
+                    nova.fechar();
+                    // No meio da live, a pessoa não pode ficar sem os botões.
+                    if !de_proposito {
+                        abrir_reserva(&mut leve, &mut painel, alvo, NAO_ABRIU);
+                    }
+                }
+            },
             Event::WindowEvent {
                 window_id,
                 ref event,
@@ -283,13 +323,12 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 let _ = comandos.try_send(Comando::TeclasRecusadas(recusadas));
             }
             Event::UserEvent(Aviso::Menu(evento)) => match evento.id.as_ref() {
-                "abrir" => {
-                    leve = None;
-                    abrir_painel(&mut painel);
-                }
-                "leve" => abrir_leve(&mut leve, &mut painel, alvo),
+                "abrir" => avisar(Aviso::AbrirPainel),
+                "leve" => avisar(Aviso::AbrirLeve),
+                "economico" => avisar(Aviso::AbrirEconomico),
                 "sair" => {
                     icone = None;
+                    nova.fechar();
                     if let Some(mut painel) = painel.take() {
                         let _ = painel.kill();
                     }
@@ -314,6 +353,15 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
             }
             if *controle == ControlFlow::Wait {
                 *controle = ControlFlow::WaitUntil(aberta.proxima);
+            }
+        }
+        // Sem placa de vídeo que sirva, a janela pode nunca aparecer.
+        if let Some(prazo) = nova.prazo() {
+            if Instant::now() >= prazo {
+                nova.fechar();
+                abrir_reserva(&mut leve, &mut painel, alvo, NAO_ABRIU);
+            } else if *controle == ControlFlow::Wait {
+                *controle = ControlFlow::WaitUntil(prazo);
             }
         }
         let _ = &icone;
@@ -369,7 +417,8 @@ fn montar_icone(itens: &[MenuItem; 3]) -> Option<tray_icon::TrayIcon> {
     let item = |id: &str, texto: &str| MenuItem::with_id(id, texto, true, None);
     let menu = Menu::with_items(&[
         &item("abrir", "Abrir painel"),
-        &item("leve", "Modo leve (gasta menos)"),
+        &item("leve", "Modo leve"),
+        &item("economico", "Super econômico"),
         &PredefinedMenuItem::separator(),
         &itens[0],
         &itens[1],
@@ -415,7 +464,69 @@ fn abrir_painel_em(painel: &mut Option<Child>, tela: &str) {
     }
 }
 
-/// A janela do modo leve: o mesmo processo do motor, sem navegador.
+/// A janela do modo leve, em outro processo: fechar devolve toda a memória dela.
+#[derive(Default)]
+struct Nova {
+    ponte: Option<Ponte>,
+    /// Muda a cada janela, para o recado de uma já fechada não valer.
+    vez: u64,
+    pronta: bool,
+    desde: Option<Instant>,
+}
+
+impl Nova {
+    fn abrir(&mut self, comandos: &Sender<Comando>) -> std::io::Result<()> {
+        if let Some(ponte) = &self.ponte {
+            ponte.mostrar();
+            return Ok(());
+        }
+        self.fechar();
+        let vez = self.vez;
+        let mut programa = Command::new(std::env::current_exe()?.with_file_name(PROGRAMA_DO_LEVE));
+        let tamanho = crate::disco::pasta_padrao().join("janela-leve.txt");
+        programa.env("OVERLAY_LIVE_LEVE_TAMANHO", tamanho);
+        let aviso = move |contou| avisar(Aviso::DaJanela(vez, contou));
+        self.ponte = Some(Ponte::abrir(programa, comandos.clone(), aviso)?);
+        self.desde = Some(Instant::now());
+        Ok(())
+    }
+
+    fn fechar(&mut self) {
+        self.vez += 1;
+        self.ponte = None;
+        self.pronta = false;
+        self.desde = None;
+    }
+
+    /// Até quando esperar pelo primeiro desenho.
+    fn prazo(&self) -> Option<Instant> {
+        self.desde.filter(|_| !self.pronta).map(|d| d + PACIENCIA)
+    }
+}
+
+/// Quando o modo leve não abre ou cai, a outra janela assume e diz por quê.
+fn abrir_reserva(
+    leve: &mut Option<Leve>,
+    painel: &mut Option<Child>,
+    alvo: &EventLoopWindowTarget<Aviso>,
+    porque: &'static str,
+) {
+    abrir_leve(leve, painel, alvo);
+    if let Some(aberta) = leve {
+        aberta.recado = Some((porque.to_owned(), Instant::now() + Duration::from_secs(12)));
+        aberta.janela.request_redraw();
+    }
+}
+
+/// Fechar o processo do painel é o que devolve a memória do navegador.
+fn fechar_painel(painel: &mut Option<Child>) {
+    if let Some(mut aberto) = painel.take() {
+        let _ = aberto.kill();
+        let _ = aberto.wait();
+    }
+}
+
+/// A janela Super econômica: o mesmo processo do motor, sem navegador.
 struct Leve {
     janela: Window,
     letras: Letras,
@@ -447,23 +558,19 @@ fn abrir_leve(
     painel: &mut Option<Child>,
     alvo: &EventLoopWindowTarget<Aviso>,
 ) {
-    // Fechar o processo do painel é o que devolve a memória do navegador.
-    if let Some(mut aberto) = painel.take() {
-        let _ = aberto.kill();
-        let _ = aberto.wait();
-    }
+    fechar_painel(painel);
     if let Some(aberta) = leve {
         aberta.janela.set_minimized(false);
         aberta.janela.set_focus();
         return;
     }
     let Some(letras) = Letras::do_sistema() else {
-        aviso("O modo leve não achou as letras do Windows.");
+        aviso("O Super econômico não achou as letras do Windows.");
         return;
     };
     let icone = IconeDaJanela::from_rgba(ICONE.to_vec(), LADO_DO_ICONE, LADO_DO_ICONE).ok();
     let janela = WindowBuilder::new()
-        .with_title("Overlay Live - Modo leve")
+        .with_title("Overlay Live - Super econômico")
         .with_window_icon(icone)
         .with_inner_size(LogicalSize::new(LARGURA, ALTURA))
         .with_resizable(false)
@@ -495,7 +602,7 @@ fn abrir_leve(
                 proxima: Instant::now(),
             });
         }
-        Err(erro) => aviso(&format!("Não consegui abrir o modo leve: {erro}")),
+        Err(erro) => aviso(&format!("Não consegui abrir o Super econômico: {erro}")),
     }
 }
 

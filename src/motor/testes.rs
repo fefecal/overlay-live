@@ -2872,3 +2872,40 @@ fn fila_de_milhares_guarda_todos_e_mostra_so_o_comeco() {
     m.fila.limpar(1_000);
     assert!(m.fila.espera.is_empty(), "{:?}", chegou.elapsed());
 }
+
+#[test]
+fn janela_do_modo_leve_conta_a_live_inteira() {
+    let mut m = motor();
+    m.config.usuario = "ana".into();
+    let mut contador = crate::config::Contador::default();
+    (contador.id, contador.nome, contador.valor) = ("k".into(), "Mortes".into(), 4);
+    let outro = crate::config::Contador { id: "o".into(), ..contador.clone() };
+    m.config.contadores = vec![contador, outro];
+    let e = Evento {
+        tipo: Tipo::Presente,
+        id: "p1".into(),
+        nome: "Bia".into(),
+        usuario: "bia".into(),
+        presente: "Rose".into(),
+        quantidade: 3,
+        moedas: 3,
+        r#final: true,
+        ..Default::default()
+    };
+    m.evento(e, 1_000);
+    let v = m.janela_leve(1_000);
+    assert_eq!((&v["conexao"]["usuario"], &v["moedas"]), (&json!("ana"), &json!(3)));
+    assert_eq!((&v["presentes"][0]["nome"], &v["presentes"][0]["que"]), (&json!("Bia"), &json!("3× Rosa")));
+    assert_eq!(v["agradecer"][0]["que"], "3× Rosa");
+    assert_eq!(v["soltas"].as_array().unwrap().len(), 7);
+    assert_eq!(v["obs"], Value::Null);
+
+    // Excluir um contador dá para desfazer, no mesmo lugar e com o valor.
+    m.acao("contador_apagar", &json!({"id": "k"}), 2_000).unwrap();
+    assert_eq!(m.janela_leve(2_000)["contadores"].as_array().unwrap().len(), 1);
+    m.acao("contador_voltar", &Value::Null, 3_000).unwrap();
+    let v = m.janela_leve(3_000);
+    assert_eq!((&v["contadores"][0]["id"], &v["contadores"][0]["valor"]), (&json!("k"), &json!(4)));
+    m.acao("contador_voltar", &Value::Null, 4_000).unwrap();
+    assert_eq!(m.config.contadores.len(), 2, "só volta uma vez");
+}

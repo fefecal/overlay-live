@@ -2,6 +2,7 @@ import { comMenu, maisDe, botoesDe } from './menu.js';
 import { h, num, nomePresente } from './peca.js';
 import { Contadores, Dinamicas, Exemplo, Mesa, Vivo, Voz } from './fonte.js';
 import { criarControles } from './controles.js';
+import { botaoLeve } from './leve.js';
 /* Ao vivo: o que fica aberto enquanto a pessoa joga. Três colunas, quem falta agradecer e os botões de emergência. */
 export function criarAoVivo(k, { campoNumeros, dinamicas }) {
   const { ic, botao, soIcone, avisar, cabeca } = k; let quais = 'tudo', pequena = false, grupo = 'soltar'; const C = criarControles(k);
@@ -47,7 +48,7 @@ export function criarAoVivo(k, { campoNumeros, dinamicas }) {
     const saiu = () => { if (location.hash.startsWith('#/aovivo')) return; removeEventListener('hashchange', saiu); if (!pequena) return; pequena = false; document.body.classList.remove('av-pequena'); Vivo.compacto?.(false); }; addEventListener('hashchange', saiu); // sair pelo menu volta à janela inteira na hora
     let espera; const larga = Vivo.escutar(() => { if (!cols.isConnected) { if (!cols._foi) return; saiu(); return larga(); } if (espera) return; espera = setTimeout(() => { espera = 0; pintar(); }, 120); }); requestAnimationFrame(() => { cols._foi = 1; }); pintar(); const t = setInterval(() => cols.isConnected ? pintar() : clearInterval(t), 30000);
     /* a tela ocupa a janela inteira e não rola: as listas e o lado rolam por dentro */
-    const topo = h('header.av-topo', null, h('h1', null, 'Ao vivo'), nums, h('span.linha', null, Vivo.leve && Object.assign(botao('Modo leve', 'tela', Vivo.leve), { title: 'Fecha o painel e abre uma janela que gasta muito menos' }), tam)), teclas = h('div.av-botoes', null, pausa, botao('Pular o da vez', 'pular', () => Vivo.acao('pular')), botao('Repetir o último', 'desfazer', () => Vivo.acao('repetir')), cala, limpa, sons);
+    const topo = h('header.av-topo', null, h('h1', null, 'Ao vivo'), nums, h('span.linha', null, botaoLeve(k, Vivo.leve), tam)), teclas = h('div.av-botoes', null, pausa, botao('Pular o da vez', 'pular', () => Vivo.acao('pular')), botao('Repetir o último', 'desfazer', () => Vivo.acao('repetir')), cala, limpa, sons);
     /* a coluna dos controles tem três grupos: o que se solta, o que está rodando e o que aparece na tela. Os pedidos de música ficam sempre à vista */
     const sec = (g, n, e) => e && h('section', { 'data-g': g }, n && h('h3', null, n), e), nada2 = h('p.av-nada', { 'data-g': 'noar' }, 'Nada rodando agora.'), conta2 = h('i.av-bola'); som.dataset.g = fila.dataset.g = 'noar';
     const grupos = h('div.troca.av-grupos', { role: 'group', 'aria-label': 'Controles' }, [['soltar', 'Soltar'], ['noar', 'No ar'], ['tela', 'Tela e voz']].map(([v, n]) => h('button', { type: 'button', 'data-v': v, 'aria-pressed': v === grupo, onclick() { grupo = lado.dataset.g = v; grupos.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); } }, n, v === 'noar' && conta2)));

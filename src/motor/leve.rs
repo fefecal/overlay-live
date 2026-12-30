@@ -10,6 +10,14 @@ use crate::leve::{Escolha, Linha, NoObs, Pedido, Resumo, Solta, Tocando};
 use crate::obs;
 
 const NA_LISTA: usize = 40;
+/// Sem overlay na live, quem toca precisa saber.
+const NOMES_DOS_JOGOS: [(&str, &str); 5] = [
+    ("chefe", "Chefão"),
+    ("corrida", "Corrida"),
+    ("arena", "Arena"),
+    ("palavra", "Palavra secreta"),
+    ("quiz", "Quiz"),
+];
 
 fn texto(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
@@ -33,6 +41,115 @@ fn falta(fim: &Value, agora: u64) -> String {
 }
 
 impl Motor {
+    /// Tudo que a janela do modo leve mostra, no formato que ela lê. É a tela
+    /// Ao vivo do painel inteira.
+    pub fn janela_leve(&self, agora: u64) -> Value {
+        let r = self.resumo_leve(agora);
+        let voz = &self.config.voz;
+        let foto = |f: &Option<String>| f.clone().unwrap_or_default();
+        let lista = |tipos: &[Tipo]| -> Vec<Value> {
+            let historico = self.historico.iter().rev();
+            let destes = historico.filter(|e| tipos.contains(&e.tipo));
+            let decentes = destes.filter(|e| {
+                e.tipo != Tipo::Comentario || !improprio(&format!("{} {}", e.nome, e.texto), voz)
+            });
+            let linha = |e: &Evento| {
+                let (que, imagem) = match e.tipo {
+                    Tipo::Comentario => (e.texto.clone(), foto(&e.foto)),
+                    Tipo::Presente => (presente(&e.presente, e.quantidade), foto(&e.imagem)),
+                    Tipo::Seguir => ("seguiu".to_owned(), foto(&e.foto)),
+                    Tipo::Compartilhar => ("compartilhou".to_owned(), foto(&e.foto)),
+                    _ => ("assinou o canal".to_owned(), foto(&e.foto)),
+                };
+                json!({"id": e.id, "tipo": e.tipo, "nome": e.nome, "usuario": e.usuario,
+                    "que": que, "imagem": imagem, "moedas": e.moedas})
+            };
+            decentes.take(NA_LISTA).map(linha).collect()
+        };
+        let agradecer = self.sessao.agradecer.iter().zip(&r.agradecer).map(|(m, l)| {
+            json!({"id": m.id, "tipo": "presente", "nome": m.nome, "usuario": "", "que": l.que,
+                "lado": l.lado, "imagem": foto(&m.imagem), "moedas": m.moedas})
+        });
+        let alerta = |a: &crate::alertas::Alerta| {
+            let que = match a.presente.as_str() {
+                // O texto do alerta costuma começar pelo nome, que já aparece.
+                "" => a.texto.strip_prefix(&a.nome).unwrap_or(&a.texto).trim().to_owned(),
+                p => presente(p, a.quantidade),
+            };
+            let imagem = if a.imagem.is_some() { &a.imagem } else { &a.foto };
+            json!({"id": a.id, "tipo": a.tipo, "nome": a.nome, "que": que, "imagem": foto(imagem)})
+        };
+        let musica = self.parte_musica();
+        let tocando = r.tocando.as_ref().map(|t| {
+            json!({"titulo": t.titulo, "artista": t.artista, "tocando": t.tocando,
+                "pausa": t.pausa, "proxima": t.proxima, "imagem": texto(&musica["agora"]["capa"])})
+        });
+        let esperam = musica["fila"].as_array().into_iter().flatten();
+        let esperam = esperam.filter(|p| p["aprovado"] == false);
+        let pedidos = esperam.clone().take(5).map(|p| {
+            let (achada, ruim) = (&p["achada"], matches!(p["estado"].as_str(), Some("nao_achei" | "erro")));
+            let motivo = match (ruim, p["motivo"].as_str()) {
+                (false, _) => "",
+                (_, None | Some("")) => "Não achei",
+                (_, Some(m)) => m,
+            };
+            let titulo = if achada["titulo"].is_string() { &achada["titulo"] } else { &p["texto"] };
+            json!({"id": p["id"], "titulo": titulo, "artista": texto(&achada["artista"]),
+                "quem": p["nome"], "imagem": texto(&achada["capa"]), "motivo": motivo})
+        });
+        let soltas = r.soltas.iter().map(|s| {
+            let sub = match s.id {
+                "chuva" => format!("{} {}", self.config.pontos.chuva.pontos, self.config.pontos.nome),
+                "leilao" => self.config.leilao.item.clone(),
+                _ => String::new(),
+            };
+            let escolhas = s.escolhas.iter().map(|(nome, acao, dados)| {
+                let visto = match dados["qual"].as_str() {
+                    Some(jogo) => r.tipos.iter().any(|t| t == jogo),
+                    None => s.visto,
+                };
+                json!({"nome": nome, "acao": acao, "dados": dados,
+                    "visto": s.no_ar.is_some() || visto})
+            });
+            json!({"id": s.id, "nome": s.nome, "sub": sub, "no_ar": s.no_ar, "falta": s.falta,
+                "escolhas": escolhas.collect::<Vec<_>>()})
+        });
+        let contadores = r.contadores.iter().map(|(id, nome, valor, passo, oculto)| {
+            json!({"id": id, "nome": nome, "valor": valor, "passo": passo, "oculto": oculto})
+        });
+        let marcavel = |(id, nome, sim): &(String, String, bool)| json!({"id": id, "nome": nome, "sim": sim});
+        let do_obs = |(nome, sim): &(String, bool)| json!({"id": nome, "nome": nome, "sim": sim});
+        let obs = r.obs.as_ref().map(|o| {
+            json!({"cenas": o.cenas.iter().map(do_obs).collect::<Vec<_>>(),
+                "sons": o.sons.iter().map(do_obs).collect::<Vec<_>>(),
+                "gravando": o.gravando, "replay": o.replay})
+        });
+        json!({
+            "escuro": r.escuro, "cor": r.cor,
+            "conexao": {"estado": self.estado, "usuario": r.usuario, "mensagem": self.mensagem,
+                "inicio": self.sessao.inicio},
+            "assistindo": r.assistindo, "moedas": r.moedas,
+            "curtidas": r.curtidas, "seguidores": r.seguidores,
+            "pausada": r.pausada, "muda": r.muda, "limpa": r.limpa,
+            "agora": self.fila.atual.as_ref().filter(|a| !a.saindo).map(alerta),
+            "fila": self.fila.espera.iter().take(4).map(alerta).collect::<Vec<_>>(),
+            "na_fila": r.na_fila,
+            "chat": lista(&[Tipo::Comentario]),
+            "presentes": lista(&[Tipo::Presente]),
+            "chegaram": lista(&[Tipo::Seguir, Tipo::Compartilhar, Tipo::Assinar]),
+            "agradecer": agradecer.collect::<Vec<_>>(),
+            "pontos": self.config.pontos.ligado.then(|| self.config.pontos.nome.clone()),
+            "tocando": tocando,
+            "pedidos": pedidos.collect::<Vec<_>>(), "pedidos_total": esperam.count(),
+            "cenas": r.cenas.iter().map(marcavel).collect::<Vec<_>>(),
+            "soltas": soltas.collect::<Vec<_>>(),
+            "contadores": contadores.collect::<Vec<_>>(),
+            "mesa": r.mesa.iter().map(|(id, nome, cor)| json!({"id": id, "nome": nome, "cor": cor})).collect::<Vec<_>>(),
+            "obs": obs,
+            "overlays": r.overlays.iter().map(marcavel).collect::<Vec<_>>(),
+        })
+    }
+
     pub fn resumo_leve(&self, agora: u64) -> Resumo {
         let numeros = self.sessao.numeros_vistos();
         let voz = &self.config.voz;
@@ -241,22 +358,15 @@ impl Motor {
         };
         lista.push(solta("leilao", "Leilão", no_ar, escolhas, ""));
 
-        const JOGOS: [(&str, &str); 5] = [
-            ("chefe", "Chefão"),
-            ("corrida", "Corrida"),
-            ("arena", "Arena"),
-            ("palavra", "Palavra secreta"),
-            ("quiz", "Quiz"),
-        ];
         let j = self.parte_jogo();
         let vivo = matches!(j["fase"].as_str(), Some("entrada" | "vale"));
-        let qual = JOGOS.iter().find(|(id, _)| j["qual"] == *id).map_or("Jogo", |(_, nome)| nome);
+        let qual = NOMES_DOS_JOGOS.iter().find(|(id, _)| j["qual"] == *id).map_or("Jogo", |(_, nome)| nome);
         let no_ar = vivo.then(|| format!("{qual} {}", falta(&j["fim"], agora)).trim_end().to_owned());
         let escolhas = if vivo {
             let largada = (j["fase"] == "entrada").then(|| so("Dar a largada", "jogo_comecar"));
             largada.into_iter().chain([so("Parar o jogo", "jogo_parar")]).collect()
         } else {
-            let jogos = JOGOS.iter();
+            let jogos = NOMES_DOS_JOGOS.iter();
             jogos.map(|(id, nome)| escolha(nome, "jogo_abrir", json!({"qual": id}))).collect()
         };
         let mut jogo = solta("jogo", "Jogo", no_ar, escolhas, "");

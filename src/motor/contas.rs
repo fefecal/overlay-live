@@ -299,9 +299,22 @@ impl Motor {
     }
 
     pub(super) fn contador_apagar(&mut self, dados: &Value) {
-        self.config
-            .contadores
-            .retain(|c| dados["id"] != c.id.as_str());
+        let lista = &mut self.config.contadores;
+        if let Some(i) = lista.iter().position(|c| dados["id"] == c.id.as_str()) {
+            self.contador_apagado = Some((i, lista.remove(i)));
+        }
+        self.contadores_mudaram();
+    }
+
+    /// Desfaz a última vez que um contador foi apagado.
+    pub(super) fn contador_voltar(&mut self) {
+        let Some((i, contador)) = self.contador_apagado.take() else {
+            return;
+        };
+        let lista = &mut self.config.contadores;
+        if lista.iter().all(|c| c.id != contador.id) {
+            lista.insert(i.min(lista.len()), contador);
+        }
         self.contadores_mudaram();
     }
 

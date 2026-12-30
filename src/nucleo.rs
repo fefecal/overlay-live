@@ -97,6 +97,8 @@ pub enum Comando {
     /// O que a janela do modo leve mostra.
     #[cfg(windows)]
     Leve(std::sync::mpsc::Sender<crate::leve::Resumo>),
+    /// O que a janela nova do modo leve mostra.
+    JanelaLeve(std::sync::mpsc::Sender<Value>),
     Planilha(oneshot::Sender<String>),
     /// O OBS se ligou há pouco: ver se as fontes dele chegaram até aqui.
     ConferirObs,
@@ -427,6 +429,9 @@ impl Nucleo {
                     let pronto = Comando::EntrouNoSpotify(entrada.cliente, feito);
                     let _ = comandos.send(pronto).await;
                 });
+            }
+            Comando::JanelaLeve(resposta) => {
+                let _ = resposta.send(self.motor.janela_leve(agora()));
             }
             #[cfg(windows)]
             Comando::Leve(resposta) => {

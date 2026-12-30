@@ -78,7 +78,7 @@ CENA = [("montar(o, mod, estado, conversa)", "montar(o, mod, typeof estado === '
 RESUMO = [("if (Lives.planilha) return Lives.planilha();",
            "if (Lives.planilha) return Lives.planilha().then(c => avisar(`Planilha salva em ${c}`, Lives.abrirBaixados, 'Abrir pasta'), e => avisar(e.message));")]
 AOVIVO = [("h('h1', null, 'Ao vivo'), nums, tam)",
-           "h('h1', null, 'Ao vivo'), nums, h('span.linha', null, Vivo.leve && Object.assign(botao('Modo leve', 'tela', Vivo.leve), { title: 'Fecha o painel e abre uma janela que gasta muito menos' }), tam))")]
+           "h('h1', null, 'Ao vivo'), nums, h('span.linha', null, botaoLeve(k, Vivo.leve), tam))")]
 METAS = [("'Testar aqui:'", "'Testar aqui e no OBS:'")]
 # Os botões de simular do design viram eventos de teste no motor
 JOGOS = [("D.demo && botao('Encher de gente'", "botao('Encher de gente'"), ("D.demo && botao(['palavra', 'quiz']", "botao(['palavra', 'quiz']")]

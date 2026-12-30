@@ -9,7 +9,8 @@ mod eleven;
 mod evento;
 mod falas;
 mod jeitos;
-#[cfg(any(windows, test))]
+// Fora do Windows, a janela antiga só é desenhada nos testes.
+#[cfg_attr(not(windows), allow(dead_code))]
 mod leve;
 mod minecraft;
 mod mods;
@@ -18,6 +19,7 @@ mod musica;
 mod nucleo;
 mod obs;
 mod periodos;
+mod ponte;
 mod proibidas;
 mod risada;
 mod servidor;
@@ -72,8 +74,15 @@ fn main() {
     janela::bandeja(comandos, motor);
     #[cfg(not(windows))]
     {
+        // Para testar a janela do modo leve sem Windows: o programa dela.
+        let janela = std::env::var_os("OVERLAY_LIVE_JANELA_LEVE").map(|programa| {
+            let programa = std::process::Command::new(programa);
+            let avisar = |aviso| eprintln!("janela leve: {aviso:?}");
+            ponte::Ponte::abrir(programa, comandos.clone(), avisar).expect("janela leve")
+        });
         drop(comandos);
         let _ = motor.join();
+        drop(janela);
     }
 }
 

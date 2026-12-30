@@ -482,7 +482,7 @@ fn contado(nome: &str, quantos: usize) -> String {
 /// Título, estado, números e o alerta da vez.
 fn topo(t: &mut Tela, r: &Resumo, fixada: bool) {
     let c = t.c;
-    t.texto(14.0, 21.0, 150.0, "Modo leve", 12.0, true, c.texto);
+    t.texto(14.0, 21.0, 150.0, "Super econômico", 12.0, true, c.texto);
     let fixa = if fixada { Jeito::Principal } else { Jeito::Comum };
     t.botao([214.0, 8.0, 62.0, 27.0], "Fixada", fixa, Toque::Fixar);
     t.botao([282.0, 8.0, 30.0, 27.0], "–", Jeito::Comum, Toque::Minimizar);
