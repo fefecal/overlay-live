@@ -14,6 +14,7 @@ mod imagens;
 mod partes;
 mod tela;
 mod uso;
+mod vigia;
 
 use std::borrow::Cow;
 use std::io::{BufRead, Write};
@@ -63,10 +64,17 @@ pub fn abrir() {
         let _ = cx.text_system().add_fonts(letras.map(Cow::Borrowed).to_vec());
         campo::teclas(cx);
         tela::teclas(cx);
+        // Trocando uma janela por outra, a nova nasce no lugar da antiga, sem
+        // tirar a pessoa do que ela está fazendo.
+        let antes = vigia::jeito_de_antes();
         let (largura, altura) = tela::tamanho_guardado().unwrap_or((388., 780.));
+        let (largura, altura) = antes.map_or((largura, altura), |j| (j.l, j.a));
+        let origem = antes.map_or(point(px(60.), px(60.)), |j| point(px(j.x), px(j.y)));
+        let meio = point(origem.x + px(largura / 2.), origem.y + px(20.));
+        let monitor = cx.displays().into_iter().find(|m| m.bounds().contains(&meio));
         let opcoes = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: point(px(60.), px(60.)),
+                origin: origem,
                 size: size(px(largura), px(altura)),
             })),
             window_min_size: Some(size(px(340.), px(480.))),
@@ -76,6 +84,8 @@ pub fn abrir() {
                 ..Default::default()
             }),
             window_decorations: Some(WindowDecorations::Client),
+            display_id: monitor.filter(|_| antes.is_some()).map(|m| m.id()),
+            focus: antes.is_none(),
             ..Default::default()
         };
         let aberta = cx.open_window(opcoes, |window, cx| {

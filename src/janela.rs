@@ -215,15 +215,24 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                 nova.fechar();
                 abrir_leve(&mut leve, &mut painel, alvo);
             }
-            Event::UserEvent(Aviso::DaJanela(vez, contou)) if vez == nova.vez => match contou {
+            // Durante a troca, fechar a que está saindo fecha as duas.
+            Event::UserEvent(Aviso::DaJanela(vez, contou))
+                if vez == nova.vez || (nova.saindo(vez) && contou.da_pessoa()) => match contou {
                 DaJanela::Pronta => {
                     nova.pronta = true;
+                    nova.antiga = None;
                     fechar_painel(&mut painel);
                 }
                 DaJanela::Painel(tela) => {
                     nova.fechar();
                     abrir_painel_em(&mut painel, &tela);
                 }
+                DaJanela::Renovar(jeito) => {
+                    // Não deu: a de agora continua, só mais pesada.
+                    let _ = nova.renovar(&comandos, jeito);
+                }
+                // A que ia entrar caiu, e a de antes ainda está na tela.
+                DaJanela::Fechou { de_proposito: false } if nova.voltar() => {}
                 DaJanela::Fechou { de_proposito } => {
                     nova.fechar();
                     // No meio da live, a pessoa não pode ficar sem os botões.
@@ -357,8 +366,10 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
         // Sem placa de vídeo que sirva, a janela pode nunca aparecer.
         if let Some(prazo) = nova.prazo() {
             if Instant::now() >= prazo {
-                nova.fechar();
-                abrir_reserva(&mut leve, &mut painel, alvo);
+                if !nova.voltar() {
+                    nova.fechar();
+                    abrir_reserva(&mut leve, &mut painel, alvo);
+                }
             } else if *controle == ControlFlow::Wait {
                 *controle = ControlFlow::WaitUntil(prazo);
             }
@@ -469,8 +480,11 @@ struct Nova {
     ponte: Option<Ponte>,
     /// Muda a cada janela, para o recado de uma já fechada não valer.
     vez: u64,
+    ultima: u64,
     pronta: bool,
     desde: Option<Instant>,
+    /// Durante a troca de uma janela por outra, a que ainda está na tela.
+    antiga: Option<(u64, Ponte)>,
 }
 
 impl Nova {
@@ -480,22 +494,60 @@ impl Nova {
             return Ok(());
         }
         self.fechar();
+        self.lancar(comandos, None)
+    }
+
+    fn lancar(&mut self, comandos: &Sender<Comando>, jeito: Option<String>) -> std::io::Result<()> {
         let vez = self.vez;
         let mut programa = Command::new(std::env::current_exe()?);
         programa.arg(SO_O_MODO_LEVE);
         let tamanho = crate::disco::pasta_padrao().join("janela-leve.txt");
         programa.env("OVERLAY_LIVE_LEVE_TAMANHO", tamanho);
+        if let Some(jeito) = jeito {
+            programa.env("OVERLAY_LIVE_LEVE_JEITO", jeito);
+        }
         let aviso = move |contou| avisar(Aviso::DaJanela(vez, contou));
         self.ponte = Some(Ponte::abrir(programa, comandos.clone(), aviso)?);
         self.desde = Some(Instant::now());
         Ok(())
     }
 
-    fn fechar(&mut self) {
-        self.vez += 1;
-        self.ponte = None;
+    /// Abre outra por cima; a de agora só sai quando a nova desenhar.
+    fn renovar(&mut self, comandos: &Sender<Comando>, jeito: String) -> std::io::Result<()> {
+        let Some(ponte) = self.ponte.take() else {
+            return Ok(());
+        };
+        self.antiga = Some((self.vez, ponte));
+        self.seguinte();
+        self.lancar(comandos, Some(jeito)).inspect_err(|_| {
+            self.voltar();
+        })
+    }
+
+    fn saindo(&self, vez: u64) -> bool {
+        self.antiga.as_ref().is_some_and(|(v, _)| *v == vez)
+    }
+
+    /// Desiste da nova e fica com a de antes, se houver.
+    fn voltar(&mut self) -> bool {
+        let Some((vez, ponte)) = self.antiga.take() else {
+            return false;
+        };
+        (self.vez, self.ponte, self.pronta) = (vez, Some(ponte), true);
+        true
+    }
+
+    fn seguinte(&mut self) {
+        self.ultima += 1;
+        self.vez = self.ultima;
         self.pronta = false;
         self.desde = None;
+    }
+
+    fn fechar(&mut self) {
+        self.seguinte();
+        self.antiga = None;
+        self.ponte = None;
     }
 
     /// Até quando esperar pelo primeiro desenho.

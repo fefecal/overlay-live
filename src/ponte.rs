@@ -24,10 +24,19 @@ pub enum DaJanela {
     Pronta,
     /// Trocar pelo painel, na tela pedida.
     Painel(String),
+    /// Pede outra janela no lugar desta, que ficou pesada; vem como ela estava.
+    Renovar(String),
     Fechou {
         /// A pessoa fechou, em vez de o programa cair.
         de_proposito: bool,
     },
+}
+
+impl DaJanela {
+    /// Veio de um toque, e não do programa.
+    pub fn da_pessoa(&self) -> bool {
+        matches!(self, Self::Painel(_) | Self::Fechou { de_proposito: true })
+    }
 }
 
 pub struct Ponte {
@@ -71,6 +80,7 @@ impl Ponte {
                     match pedido["t"].as_str().unwrap_or_default() {
                         "pronta" => aviso(DaJanela::Pronta),
                         "fechar" => de_proposito = true,
+                        "renovar" => aviso(DaJanela::Renovar(pedido["jeito"].to_string())),
                         "painel" => {
                             de_proposito = true;
                             let tela = pedido["tela"].as_str().unwrap_or("aovivo");

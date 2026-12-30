@@ -21,6 +21,7 @@ use crate::imagens::Imagens;
 use crate::partes::{
     FORTE, MEDIO, aba, bolinha, chave, dica, faixa, mola, numero, quique, so_icone, sombra,
 };
+use crate::vigia::{Jeito, Vigia, jeito_de_antes};
 use crate::{contar, uso};
 
 /// Daqui para cima as listas e os controles ficam lado a lado.
@@ -82,6 +83,8 @@ pub enum Grupo {
     NoAr,
     Tela,
 }
+
+const GRUPOS: [Grupo; 3] = [Grupo::Soltar, Grupo::NoAr, Grupo::Tela];
 
 /// O que fazer quando o app responde que deu certo.
 pub enum Depois {
@@ -154,7 +157,9 @@ pub struct Tela {
     pedido: u64,
     ram: f32,
     ram_daqui: f32,
+    tempo_visto: Option<String>,
     por_cima: bool,
+    vigia: Vigia,
     /// Para o Esc valer mesmo sem um campo aberto.
     pub foco: FocusHandle,
     _escutas: Vec<Subscription>,
@@ -186,16 +191,12 @@ impl Tela {
         })
         .detach();
         // Só para o tempo no ar e a memória, que mudam devagar.
-        cx.spawn(async move |tela, cx| {
+        cx.spawn_in(window, async move |tela, cx| {
             let mut espera = 2;
             loop {
                 cx.background_executor().timer(Duration::from_secs(espera)).await;
                 espera = 10;
-                let vive = tela.update(cx, |tela: &mut Self, cx| {
-                    tela.ram_daqui = uso::memoria_mb();
-                    tela.entraram.retain(|_, quando| quando.elapsed() < NOVA);
-                    cx.notify();
-                });
+                let vive = tela.update_in(cx, Self::cuidar);
                 if vive.is_err() {
                     return;
                 }
@@ -208,6 +209,10 @@ impl Tela {
         });
         let foco = cx.focus_handle();
         window.focus(&foco, cx);
+        let jeito = jeito_de_antes().unwrap_or_default();
+        if jeito.por_cima {
+            por_cima(window, true);
+        }
         let lista = || Lista {
             estado: ListState::new(0, ListAlignment::Top, px(120.)),
             novas: 0,
@@ -218,9 +223,9 @@ impl Tela {
             listas: std::array::from_fn(|_| lista()),
             entraram: HashMap::new(),
             imagens,
-            aba: Aba::Tudo,
-            grupo: Grupo::Soltar,
-            par: Qual::Presentes,
+            aba: ABAS.get(jeito.aba).map_or(Aba::Tudo, |a| a.0),
+            grupo: GRUPOS.get(jeito.grupo).copied().unwrap_or(Grupo::Soltar),
+            par: if jeito.chegaram { Qual::Chegando } else { Qual::Presentes },
             aberto: None,
             menu: None,
             conexao_aberta: false,
@@ -236,10 +241,58 @@ impl Tela {
             pedido: 0,
             ram: 0.,
             ram_daqui: 0.,
-            por_cima: false,
+            tempo_visto: None,
+            por_cima: jeito.por_cima,
+            vigia: Vigia::nova(jeito.seguidas),
             foco,
             _escutas: escutas,
         }
+    }
+
+    /// De tempos em tempos. Só redesenha se algo do que aparece mudou: um
+    /// desenho à toa a cada dez segundos, por horas, é memória da placa.
+    fn cuidar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let agora = uso::memoria_mb();
+        self.entraram.retain(|_, quando| quando.elapsed() < NOVA);
+        let tempo = self.tempo();
+        let nova = (agora - self.ram_daqui).abs() >= 1. || tempo != self.tempo_visto;
+        if nova {
+            self.ram_daqui = agora;
+            self.tempo_visto = tempo;
+            cx.notify();
+        }
+        let no_alto = self.listas.iter().all(|l| l.estado.logical_scroll_top().item_ix == 0);
+        // Minimizada, a nova não teria como desenhar antes de a antiga sair.
+        let livre = no_alto
+            && !minimizada(window)
+            && self.menu.is_none()
+            && !self.conexao_aberta
+            && self.aviso.is_none()
+            && self.pedidos.is_empty()
+            && self.frase.read(cx).texto().is_empty();
+        if self.vigia.olhar(agora, livre, Instant::now()) {
+            contar(&json!({"t": "renovar", "jeito": self.jeito(window)}));
+        }
+    }
+
+    fn jeito(&self, window: &Window) -> Jeito {
+        let onde = window.window_bounds().get_bounds();
+        Jeito {
+            x: onde.origin.x.into(),
+            y: onde.origin.y.into(),
+            l: onde.size.width.into(),
+            a: onde.size.height.into(),
+            aba: ABAS.iter().position(|a| a.0 == self.aba).unwrap_or(0),
+            grupo: GRUPOS.iter().position(|g| *g == self.grupo).unwrap_or(0),
+            chegaram: self.par == Qual::Chegando,
+            por_cima: self.por_cima,
+            seguidas: self.vigia.proximas(),
+        }
+    }
+
+    fn tempo(&self) -> Option<String> {
+        let x = &self.d.conexao;
+        (x.estado == "ao_vivo" && x.inicio > 0).then(|| tempo_no_ar(x.inicio))
     }
 
     pub fn recebeu(&mut self, recado: Recado, window: &mut Window, cx: &mut Context<Self>) {
@@ -405,7 +458,7 @@ impl Tela {
         let c = self.c;
         let x = &self.d.conexao;
         let passa = c.passa;
-        let no_ar = (x.estado == "ao_vivo" && x.inicio > 0).then(|| tempo_no_ar(x.inicio));
+        let no_ar = self.tempo();
         let quem = match (x.usuario.as_str(), no_ar) {
             ("", _) => "Tocar para conectar".to_owned(),
             (usuario, Some(tempo)) => format!("@{usuario}, {tempo}"),
@@ -732,6 +785,7 @@ impl Tela {
 impl Render for Tela {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = self.c;
+        self.vigia.quadros += 1;
         self.larga = window.viewport_size().width >= px(LARGA);
         let corpo = if self.larga {
             div()
@@ -774,6 +828,10 @@ impl Render for Tela {
         let folha = self.conexao_aberta.then(|| self.folha_da_conexao(window, cx));
         div()
             .key_context("Tela")
+            .on_mouse_move(cx.listener(|tela, _, _, _| tela.vigia.mexeu()))
+            .capture_any_mouse_down(cx.listener(|tela, _, _, _| tela.vigia.mexeu()))
+            .on_scroll(cx.listener(|tela, _, _, _| tela.vigia.mexeu()))
+            .capture_key_down(cx.listener(|tela, _, _, _| tela.vigia.mexeu()))
             .track_focus(&self.foco)
             .on_action(cx.listener(|tela, _: &Voltar, window, cx| {
                 window.focus(&tela.foco, cx);
@@ -860,7 +918,7 @@ fn tempo_no_ar(inicio: u64) -> String {
 }
 
 /// Onde o tamanho fica guardado; quem abre a janela diz.
-fn arquivo() -> Option<std::path::PathBuf> {
+pub fn arquivo() -> Option<std::path::PathBuf> {
     std::env::var_os("OVERLAY_LIVE_LEVE_TAMANHO").map(Into::into)
 }
 
@@ -881,21 +939,36 @@ pub fn tamanho_guardado() -> Option<(f32, f32)> {
 }
 
 #[cfg(windows)]
-fn por_cima(window: &Window, sim: bool) {
+fn alca(window: &Window) -> Option<windows::Win32::Foundation::HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use windows::Win32::Foundation::HWND;
+
+    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        RawWindowHandle::Win32(alca) => Some(windows::Win32::Foundation::HWND(alca.hwnd.get() as *mut _)),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+fn minimizada(window: &Window) -> bool {
+    // SAFETY: a janela está viva enquanto `window` existe.
+    alca(window).is_some_and(|j| unsafe { windows::Win32::UI::WindowsAndMessaging::IsIconic(j) }.as_bool())
+}
+
+#[cfg(not(windows))]
+fn minimizada(_: &Window) -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn por_cima(window: &Window, sim: bool) {
     use windows::Win32::UI::WindowsAndMessaging::{
         HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
     };
 
-    let Ok(alca) = HasWindowHandle::window_handle(window) else {
-        return;
-    };
-    let RawWindowHandle::Win32(alca) = alca.as_raw() else {
+    let Some(janela) = alca(window) else {
         return;
     };
     let onde = if sim { HWND_TOPMOST } else { HWND_NOTOPMOST };
-    let janela = HWND(alca.hwnd.get() as *mut _);
     // SAFETY: a janela está viva enquanto `window` existe.
     let _ = unsafe {
         SetWindowPos(janela, Some(onde), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
