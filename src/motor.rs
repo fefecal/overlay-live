@@ -1164,7 +1164,13 @@ impl Motor {
             self.pontos_das_curtidas(&e, agora);
         }
         self.jogo_curtidas(&e, agora);
-        if !self.marco_das_curtidas(&e, antes, depois, agora) {
+        // No teste, a quantidade escolhida vale como o total da live.
+        let (de, ate) = if e.teste {
+            (0, e.soma.into())
+        } else {
+            (antes, depois)
+        };
+        if !self.marco_das_curtidas(&e, de, ate, agora) {
             self.tela_das_curtidas(&e, antes, depois, agora);
         }
         for i in 0..self.config.regras.len() {

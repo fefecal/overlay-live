@@ -13,6 +13,8 @@ import { fenix } from './fenix.js';
 import { fenix3d } from './cena-fenix.js';
 import { ovo } from './ovo.js';
 import { ovo3d } from './cena-ovo.js';
+import { carro } from './carro.js';
+import { carro3d } from './cena-carro.js';
 import { forja } from './forja.js';
 import { forja3d } from './cena-forja.js';
 import { palacio } from './palacio.js';
@@ -30,6 +32,7 @@ export const tres = (k, outras, antigas) => ({
   forja: cena(k, forja, forja3d, () => outras().coroa, { nome: 'Forja de ouro', frase: 'O ouro derretido enche o molde, o molde abre e a taça sai em brasa com o presente', suave: true, trilha: true, tensao: 3.2, centro: 330 }),
   palacio: cena(k, palacio, palacio3d, () => outras().bau, { nome: 'Palácio nas nuvens', frase: 'As torres sobem das nuvens, as luzes acendem, o portão abre e o presente sobe até a sacada', suave: true, trilha: true, tensao: 3.0, centro: 330 }),
   foguete: cena(k, foguete, foguete3d, () => outras().bau, { nome: 'Lançamento', frase: 'Contagem, motores e nuvens: o foguete chega ao espaço, estoura a ponta e a nave abre os painéis com o presente', suave: true, trilha: true, tensao: 4.2, centro: 330 }),
+  carro: cena(k, carro, carro3d, () => outras().bau, { nome: 'Supercarro', frase: 'Chega derrapando no escuro, para em pose no anel de luz e o presente sobe do teto', suave: true, trilha: true, tensao: 2.9, centro: 330 }),
   minidino: cena(k, mini, dino3d, () => outras().toque, { nome: 'Filhote no ovo', frase: 'O ovo racha, o filhote de dinossauro pula para fora e dança', forte: false, tensao: 1.05, centro: 460 }),
   minilion: cena(k, mini, leaozinho3d, () => outras().bau, { nome: 'Leãozinho e a moeda', frase: 'O filhote de leão caça a moeda, dá o bote e ruge baixinho', forte: false, suave: true, tensao: 2.45, centro: 480 }),
 });

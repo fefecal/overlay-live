@@ -62,7 +62,7 @@ export function disparar(tipo, dados = {}) {
 function soltar(tipo, dados) {
   const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros; let social;
   if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
-  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const antesC = n.curtidas; n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(antesC / cada) < Math.floor(n.curtidas / cada)) e.marcoC = Math.floor(n.curtidas / cada) * cada; social = marcoAtravessado(cfg, 'curtidas', [antesC, n.curtidas]); subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
+  if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const de = dados.quieto ? n.curtidas : 0, ate = de + e.quantidade; /* no teste, a quantidade escolhida vale como o total da live, igual ao motor */ n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(de / cada) < Math.floor(ate / cada)) e.marcoC = Math.floor(ate / cada) * cada; social = marcoAtravessado(cfg, 'curtidas', [de, ate]); subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
   if (tipo === 'seguir') { n.seguidores++; social = marcoAtravessado(cfg, 'seguidores', [n.seguidores - 1, n.seguidores], [estado.conta.seguidores, ++estado.conta.seguidores]); estado.ultimo.seguidor = p; parte('ultimo'); } if (tipo === 'compartilhar') { n.compartilhamentos++; estado.ultimo.compartilhou = p; parte('ultimo'); }
   if (tipo === 'assinar') n.assinantes++;
   if (tipo === 'presente') {
@@ -92,6 +92,7 @@ export const alertar = e => { const r = regra(cfg, e); if (r) alertarCom(e, r); 
 export function alertarCom(e, r) { // a ação "alerta" escolhe a própria animação
   const a = vestirAlerta(e, r), f = cfg.fila;
   if (alerta?.id === e.id && f.junta) { alerta = { ...alerta, quantidade: e.quantidade, moedas: e.moedas, nivel: a.nivel, opcoes: a.opcoes, fim: Math.max(alerta.fim, Date.now() + 2600, Date.now() + 1e3 * tempoDoMarco(marcoGrande(alerta.quantidade, e.quantidade, a.opcoes.marcos, a.opcoes))) }; emitir({ t: 'alerta', v: alerta }); return marcarFim(); }
+  if (e.tipo === 'curtidas' && e.escopo) { /* o marco fala pelas mesmas curtidas: o aviso comum sai de cena */ for (let k = espera.length; k--;) if (espera[k].tipo === 'curtidas' && !espera[k].escopo) espera.splice(k, 1); if (alerta?.tipo === 'curtidas' && !alerta.escopo && !parado) { clearTimeout(some); return mostrar(a); } }
   const i = espera.findIndex(x => x.id === e.id); if (i >= 0 && f.junta) return void (espera[i] = a); if (!alerta && !parado) return mostrar(a);
   if (alerta && f.fura && (e.moedas || 0) >= f.fura && (alerta.moedas || 0) < f.fura) { clearTimeout(some); return mostrar(a); }
   espera.push(a); if (f.ordem === 'maior') espera.sort((x, y) => (y.moedas || 0) - (x.moedas || 0)); if (espera.length > f.max) espera.splice(espera.reduce((m, x, k) => (x.moedas || 0) < (espera[m].moedas || 0) ? k : m, 0), 1); emitir({ t: 'fila', v: espera.length });

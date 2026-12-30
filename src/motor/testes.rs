@@ -2360,6 +2360,33 @@ fn follow_e_curtida_nunca_levam_cena_de_combo() {
 }
 
 #[test]
+fn marco_de_curtidas_toma_o_lugar_do_aviso() {
+    let mut m = com_marcos(json!({"curtidas": {"live": [1000]}}));
+    m.config.alertas.eventos.curtidas.cada = 100.0;
+    let mut curtir = |quantas: u32, teste: bool, agora: u64| {
+        let mut e = de(Tipo::Curtidas, "ana", "");
+        (e.quantidade, e.teste, e.id) = (quantas, teste, format!("c{agora}"));
+        m.evento(e, agora);
+        let a = m.fila.atual.as_ref().expect("algo na tela");
+        (a.quantidade, a.escopo.clone(), m.fila.espera.len())
+    };
+    assert_eq!(curtir(800, false, 100_000), (800, String::new(), 0));
+    assert_eq!(curtir(100, false, 100_500).2, 1, "o aviso seguinte espera");
+    // Tira o aviso da tela e o que esperava, e os próximos não vêm atrás.
+    assert_eq!(curtir(100, false, 101_000), (1000, "live".into(), 0));
+    assert_eq!(curtir(100, false, 102_000), (1000, "live".into(), 0));
+    // Depois da cena, volta ao normal.
+    m.tique(120_000);
+    m.tique(125_000);
+    assert!(m.fila.atual.is_none());
+    let a = curtiu(&mut m, 100, false, 130_000).expect("aviso comum");
+    assert_eq!((a.quantidade, &*a.escopo), (1200, ""));
+    // O teste mostra o mesmo, sem depender de quanto a live já tem.
+    let a = curtiu(&mut m, 1000, true, 140_000).expect("marco no teste");
+    assert_eq!((a.quantidade, &*a.escopo), (1000, "live"));
+}
+
+#[test]
 fn de_fabrica_so_tocam_os_marcos_de_dez_e_cem_mil() {
     let mut m = com_marcos(json!({}));
     let a = curtiu(&mut m, 1000, false, 100_000).expect("aviso comum");

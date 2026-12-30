@@ -192,6 +192,20 @@ impl Fila {
             };
             return;
         }
+        if marco_de_curtidas(&novo) {
+            // O marco fala pelas mesmas curtidas: o aviso comum sai de cena.
+            self.espera.retain(|a| !aviso_de_curtidas(a));
+            if !self.pausada && self.atual.as_ref().is_some_and(aviso_de_curtidas) {
+                self.atual = Some(novo);
+                self.entrar(agora);
+                return;
+            }
+        } else if aviso_de_curtidas(&novo)
+            && !novo.teste
+            && self.atual.iter().chain(&self.espera).any(marco_de_curtidas)
+        {
+            return;
+        }
         if let Some(parado) = self.espera.iter_mut().find(|a| a.combo == novo.combo) {
             *parado = novo;
             self.furar(agora);
@@ -390,6 +404,15 @@ impl Fila {
         }
         Some(atual.fim)
     }
+}
+
+fn marco_de_curtidas(a: &Alerta) -> bool {
+    a.tipo == Tipo::Curtidas && !a.escopo.is_empty()
+}
+
+/// O "Aviso de curtidas" da página Alertas, não o alerta de uma ação da pessoa.
+fn aviso_de_curtidas(a: &Alerta) -> bool {
+    a.tipo == Tipo::Curtidas && a.escopo.is_empty() && a.regra.starts_with("tela-")
 }
 
 /// A Meta da live só acontece uma vez, então ninguém passa na frente dela.
