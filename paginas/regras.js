@@ -4,14 +4,14 @@ export const PADRAO = {
     { de: 1, cena: 'toque', som: 'cena', volume: 60, dura: 2.6, texto: 'mandou {presente}' }, { de: 10, cena: 'toque', som: 'cena', volume: 65, dura: 3.4, texto: 'mandou {presente}' },
     { de: 100, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou {presente}' }, { de: 1000, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou {presente}' }, { de: 10000, cena: 'salao', som: 'cena', volume: 90, dura: 13, texto: 'parou a live com {presente}' },
   ],
-  presentes: { Galaxy: { cena: 'portal', som: 'cena', volume: 80, dura: 7, texto: 'abriu uma {presente}' }, Lion: { cena: 'estilhaco', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, 'Dragon Flame': { cena: 'dragao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, Phoenix: { cena: 'fenix', som: 'cena', volume: 90, dura: 9, texto: 'acordou a {presente}' }, Interstellar: { cena: 'dobra', som: 'cena', volume: 85, dura: 8, texto: 'mandou {presente}' }, 'Whale Diving': { cena: 'baleia', som: 'cena', volume: 80, dura: 7.4, texto: 'mandou {presente}' }, 'Fly Love': { cena: 'drones', som: 'cena', volume: 80, dura: 9, texto: 'mandou {presente}' } },
+  presentes: { Galaxy: { cena: 'portal', som: 'cena', volume: 80, dura: 7, texto: 'abriu uma {presente}' }, Lion: { cena: 'leao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, 'Dragon Flame': { cena: 'dragao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, Phoenix: { cena: 'fenix', som: 'cena', volume: 90, dura: 9, texto: 'acordou a {presente}' }, Interstellar: { cena: 'dobra', som: 'cena', volume: 85, dura: 8, texto: 'mandou {presente}' }, 'Whale Diving': { cena: 'baleia', som: 'cena', volume: 80, dura: 7.4, texto: 'mandou {presente}' }, 'Fly Love': { cena: 'drones', som: 'cena', volume: 80, dura: 9, texto: 'mandou {presente}' } },
   eventos: {
     seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
   },
   /* marcos de seguidores e curtidas, separados do combo: quais números ligados, contando só esta live ou a conta toda. Curtida conta só a live */
   marcos: { volume: 80, seguidores: { live: [10000, 100000, 1000000], conta: [10000, 100000, 1000000] }, curtidas: { live: [10000, 100000, 1000000] } },
-  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true, milhao: true },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true, milhao: true, leao: true },
 };
 export const MARCOS = [100, 1000, 10000, 100000, 1000000]; // de seguidores e curtidas
 /* o marco de 1.000.000 entra ligado, uma vez só, onde o de 100.000 já estava ligado. Quem desligou tudo continua sem nada */
@@ -19,10 +19,13 @@ function comMilhao(c) {
   if (c.geral?.milhao) return false; c.geral = { ...PADRAO.geral, ...c.geral, milhao: true };
   for (const l of [c.marcos?.seguidores?.live, c.marcos?.seguidores?.conta, c.marcos?.curtidas?.live]) if (l?.includes(100000) && !l.includes(1000000)) l.push(1000000); return true;
 }
+/* o Leão ganhou uma cena própria: troca, uma vez só, em quem ainda estava com o quebra-cabeça original, sem nada mudado */
+const LEAO = { cena: 'estilhaco', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' };
+function comLeao(c) { if (c.geral?.leao) return false; c.geral = { ...PADRAO.geral, ...c.geral, leao: true }; const p = c.presentes?.Lion; if (p && !p.imagem && !p.desligado && Object.entries(LEAO).every(([k, v]) => p[k] === v)) p.cena = 'leao'; return true; }
 /* quem já usava o app: o marco de 10.000 entra ligado, e a faixa de 10 mil moedas só troca de animação se ainda era a original, sem nada mudado. Roda uma vez, porque depois combo.cenas existe */
 const ERA = { cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' };
 export function atualizar(c) {
-  if (!c) return false; const milhao = comMilhao(c);
+  if (!c) return false; const milhao = [comMilhao(c), comLeao(c)].includes(true);
   if (c.combo?.cenas) { /* o marco de 100.000 entra ligado em quem já tinha o de 10.000; também uma vez só */
     if (c.combo.cenas[100000]) return milhao; c.combo.cenas[100000] = 'galaxia'; const l = c.combo.marcos || []; if (l.includes(10000) && !l.includes(100000)) c.combo.marcos = [...l, 100000]; return true; } const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000, 100000] : m.includes(10000) && !m.includes(100000) ? [...m, 100000] : m, cenas: { ...PADRAO.combo.cenas } };
   c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true;
