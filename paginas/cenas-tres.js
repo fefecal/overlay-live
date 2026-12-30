@@ -23,6 +23,8 @@ import { carpa } from './carpa.js';
 import { carpas3d } from './cena-carpas.js';
 import { arvore } from './arvore.js';
 import { arvore3d } from './cena-arvore.js';
+import { fera } from './fera.js';
+import { fera3d } from './cena-fera.js';
 import { forja } from './forja.js';
 import { forja3d } from './cena-forja.js';
 import { palacio } from './palacio.js';
@@ -31,7 +33,7 @@ import { foguete } from './foguete.js';
 import { foguete3d } from './cena-foguete.js';
 const cena = (k, D, quadro, sem, o) => ({ forte: true, umGolpe: true, ...o, prepara: D.carregar, quadro(T, s, t, dt) { if (s.em3d ??= !!D.pronto()) { if (!D.pronto() || quadro(T, s, t, dt, k) !== false) return; s.em3d = false; /* a imagem do presente não deixou ler */ } return sem(k).quadro(T, s, t, dt); }, /* o estouro próprio só vale com a cena em 3D */ get suave() { return !!(o.suave && D.pronto()); }, get trilha() { return !!(o.trilha && D.pronto()); } });
 export const tres = (k, outras, antigas, desenho = {}) => ({
-  leao: cena(k, leao, leao3d, () => outras().fera, { nome: 'Rei da savana', frase: 'O sol nasce, o leão ruge na sua cara e a coroa desce', suave: true, trilha: true, tensao: 2.5, centro: 590 }),
+  leao: cena(k, leao, leao3d, () => desenho.fera, { nome: 'Rei da savana', frase: 'O sol nasce, o leão ruge na sua cara e a coroa desce', suave: true, trilha: true, tensao: 2.5, centro: 590 }),
   estilhaco: cena(k, pecas, pecas3d, () => antigas.estilhaco, { nome: 'Quebra-cabeça', frase: 'As peças giram no ar, encaixam uma a uma e o presente sai do quadro', tensao: 2.9, centro: 405 }),
   diamante: cena(k, diamante, diamante3d, () => outras().coroa, { nome: 'Lapidação', frase: 'A pedra bruta é cortada com luz, vira diamante e desce num anel', tensao: 3.1, centro: 400 }),
   galeao: cena(k, galeao, galeao3d, () => desenho.baleia, { nome: 'Galeão nas nuvens', frase: 'Sobe das nuvens, abre as velas com o presente estampado e dispara os canhões', tensao: 2.9, centro: 380 }),
@@ -44,6 +46,7 @@ export const tres = (k, outras, antigas, desenho = {}) => ({
   baleia: cena(k, baleia, baleia3d, () => desenho.baleia, { nome: 'Baleia estelar', frase: 'Passa ao longe entre as nuvens, salta na sua frente e ergue o presente no esguicho', suave: true, trilha: true, tensao: 3.0, centro: 330 }),
   carpas: cena(k, carpa, carpas3d, () => desenho.carpas, { nome: 'Lago das carpas', frase: 'Duas carpas giram, saltam cruzando o ar e a flor de lótus abre com o presente', suave: true, trilha: true, tensao: 3.1, centro: 330 }),
   arvore: cena(k, arvore, arvore3d, () => desenho.arvore, { nome: 'Árvore de luz', frase: 'Uma semente cai numa ilha no céu, a árvore cresce em anel e floresce com o presente no meio', suave: true, trilha: true, tensao: 3.3, centro: 330 }),
+  fera: cena(k, fera, fera3d, () => desenho.fera, { nome: 'Fera', frase: 'Bate, rasga o aço com as garras, arrebenta a chapa, ruge na sua cara e leva o presente amassado na boca', suave: true, trilha: true, tensao: 2.7, centro: 330 }),
   carro: cena(k, carro, carro3d, () => outras().bau, { nome: 'Supercarro', frase: 'Chega derrapando no escuro, para em pose no anel de luz e o presente sobe do teto', suave: true, trilha: true, tensao: 2.9, centro: 330 }),
   minidino: cena(k, mini, dino3d, () => outras().toque, { nome: 'Filhote no ovo', frase: 'O ovo racha, o filhote de dinossauro pula para fora e dança', forte: false, tensao: 1.05, centro: 460 }),
   minilion: cena(k, mini, leaozinho3d, () => outras().bau, { nome: 'Leãozinho e a moeda', frase: 'O filhote de leão caça a moeda, dá o bote e ruge baixinho', forte: false, suave: true, tensao: 2.45, centro: 480 }),

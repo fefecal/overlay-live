@@ -284,7 +284,9 @@ impl Fila {
             let cena = if atual.escopo.is_empty() || atual.escopo == META {
                 cena_do_combo(1, atual.quantidade, &atual.opcoes)
             } else {
-                cena_do_marco(atual.quantidade, atual.tipo)
+                // O número pode ser outro: quem diz a animação é o degrau.
+                let degrau = atual.opcoes["degrau"].as_u64().map(|m| m as u32);
+                cena_do_marco(degrau.unwrap_or(atual.quantidade), atual.tipo)
             };
             // A cena de um marco já é o alerta inteiro.
             let base = if atual.escopo.is_empty() {

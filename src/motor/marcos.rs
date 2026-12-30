@@ -27,20 +27,33 @@ pub struct Tocados {
     pub seguidores: BTreeSet<u32>,
 }
 
+/// Um marco batido: o número que a contagem alcançou, que pode ter sido trocado
+/// pela pessoa, e o degrau, que diz qual animação toca.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Marco {
+    numero: u32,
+    degrau: u32,
+}
+
 /// O maior marco ligado que a contagem acabou de atravessar.
-fn cruzou(antes: u64, depois: u64, ligados: &[u32]) -> Option<u32> {
-    let passou = |m: &u32| ligados.contains(m) && antes < u64::from(*m) && depois >= u64::from(*m);
-    MARCOS.iter().rev().copied().find(passou)
+fn cruzou(antes: u64, depois: u64, ligados: &[u32], numeros: &Value) -> Option<Marco> {
+    MARCOS
+        .iter()
+        .filter(|m| ligados.contains(m))
+        .map(|&degrau| Marco { numero: alvo(degrau, numeros), degrau })
+        .filter(|m| antes < u64::from(m.numero) && depois >= u64::from(m.numero))
+        .max()
 }
 
 impl Motor {
-    fn marco_da_conta(&mut self, antes: u64, depois: u64) -> Option<u32> {
-        let marco = cruzou(antes, depois, &self.config.alertas.marcos.seguidores.conta)?;
+    fn marco_da_conta(&mut self, antes: u64, depois: u64) -> Option<Marco> {
+        let marcos = &self.config.alertas.marcos.seguidores;
+        let marco = cruzou(antes, depois, &marcos.conta, &json!(marcos.numeros))?;
         // Sem onde aparecer, o marco não se gasta.
         if !self.config.alertas.ativo || !self.aviso_ligado(Tipo::Seguir) {
             return None;
         }
-        self.conta.tocados.seguidores.insert(marco).then_some(marco)
+        self.conta.tocados.seguidores.insert(marco.numero).then_some(marco)
     }
 
     fn contou(&mut self) {
@@ -56,7 +69,8 @@ impl Motor {
         depois: u64,
         agora: u64,
     ) -> bool {
-        let live = cruzou(antes, depois, &self.config.alertas.marcos.curtidas.live);
+        let marcos = &self.config.alertas.marcos.curtidas;
+        let live = cruzou(antes, depois, &marcos.live, &json!(marcos.numeros));
         live.is_some_and(|m| self.por_marco(e, m, "live", agora))
     }
 
@@ -66,8 +80,8 @@ impl Motor {
             return false;
         }
         let n = self.sessao.numeros.seguidores;
-        let ligados = &self.config.alertas.marcos.seguidores.live;
-        let live = cruzou(n.saturating_sub(1), n, ligados);
+        let marcos = &self.config.alertas.marcos.seguidores;
+        let live = cruzou(n.saturating_sub(1), n, &marcos.live, &json!(marcos.numeros));
         let total = e.origem.seguidores_da_conta;
         let era = self.conta.seguidores;
         if total == 0 && era == 0 {
@@ -83,9 +97,9 @@ impl Motor {
     }
 
     /// Se os dois batem juntos, aparece um: o maior, e no empate o da conta.
-    fn um_so(&mut self, e: &Evento, live: Option<u32>, conta: Option<u32>, agora: u64) -> bool {
+    fn um_so(&mut self, e: &Evento, live: Option<Marco>, conta: Option<Marco>, agora: u64) -> bool {
         match (live, conta) {
-            (Some(l), Some(c)) if l > c => self.por_marco(e, l, "live", agora),
+            (Some(l), Some(c)) if l.numero > c.numero => self.por_marco(e, l, "live", agora),
             (_, Some(c)) => self.por_marco(e, c, "conta", agora),
             (Some(l), None) => self.por_marco(e, l, "live", agora),
             (None, None) => false,
@@ -93,7 +107,7 @@ impl Motor {
     }
 
     /// Não depende do aviso comum de follow ou curtida estar ligado.
-    fn por_marco(&mut self, e: &Evento, marco: u32, escopo: &str, agora: u64) -> bool {
+    fn por_marco(&mut self, e: &Evento, marco: Marco, escopo: &str, agora: u64) -> bool {
         if !self.config.alertas.ativo {
             return false;
         }
@@ -107,15 +121,15 @@ impl Motor {
             cena: "toque".into(),
             som: "cena".into(),
             volume: self.config.alertas.marcos.volume,
-            texto: format!("a {onde} chegou a {} {que}", com_milhar(marco.into())),
+            texto: format!("a {onde} chegou a {} {que}", com_milhar(marco.numero.into())),
             ..Default::default()
         };
         let marcado = Evento {
-            id: format!("marco-{chave}-{escopo}-{marco}-{agora}"),
-            quantidade: marco,
+            id: format!("marco-{chave}-{escopo}-{}-{agora}", marco.numero),
+            quantidade: marco.numero,
             ..e.clone()
         };
-        self.por_tela_com(&tela, &marcado, &marcado.id, chave, Some(escopo), agora);
+        self.por_tela_com(&tela, &marcado, &marcado.id, chave, Some((escopo, marco.degrau)), agora);
         true
     }
 
@@ -149,7 +163,7 @@ impl Motor {
             ..e.clone()
         };
         let chave = marco.to_string();
-        self.por_tela_com(&tela, &marcado, &marcado.id, &chave, Some(META), agora);
+        self.por_tela_com(&tela, &marcado, &marcado.id, &chave, Some((META, marco)), agora);
     }
 
     pub(super) fn repetir_marcos(&mut self) {
@@ -176,6 +190,13 @@ impl Motor {
             Some("conta") if e.tipo == Tipo::Seguir => "conta",
             _ => "live",
         };
+        let marcos = &self.config.alertas.marcos;
+        let numeros = if e.tipo == Tipo::Seguir {
+            json!(marcos.seguidores.numeros)
+        } else {
+            json!(marcos.curtidas.numeros)
+        };
+        let marco = Marco { numero: alvo(marco, &numeros), degrau: marco };
         if !self.por_marco(&e, marco, escopo, agora) {
             return Err("os alertas estão desligados".into());
         }

@@ -929,14 +929,15 @@ impl Motor {
         self.por_tela_com(tela, e, id, chave, None, agora);
     }
 
-    /// `marco` é o alcance ("live" ou "conta") do alerta de um marco.
+    /// `marco` é o alcance ("live", "conta" ou "meta") do alerta de um marco e o
+    /// degrau dele, que diz qual animação toca.
     fn por_tela_com(
         &mut self,
         tela: &Tela,
         e: &Evento,
         id: &str,
         chave: &str,
-        marco: Option<&str>,
+        marco: Option<(&str, u32)>,
         agora: u64,
     ) {
         if !self.aviso_ligado(e.tipo) {
@@ -947,7 +948,8 @@ impl Motor {
         // a de fábrica e follow ou curtida ganharia a cena do combo.
         let presente = e.tipo == Tipo::Presente;
         let quantidade = e.quantidade;
-        let meta = marco == Some(META);
+        let escopo = marco.map_or("", |(e, _)| e);
+        let meta = escopo == META;
         // Na Meta da live a chave diz qual das cenas foi alcançada.
         let alcancada: Vec<f64> = chave.parse().into_iter().collect();
         let marcos: &[f64] = if meta {
@@ -978,6 +980,9 @@ impl Motor {
         if !cenas.is_empty() {
             opcoes["cenas"] = json!(cenas);
         }
+        if let Some((_, degrau)) = marco.filter(|_| !meta) {
+            opcoes["degrau"] = json!(degrau);
+        }
         if presente && !meta && self.dragao_perto() {
             opcoes["aquece"] = json!("dragao");
         }
@@ -993,7 +998,7 @@ impl Motor {
             },
             imagem_propria: tela.imagem.clone(),
             opcoes,
-            escopo: marco.unwrap_or_default().to_owned(),
+            escopo: escopo.to_owned(),
             tipo: e.tipo,
             nome: e.nome.clone(),
             foto: e.foto.clone(),

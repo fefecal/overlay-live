@@ -11,8 +11,8 @@ import { SEGUIR_MILHAO, CURTIR_MILHAO, CORES_MILHAO } from './marcos-milhao.js';
 export { carregarArte } from './marcos-partes.js';
 
 export const MARCOS = [100, 1000, 10000, 100000, 1000000], DURA_SOCIAL = { 100: 5, 1000: 6.5, 10000: 9, 100000: 13 };
-/* o alerta é um marco de seguidores ou de curtidas? devolve o número, ou 0 */
-export const marcoSocial = a => a?.escopo && (a.tipo === 'seguir' || a.tipo === 'curtidas') && MARCOS.includes(a.quantidade) ? a.quantidade : 0;
+/* o alerta é um marco de seguidores ou de curtidas? devolve qual animação toca (100 a 1.000.000), ou 0. O número que aparece é a.quantidade, que a pessoa pode ter trocado */
+export const marcoSocial = a => { const m = a?.opcoes?.degrau || a?.quantidade; return a?.escopo && (a.tipo === 'seguir' || a.tipo === 'curtidas') && MARCOS.includes(m) ? m : 0; };
 
 const X = 540, Y = 350, TAU = 6.2832;
 const tela = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c; };
@@ -30,8 +30,8 @@ let sombra; const escurece = (g, al) => { if (al < .01) return; sombra ||= tela(
 const num = n => n.toLocaleString('pt-BR');
 /* o número subindo e os dizeres de baixo, iguais nas duas cenas */
 const rodape = (T, G, t, em, al) => {
-  const { g } = T, p = vai(t, .5, em), v = Math.round(G.m * sai3(p)), chega = t > em ? 1 + .16 * Math.exp(-(t - em) * 6) * Math.cos((t - em) * 16) : 1; if (t < .5) return; g.save(); g.globalAlpha = al * vai(t, .47, .58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.save(); g.translate(X, 690); g.scale(chega, chega); if (p < 1) { g.font = `800 150px ${G.fonte}`; g.lineWidth = 18; g.strokeStyle = '#0b0814'; g.strokeText(num(v), 0, 0); g.fillStyle = '#fff'; g.fillText(num(v), 0, 0); } else { G.numero ||= letra(num(G.m), 190, G.fonte, G.ouro || G.tipo === 'seguir' ? [[0, '#ffffff'], [.45, G.cores[1]], [.5, '#ffffff'], [.56, G.cores[1]], [1, G.cores[0]]] : [[0, '#ffffff'], [.45, '#ffc2d8'], [.5, '#ffffff'], [.56, '#ff6b9d'], [1, '#e0115f']], '#1a1028'); /* só aqui, com a letra escolhida já carregada */ const k = Math.min(1, 940 / G.numero.width); g.drawImage(G.numero, -G.numero.width * k / 2, -G.numero.height * k / 2, G.numero.width * k, G.numero.height * k); } g.restore();
+  const { g } = T, p = vai(t, .5, em), v = Math.round(G.alvo * sai3(p)), chega = t > em ? 1 + .16 * Math.exp(-(t - em) * 6) * Math.cos((t - em) * 16) : 1; if (t < .5) return; g.save(); g.globalAlpha = al * vai(t, .47, .58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.save(); g.translate(X, 690); g.scale(chega, chega); if (p < 1) { g.font = `800 150px ${G.fonte}`; g.lineWidth = 18; g.strokeStyle = '#0b0814'; g.strokeText(num(v), 0, 0); g.fillStyle = '#fff'; g.fillText(num(v), 0, 0); } else { G.numero ||= letra(num(G.alvo), 190, G.fonte, G.ouro || G.tipo === 'seguir' ? [[0, '#ffffff'], [.45, G.cores[1]], [.5, '#ffffff'], [.56, G.cores[1]], [1, G.cores[0]]] : [[0, '#ffffff'], [.45, '#ffc2d8'], [.5, '#ffffff'], [.56, '#ff6b9d'], [1, '#e0115f']], '#1a1028'); /* só aqui, com a letra escolhida já carregada */ const k = Math.min(1, 940 / G.numero.width); g.drawImage(G.numero, -G.numero.width * k / 2, -G.numero.height * k / 2, G.numero.width * k, G.numero.height * k); } g.restore();
   const linha = (txt, y, tam, cor, quando) => { const q = sai3(vai(t, quando, quando + .4)); if (!q) return; g.globalAlpha = al * q; g.font = `800 ${tam}px ${G.fonte}`; const l = g.measureText(txt).width, k = Math.min(1, 940 / l); g.save(); g.translate(X, y + (1 - q) * 30); g.scale(k, k); g.lineWidth = tam * .2; g.strokeStyle = '#0b0814'; g.strokeText(txt, 0, 0); g.fillStyle = cor; g.fillText(txt, 0, 0); g.restore(); };
   linha(`${G.tipo === 'seguir' ? 'SEGUIDORES' : 'CURTIDAS'} ${G.escopo === 'conta' ? 'NA CONTA' : 'NESTA LIVE'}`, 800, 56, G.cores[1], em);
   if (G.nome) linha(G.tipo === 'seguir' ? `com ${G.nome}` : `obrigado, ${G.nome}`, 872, 42, '#ffffff', em + .35); g.restore();
@@ -59,7 +59,7 @@ const curtidas = { chega: 2.4, quadro(T, s, G, dt) {
 
 /* monta o marco por cima de um alerta; o resto do motor trata como um marco grande */
 export function comecarSocial(s, a, fonte, mudo) {
-  const m = a.quantidade, n = MARCOS.indexOf(m) + 1, seguir = a.tipo === 'seguir', milhao = m === 1000000, cena = milhao ? (seguir ? SEGUIR_MILHAO : CURTIR_MILHAO) : seguir ? SEGUIR[m] : m > 100 ? CURTIR[m] : curtidas, cores = milhao ? CORES_MILHAO[a.tipo] : seguir ? CORES_SEGUIR(m) : m > 100 ? CORES_CURTIR(m) : ['#ff2d6f', '#ff9ec4', '#ffd1e0'];
-  const G = s.grande = { m, t: 0, feito: new Set(), mudo, dura: cena.dura || DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); G.ouvidos?.has(id) ? Som.semSom(f) : f(); } };
+  const m = marcoSocial(a), n = MARCOS.indexOf(m) + 1, seguir = a.tipo === 'seguir', milhao = m === 1000000, cena = milhao ? (seguir ? SEGUIR_MILHAO : CURTIR_MILHAO) : seguir ? SEGUIR[m] : m > 100 ? CURTIR[m] : curtidas, cores = milhao ? CORES_MILHAO[a.tipo] : seguir ? CORES_SEGUIR(m) : m > 100 ? CORES_CURTIR(m) : ['#ff2d6f', '#ff9ec4', '#ffd1e0'];
+  const G = s.grande = { m, alvo: a.quantidade, t: 0, feito: new Set(), mudo, dura: cena.dura || DURA_SOCIAL[m], cena, tipo: a.tipo, escopo: a.escopo, nome: (a.nome || '').slice(0, 22), n, ouro: false, cores, fonte }; G.uma = (id, em, f) => { if (G.t >= em && !G.feito.has(id)) { G.feito.add(id); G.ouvidos?.has(id) ? Som.semSom(f) : f(); } };
   return G;
 }

@@ -2440,6 +2440,36 @@ fn marco_da_live_conta_os_da_live_e_o_desligado_nao_toca() {
 }
 
 #[test]
+fn marco_toca_no_numero_que_a_pessoa_escolheu() {
+    let mut m = com_marcos(json!({
+        "seguidores": {"live": [100], "conta": [10000], "numeros": {"100": 5, "10000": 12_000}},
+        "curtidas": {"live": [1000, 10000], "numeros": {"1000": 30_000, "10000": 2_500}}}));
+    // A animação de 10.000 toca em 2.500 e dura o que ela dura.
+    let a = curtiu(&mut m, 2_600, false, 100_000).expect("2.500 curtidas");
+    assert_eq!((a.quantidade, &*a.escopo), (2_500, "live"));
+    assert_eq!(a.opcoes["degrau"], 10_000);
+    assert_eq!(a.fim, 109_400);
+    assert_eq!(a.texto, "a live chegou a 2.500 curtidas");
+    // O número maior ganha, mesmo com a animação menor.
+    m.acao("zerar_sessao", &json!({}), 200_000).unwrap();
+    let a = curtiu(&mut m, 30_000, false, 300_000).expect("30.000 curtidas");
+    assert_eq!((a.quantidade, &a.opcoes["degrau"]), (30_000, &json!(1_000)));
+    // Seguidores: o da conta e o da live têm cada um a sua vez.
+    m.sessao.numeros.seguidores = 3;
+    assert!(seguiu(&mut m, 9_999, 400_000).is_none());
+    let a = seguiu(&mut m, 10_000, 500_000).expect("5 na live");
+    assert_eq!((a.quantidade, &*a.escopo), (5, "live"));
+    assert!(seguiu(&mut m, 11_999, 600_000).is_none());
+    let a = seguiu(&mut m, 12_000, 700_000).expect("12.000 na conta");
+    assert_eq!((a.quantidade, &a.opcoes["degrau"], &*a.escopo), (12_000, &json!(10_000), "conta"));
+    assert!(m.conta.tocados.seguidores.contains(&12_000));
+    m.fila.atual = None;
+    let pedido = json!({"tipo": "seguir", "marco": 100, "escopo": "live"});
+    m.acao("marcos_testar", &pedido, 800_000).unwrap();
+    assert_eq!(m.fila.atual.as_ref().unwrap().quantidade, 5);
+}
+
+#[test]
 fn testar_marco_mostra_sem_contar() {
     let mut m = com_marcos(json!({}));
     let pedido = json!({"tipo": "seguir", "marco": 100, "escopo": "conta"});

@@ -54,9 +54,9 @@ export const estrelas = (g, t, al, n = 110, sobe = 14) => soma(g, () => { for (l
 const METAL = { ouro: [[[0, '#fffdf0'], [.36, '#ffe07a'], [.49, '#fff8d6'], [.53, '#e39a16'], [.8, '#ffcf4a'], [1, '#8a4a06']], '#4a2604'], seguir: [[[0, '#ffffff'], [.4, '#b9e4ff'], [.5, '#ffffff'], [.55, '#8f7bff'], [1, '#4a1fd0']], '#170b3a'], curtidas: [[[0, '#ffffff'], [.4, '#ffc4d8'], [.5, '#ffffff'], [.55, '#ff5b90'], [1, '#c00f4c']], '#3a0519'] };
 const num = n => n.toLocaleString('pt-BR');
 /* as letras nascem no primeiro uso: aí a fonte escolhida já está pronta */
-export const algarismos = (G, metal, larg) => G.alg ||= (() => { const [c, b] = METAL[metal], l = [...num(G.m)].map(x => letra(x, 330, G.fonte, c, b)), W = l.reduce((q, i) => q + i._w, 0); return { l, W, k: Math.min(.82, larg / W) }; })();
+export const algarismos = (G, metal, larg) => G.alg ||= (() => { const [c, b] = METAL[metal], l = [...num(G.alvo)].map(x => letra(x, 330, G.fonte, c, b)), W = l.reduce((q, i) => q + i._w, 0); return { l, W, k: Math.min(.82, larg / W) }; })();
 /* quando os algarismos começam a cair para o último bater em "bate"; é também onde o contador para */
-const PASSO = .13; export const queda = (G, bate) => bate - .26 - (num(G.m).length - 1) * PASSO;
+const PASSO = .13; export const queda = (G, bate) => bate - .26 - (num(G.alvo).length - 1) * PASSO;
 /* o número inteiro crava de uma vez em "bate", descendo de onde o contador estava */
 export function cravar(T, G, t, bate, y, { metal, larg = 960, al = 1, some = 0, de = y }) {
   const q = vai(t, bate - .2, bate); if (!q) return; const { g } = T, A = algarismos(G, metal, larg), u = t - bate, am = u < 0 ? 0 : Math.exp(-u * 7) * Math.sin(u * 22) * .16, K = passa(1.9, 1, q * q); if (u > 0) T.brilho(X, y, 480, '#ffb52e', .35 * al * vai(u, 0, .4));
@@ -71,7 +71,7 @@ export function cair(T, s, G, t, bate, y, { metal, larg = 900, al = 1, passo = P
 }
 /* o contador que sobe até o número; o som dele começa e acaba junto */
 export function contador(g, G, t, de, ate, y, tam = 130) {
-  G.uma('conta', de, () => { G.mudo || Som.efeito('msconta', [ate - de, G.m < 1e5 ? 10 : 15]); }); if (t < de || t >= ate) return; const p = vai(t, de, ate), v = Math.max(1, Math.round(G.m * (p * p * (3 - 2 * p)))), tx = num(v); g.save(); g.globalAlpha = vai(t, de - .03, de + .06); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${tam * (1 + p * .12)}px ${G.fonte}`; const W = g.measureText(tx).width, k = Math.min(1, 900 / W); g.translate(X, y); g.scale(k, k); g.lineWidth = tam * .13; g.strokeStyle = '#0b0716'; g.strokeText(tx, 0, 0); g.fillStyle = '#ffffff'; g.fillText(tx, 0, 0); g.restore();
+  G.uma('conta', de, () => { G.mudo || Som.efeito('msconta', [ate - de, G.m < 1e5 ? 10 : 15]); }); if (t < de || t >= ate) return; const p = vai(t, de, ate), v = Math.max(1, Math.round(G.alvo * (p * p * (3 - 2 * p)))), tx = num(v); g.save(); g.globalAlpha = vai(t, de - .03, de + .06); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${tam * (1 + p * .12)}px ${G.fonte}`; const W = g.measureText(tx).width, k = Math.min(1, 900 / W); g.translate(X, y); g.scale(k, k); g.lineWidth = tam * .13; g.strokeStyle = '#0b0716'; g.strokeText(tx, 0, 0); g.fillStyle = '#ffffff'; g.fillText(tx, 0, 0); g.restore();
 }
 /* pontos de luz que pousam e escrevem o número; p de 0 a 1 */
 export function escrever(g, G, metal, y, p, { larg = 940, de, al = 1, cores = ['#ffd25a', '#ffffff'] }) { const A = algarismos(G, metal, larg); G.pts ||= alvos(A.l, A.k, 0); soma(g, () => G.pts.forEach(([px, py], i) => { const q = sai3(vai(p, acaso(i) * .45, .5 + acaso(i + 9) * .5)); if (!q) return; const [ox, oy] = de(i, q); ponto(g, passa(ox, px, q), passa(oy, py + y, q), 5 + acaso(i + 3) * 6 + (1 - q) * 6, cores[i % 5 ? 0 : 1], al * lim(q * 2)); })); }

@@ -919,6 +919,8 @@ pub struct LadosDoMarco {
     pub live: Vec<u32>,
     /// O total da conta, que dispara uma vez só.
     pub conta: Vec<u32>,
+    /// O número que dispara cada animação, quando a pessoa trocou: {"10000": 3000}.
+    pub numeros: BTreeMap<String, f64>,
 }
 
 impl Default for LadosDoMarco {
@@ -926,6 +928,7 @@ impl Default for LadosDoMarco {
         Self {
             live: vec![10_000, 100_000, 1_000_000],
             conta: vec![10_000, 100_000, 1_000_000],
+            numeros: BTreeMap::new(),
         }
     }
 }
@@ -935,12 +938,14 @@ impl Default for LadosDoMarco {
 #[serde(default)]
 pub struct SoDaLive {
     pub live: Vec<u32>,
+    pub numeros: BTreeMap<String, f64>,
 }
 
 impl Default for SoDaLive {
     fn default() -> Self {
         Self {
             live: LadosDoMarco::default().live,
+            numeros: BTreeMap::new(),
         }
     }
 }
