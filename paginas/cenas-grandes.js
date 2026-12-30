@@ -37,8 +37,12 @@ const gomo = (c, k) => tela(128, 128, g => { const e = z => mix(z, '#0b0508', k)
 /* na curva, onde a barriga vira para dentro, só o volume do tubo */
 const curva = (c, k) => tela(128, 128, g => { const e = z => mix(z, '#0b0508', k), d = g.createRadialGradient(58, 36, 4, 64, 64, 64); d.addColorStop(0, e(c.claro)); d.addColorStop(.4, e(c.base)); d.addColorStop(1, e(c.sombra)); g.fillStyle = d; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); });
 const espinho = (c, k) => tela(110, 80, g => { const d = g.createLinearGradient(80, 80, 10, 0); d.addColorStop(0, mix(c.crina2, '#0b0508', k)); d.addColorStop(1, mix(c.crina, '#0b0508', k)); forma(g, d, () => { g.moveTo(98, 78); g.quadraticCurveTo(66, 34, 6, 3); g.quadraticCurveTo(26, 44, 36, 78); }); });
+import { carregar, pronto } from './dragao.js';
+import { dragao3d } from './cena-dragao.js';
+/* em 3D quando a placa de vídeo ajuda; sem ela, o desenho antigo */
 function dragao(k) {
-  const { cores, raioSol, inteiro, X, Y } = k; return { nome: 'Dragão', frase: 'Sobe em espiral em volta do presente e ruge fogo', forte: true, tensao: 2.1, quadro(T, s, t, dt) {
+  const { cores, raioSol, inteiro, X, Y } = k; return { nome: 'Dragão', frase: 'Dá a volta no presente, ruge e varre a tela com fogo', forte: true, tensao: 2.1, centro: 590, umGolpe: true, prepara: carregar, quadro(T, s, t, dt) {
+    if (s.em3d ??= !!pronto()) return pronto() && dragao3d(T, s, t, dt, k);
     const { g } = T, c = guarda(s, 'cor', () => { const b = mix(s.C[0], '#4a0a10', .3); const o = { base: b, brilho: mix(b, '#fff0b8', .78), claro: mix(b, '#ffb75a', .42), sombra: mix(b, '#12040a', .62), escuro: mix(b, '#0b0508', .84), barriga: mix(s.C[1], '#ffe9b0', .6), crina: mix(s.C[1], '#ffb52e', .5), crina2: mix(s.C[1], '#ff5a1f', .55) }; o.gomos = [gomo(o, 0), gomo(o, .5)]; o.curvas = [curva(o, 0), curva(o, .5)]; o.espinho = [espinho(o, 0), espinho(o, .42)]; return o; }), p = vai(t, 0, s.Ti), q = passa(-1, 2.25, 1 - (1 - p) ** 1.7) + (t > s.Ti ? Math.sin((t - s.Ti) * 1.5) * .035 : 0) + ent3(s.x) * 3.1, al = 1 - vai(s.x, .65, 1), N = 170, L = 1.72, fogo = ['#ff7a1f', '#ffd24a', s.C[0]];
     s.uma('voa', 0, () => s.mudo || Som.efeito('voo', s.Ti)); if (t >= s.Ti) raioSol(T, s, t, Y + 10, .9); else T.brilho(X, Y, 300 * p, s.C[0], .6 * p);
     const pos = []; for (let i = 0; i <= N; i++) { const u = q - i / N * L, r = RUMO(u), v = RUMO(u + .012), a = Math.atan2(v[1] - r[1], v[0] - r[0]), f = i / N, w = (i < 12 ? passa(36, 54, i / 12) : 55 * Math.sin((1 - f) ** .8 * 1.57) + 2) * r[3], o = Math.sin(i * .15 - t * 5) * 9 * vai(f, .06, .3); pos.push([r[0] - Math.sin(a) * o, r[1] + Math.cos(a) * o, r[2], w, a]); }
