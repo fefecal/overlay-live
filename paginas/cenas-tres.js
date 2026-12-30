@@ -13,6 +13,12 @@ import { fenix } from './fenix.js';
 import { fenix3d } from './cena-fenix.js';
 import { ovo } from './ovo.js';
 import { ovo3d } from './cena-ovo.js';
+import { forja } from './forja.js';
+import { forja3d } from './cena-forja.js';
+import { palacio } from './palacio.js';
+import { palacio3d } from './cena-palacio.js';
+import { foguete } from './foguete.js';
+import { foguete3d } from './cena-foguete.js';
 const cena = (k, D, quadro, sem, o) => ({ forte: true, umGolpe: true, ...o, prepara: D.carregar, quadro(T, s, t, dt) { if (s.em3d ??= !!D.pronto()) { if (!D.pronto() || quadro(T, s, t, dt, k) !== false) return; s.em3d = false; /* a imagem do presente não deixou ler */ } return sem(k).quadro(T, s, t, dt); }, /* o estouro próprio só vale com a cena em 3D */ get suave() { return !!(o.suave && D.pronto()); }, get trilha() { return !!(o.trilha && D.pronto()); } });
 export const tres = (k, outras, antigas) => ({
   leao: cena(k, leao, leao3d, () => outras().fera, { nome: 'Rei da savana', frase: 'O sol nasce, o leão ruge na sua cara e a coroa desce', suave: true, trilha: true, tensao: 2.5, centro: 590 }),
@@ -21,6 +27,9 @@ export const tres = (k, outras, antigas) => ({
   galeao: cena(k, galeao, galeao3d, () => outras().baleia, { nome: 'Galeão nas nuvens', frase: 'Sobe das nuvens, abre as velas com o presente estampado e dispara os canhões', tensao: 2.9, centro: 380 }),
   fenix: cena(k, fenix, fenix3d, () => antigas.fenix, { nome: 'Fênix', frase: 'Sobe da coluna de fogo abraçando o presente, abre as asas e dá a volta deixando um rastro de chamas', suave: true, tensao: 2.6, centro: 415 }),
   ovo: cena(k, ovo, ovo3d, () => outras().bau, { nome: 'Ovo imperial', frase: 'Uma joia de ouro e esmalte na cor do presente abre em pétalas, como caixinha de música', suave: true, trilha: true, tensao: 3.0, centro: 330 }),
+  forja: cena(k, forja, forja3d, () => outras().coroa, { nome: 'Forja de ouro', frase: 'O ouro derretido enche o molde, o molde abre e a taça sai em brasa com o presente', suave: true, trilha: true, tensao: 3.2, centro: 330 }),
+  palacio: cena(k, palacio, palacio3d, () => outras().bau, { nome: 'Palácio nas nuvens', frase: 'As torres sobem das nuvens, as luzes acendem, o portão abre e o presente sobe até a sacada', suave: true, trilha: true, tensao: 3.0, centro: 330 }),
+  foguete: cena(k, foguete, foguete3d, () => outras().bau, { nome: 'Lançamento', frase: 'Contagem, motores e nuvens: o foguete chega ao espaço, estoura a ponta e a nave abre os painéis com o presente', suave: true, trilha: true, tensao: 4.2, centro: 330 }),
   minidino: cena(k, mini, dino3d, () => outras().toque, { nome: 'Filhote no ovo', frase: 'O ovo racha, o filhote de dinossauro pula para fora e dança', forte: false, tensao: 1.05, centro: 460 }),
   minilion: cena(k, mini, leaozinho3d, () => outras().bau, { nome: 'Leãozinho e a moeda', frase: 'O filhote de leão caça a moeda, dá o bote e ruge baixinho', forte: false, suave: true, tensao: 2.45, centro: 480 }),
 });

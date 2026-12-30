@@ -3,6 +3,7 @@ export const PADRAO = {
   faixas: [ // "de" em moedas; a última que couber vale
     { de: 1, cena: 'toque', som: 'cena', volume: 60, dura: 2.6, texto: 'mandou {presente}' }, { de: 10, cena: 'toque', som: 'cena', volume: 65, dura: 3.4, texto: 'mandou {presente}' },
     { de: 100, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou {presente}' }, { de: 1000, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou {presente}' }, { de: 10000, cena: 'ovo', som: 'cena', volume: 90, dura: 10, texto: 'parou a live com {presente}' },
+    { de: 20000, cena: 'forja', som: 'cena', volume: 90, dura: 10.5, texto: 'parou a live com {presente}' }, { de: 30000, cena: 'palacio', som: 'cena', volume: 90, dura: 11.5, texto: 'parou a live com {presente}' }, { de: 40000, cena: 'foguete', som: 'cena', volume: 90, dura: 12.5, texto: 'parou a live com {presente}' },
   ],
   presentes: { Galaxy: { cena: 'portal', som: 'cena', volume: 80, dura: 7, texto: 'abriu uma {presente}' }, Lion: { cena: 'leao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, 'Dragon Flame': { cena: 'dragao', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' }, Phoenix: { cena: 'fenix', som: 'cena', volume: 90, dura: 9, texto: 'acordou a {presente}' }, Interstellar: { cena: 'dobra', som: 'cena', volume: 85, dura: 8, texto: 'mandou {presente}' }, 'Whale Diving': { cena: 'baleia', som: 'cena', volume: 80, dura: 7.4, texto: 'mandou {presente}' }, 'Fly Love': { cena: 'drones', som: 'cena', volume: 80, dura: 9, texto: 'mandou {presente}' }, 'Tiny Diny': { cena: 'minidino', som: 'cena', volume: 70, dura: 4.6, texto: 'mandou {presente}' }, 'Leon the Kitten': { cena: 'minilion', som: 'cena', volume: 80, dura: 8.2, texto: 'mandou {presente}' }, 'Diamond Ring': { cena: 'diamante', som: 'cena', volume: 85, dura: 9, texto: 'mandou {presente}' } },
   eventos: {
@@ -13,29 +14,32 @@ export const PADRAO = {
   marcos: { volume: 80, seguidores: { live: [10000, 100000, 1000000], conta: [10000, 100000, 1000000] }, curtidas: { live: [10000, 100000, 1000000] } },
   /* meta: a Meta da live, que não é combo. Soma os presentes de todo mundo e toca uma vez por live; usa as mesmas cenas e o mesmo formato */
   /* marcos: os pequenos e o lugar de cada cena grande que está ligada. numeros: quando a pessoa troca o número de uma delas, como { 10000: 3000 } */
-  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' }, meta: { marcos: [10000, 100000], cenas: { 10000: 'subida', 100000: 'drones' } } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true, milhao: true, leao: true, minis: true, ovo: true },
+  combo: { ligado: true, marcos: [10, 25, 50, 100, 500, 1000, 10000, 100000], sobe: true, cenas: { 100: 'orbita', 1000: 'coracao', 10000: 'eclipse', 100000: 'galaxia' }, meta: { marcos: [10000, 100000], cenas: { 10000: 'subida', 100000: 'drones' } } }, fila: { ordem: 'chegada', max: 8, fura: 1000, junta: true, pausa: .3 }, geral: { treme: 100, clarao: 60, particulas: 100, cores: true, milhao: true, leao: true, minis: true, ovo: true, altas: true },
 };
 export const MARCOS = [100, 1000, 10000, 100000, 1000000]; // de seguidores e curtidas
 /* o marco de 1.000.000 entra ligado, uma vez só, onde o de 100.000 já estava ligado. Quem desligou tudo continua sem nada */
 function comMilhao(c) {
-  if (c.geral?.milhao) return false; c.geral = { ...PADRAO.geral, ...c.geral, milhao: true };
+  if (c.geral?.milhao) return false; c.geral = { ...c.geral, milhao: true };
   for (const l of [c.marcos?.seguidores?.live, c.marcos?.seguidores?.conta, c.marcos?.curtidas?.live]) if (l?.includes(100000) && !l.includes(1000000)) l.push(1000000); return true;
 }
 /* o Leão ganhou uma cena própria: troca, uma vez só, em quem ainda estava com o quebra-cabeça original, sem nada mudado */
 const LEAO = { cena: 'estilhaco', som: 'cena', volume: 90, dura: 9, texto: 'soltou o {presente}' };
-function comLeao(c) { if (c.geral?.leao) return false; c.geral = { ...PADRAO.geral, ...c.geral, leao: true }; const p = c.presentes?.Lion; if (p && !p.imagem && !p.desligado && Object.entries(LEAO).every(([k, v]) => p[k] === v)) p.cena = 'leao'; return true; }
+function comLeao(c) { if (c.geral?.leao) return false; c.geral = { ...c.geral, leao: true }; const p = c.presentes?.Lion; if (p && !p.imagem && !p.desligado && Object.entries(LEAO).every(([k, v]) => p[k] === v)) p.cena = 'leao'; return true; }
 /* as cenas do filhote de dinossauro, do leãozinho e do diamante entram uma vez só, em presente que ainda não tinha regra própria */
-function comMinis(c) { if (c.geral?.minis) return false; c.geral = { ...PADRAO.geral, ...c.geral, minis: true }; if (c.presentes) for (const n of ['Tiny Diny', 'Leon the Kitten', 'Diamond Ring']) c.presentes[n] ??= structuredClone(PADRAO.presentes[n]); return true; }
+function comMinis(c) { if (c.geral?.minis) return false; c.geral = { ...c.geral, minis: true }; if (c.presentes) for (const n of ['Tiny Diny', 'Leon the Kitten', 'Diamond Ring']) c.presentes[n] ??= structuredClone(PADRAO.presentes[n]); return true; }
+const DEZ = () => PADRAO.faixas.find(f => f.de === 10000), igual = (f, o) => !f.imagem && Object.entries(o).every(([k, v]) => f[k] === v);
 /* o ovo imperial entra uma vez só na faixa de 10 mil de quem ainda estava com o salão de fábrica. O salão continua na lista */
 const SALAO = { cena: 'salao', som: 'cena', volume: 90, dura: 13, texto: 'parou a live com {presente}' };
-function comOvo(c) { if (c.geral?.ovo) return false; c.geral = { ...PADRAO.geral, ...c.geral, ovo: true }; c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(SALAO).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true; }
+function comOvo(c) { if (c.geral?.ovo) return false; c.geral = { ...c.geral, ovo: true }; c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(SALAO).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(DEZ())); }); return true; }
+/* as faixas de 20, 30 e 40 mil entram uma vez só, e só para quem está com a de 10 mil de fábrica e nada acima dela */
+function comAltas(c) { if (c.geral?.altas) return false; c.geral = { ...c.geral, altas: true }; /* até a 4.38, quem pulava versão perdia a troca do ovo e as regras dos minis */ if (c.presentes) for (const n of ['Tiny Diny', 'Leon the Kitten', 'Diamond Ring']) c.presentes[n] ??= structuredClone(PADRAO.presentes[n]); const d = c.faixas?.find(f => f.de === 10000); if (d && igual(d, SALAO)) Object.assign(d, structuredClone(DEZ())); if (d && !c.faixas.some(f => f.de > 10000) && (igual(d, DEZ()) || !c.combo?.cenas && igual(d, ERA))) c.faixas.push(...structuredClone(PADRAO.faixas.filter(f => f.de > 10000))); return true; }
 /* quem já usava o app: o marco de 10.000 entra ligado, e a faixa de 10 mil moedas só troca de animação se ainda era a original, sem nada mudado. Roda uma vez, porque depois combo.cenas existe */
 const ERA = { cena: 'coroa', som: 'cena', volume: 90, dura: 9, texto: 'parou a live com {presente}' };
 export function atualizar(c) {
-  if (!c) return false; const milhao = [comMilhao(c), comLeao(c), comMinis(c), comOvo(c)].includes(true);
+  if (!c) return false; const milhao = [comMilhao(c), comLeao(c), comMinis(c), comOvo(c), comAltas(c)].includes(true);
   if (c.combo?.cenas) { /* o marco de 100.000 entra ligado em quem já tinha o de 10.000; também uma vez só */
     if (c.combo.cenas[100000]) return milhao; c.combo.cenas[100000] = 'galaxia'; const l = c.combo.marcos || []; if (l.includes(10000) && !l.includes(100000)) c.combo.marcos = [...l, 100000]; return true; } const m = c.combo?.marcos || PADRAO.combo.marcos; c.combo = { ...PADRAO.combo, ...c.combo, marcos: m.includes(1000) && !m.includes(10000) ? [...m, 10000, 100000] : m.includes(10000) && !m.includes(100000) ? [...m, 100000] : m, cenas: { ...PADRAO.combo.cenas } };
-  c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(PADRAO.faixas.at(-1))); }); return true;
+  c.faixas?.forEach(f => { if (f.de === 10000 && !f.imagem && Object.entries(ERA).every(([k, v]) => f[k] === v)) Object.assign(f, structuredClone(DEZ())); }); return true;
 }
 export const completar = c => ({ ...structuredClone(PADRAO), ...c, eventos: { ...structuredClone(PADRAO.eventos), ...c?.eventos }, marcos: { volume: c?.marcos?.volume ?? 80, seguidores: { ...structuredClone(PADRAO.marcos.seguidores), ...c?.marcos?.seguidores }, curtidas: { live: c?.marcos?.curtidas?.live ?? [...PADRAO.marcos.curtidas.live] } }, combo: { ...PADRAO.combo, ...c?.combo, cenas: { ...PADRAO.combo.cenas, ...c?.combo?.cenas }, meta: { ...structuredClone(PADRAO.combo.meta), ...c?.combo?.meta, cenas: { ...PADRAO.combo.meta.cenas, ...c?.combo?.meta?.cenas } } }, fila: { ...PADRAO.fila, ...c?.fila }, geral: { ...PADRAO.geral, ...c?.geral } });
 /* o marco que esta subida atravessou. O da conta passa na frente do da live, e só sai um por vez */
