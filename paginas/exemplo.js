@@ -85,15 +85,17 @@ function cenasDe(e) {
 }
 const vestirAlerta = (e, r) => ({ ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, dura: r.dura, nivel: e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2, opcoes: { marcos: e.tipo === 'presente' ? cfg.combo.ligado && cfg.combo.presentes !== false ? cfg.combo.marcos : [] : [], sobe: cfg.combo.sobe, cenas: (e.cenas = cenasDe(e)) } });
 const marcarFim = () => { clearTimeout(some); some = setTimeout(() => { emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 300 + cfg.fila.pausa * 1e3); }, Math.max(0, alerta.fim - Date.now())); };
-const mostrar = a => { alerta = { ...a, fim: Date.now() + (a.dura + tempoDoMarco(marcoGrande(1, a.quantidade || 1, a.opcoes.marcos))) * 1e3 }; emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); };
+/* a cena do combo entra quando a do presente acaba, ou depois da cena de combo que já está no ar: a mesma conta do motor e de overlays/momento.js */
+const comCombo = (a, m, antes = 0) => { const ja = Date.now(); if (!m) return a; const em = antes && ja < a.em ? a.em : antes && ja < a.ate ? a.ate : Math.max(a.inicio + Math.min(a.dura, 15) * 1e3, antes && ja + 750), ate = em + 1e3 * tempoDoMarco(m); return { ...a, em, ate, fim: Math.max(a.fim, ate) }; };
+const mostrar = a => { const ja = Date.now(); alerta = comCombo({ ...a, inicio: ja, em: 0, ate: 0, fim: ja + a.dura * 1e3 }, marcoGrande(1, a.quantidade || 1, a.opcoes.marcos)); emitir({ t: 'alerta', v: alerta }); emitir({ t: 'fila', v: espera.length }); marcarFim(); };
 function proximo() { alerta = null; const x = parado ? null : espera.shift(); x ? mostrar(x) : emitir({ t: 'alerta', v: null }); }
 let parado = false; export const pausar = v => { parado = v; if (!v && !alerta) proximo(); return v; };
 export const alertar = e => { const r = regra(cfg, e); if (r) alertarCom(e, r); };
 export function alertarCom(e, r) { // a ação "alerta" escolhe a própria animação
   const a = vestirAlerta(e, r), f = cfg.fila;
-  if (alerta?.id === e.id && f.junta) { alerta = { ...alerta, quantidade: e.quantidade, moedas: e.moedas, nivel: a.nivel, opcoes: a.opcoes, fim: Math.max(alerta.fim, Date.now() + 2600, Date.now() + 1e3 * tempoDoMarco(marcoGrande(alerta.quantidade, e.quantidade, a.opcoes.marcos))) }; emitir({ t: 'alerta', v: alerta }); return marcarFim(); }
+  if (alerta?.id === e.id && f.junta) { alerta = comCombo({ ...alerta, quantidade: e.quantidade, moedas: e.moedas, nivel: a.nivel, opcoes: a.opcoes, fim: Math.max(alerta.fim, Date.now() + 2600) }, marcoGrande(alerta.quantidade, e.quantidade, a.opcoes.marcos), 1); emitir({ t: 'alerta', v: alerta }); return marcarFim(); }
   const i = espera.findIndex(x => x.id === e.id); if (i >= 0 && f.junta) return void (espera[i] = a); if (!alerta && !parado) return mostrar(a);
-  if (alerta && f.fura && (e.moedas || 0) >= f.fura && (alerta.moedas || 0) < f.fura) { clearTimeout(some); return mostrar(a); }
+  if (alerta && f.fura && (e.moedas || 0) >= f.fura && (alerta.moedas || 0) < f.fura) { if (Date.now() < (alerta.ate || 0)) return void espera.unshift(a); clearTimeout(some); return mostrar(a); }
   espera.push(a); if (f.ordem === 'maior') espera.sort((x, y) => (y.moedas || 0) - (x.moedas || 0)); if (espera.length > f.max) espera.splice(espera.reduce((m, x, k) => (x.moedas || 0) < (espera[m].moedas || 0) ? k : m, 0), 1); emitir({ t: 'fila', v: espera.length });
 }
 export const pular = () => { if (alerta) { clearTimeout(some); emitir({ t: 'alerta', v: { ...alerta, saindo: true } }); some = setTimeout(proximo, 500); } }, limpar = () => { espera.length = 0; pular(); emitir({ t: 'fila', v: 0 }); };

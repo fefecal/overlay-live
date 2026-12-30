@@ -18,6 +18,10 @@ const MAX_ESPERA: usize = 40;
 const NIVEL_SEM_PRESSA: u8 = 3;
 /// Quanto um combo que cresce ainda fica depois do último presente.
 const RESTO_DO_COMBO_MS: u64 = 2_600;
+/// A saída da cena do presente, antes de a do combo ou a da faixa maior entrar.
+const PASSAGEM_MS: u64 = 750;
+/// Por mais longa que seja a cena do presente, o combo não espera mais que isto.
+const CENA_INTEIRA_MS: u64 = 15_000;
 /// Tirado da tela antes disso, o alerta volta para o começo da fila.
 const MAL_APARECEU_MS: u64 = 1_500;
 
@@ -53,8 +57,18 @@ pub struct Alerta {
     pub texto: String,
     pub saindo: bool,
     pub fim: u64,
-    #[serde(skip)]
+    /// A cena do presente, sem a do combo. A página conta em segundos.
+    #[serde(rename = "dura", serialize_with = "em_segundos")]
     pub duracao: u64,
+    /// Quando entrou na tela.
+    #[serde(skip)]
+    pub inicio: u64,
+    /// Quando a cena do combo entra; `protegido` diz quando ela acaba.
+    #[serde(skip)]
+    pub cena_em: u64,
+    /// Continuação do combo que está na tela, numa animação maior: é a próxima.
+    #[serde(skip)]
+    pub continua: bool,
     /// Tocado quando o alerta aparece, não quando o presente chega. A página
     /// que sincroniza o som com a animação também lê daqui. O volume é o da
     /// regra e o do som, sem o geral.
@@ -68,6 +82,30 @@ pub struct Alerta {
     /// Veio de um botão de teste: o próximo teste toma o lugar deste.
     #[serde(skip)]
     pub teste: bool,
+}
+
+fn em_segundos<S: serde::Serializer>(ms: &u64, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_f64(*ms as f64 / 1_000.0)
+}
+
+impl Alerta {
+    /// Quando a cena do presente já passou inteira.
+    fn inteira(&self) -> u64 {
+        self.inicio + self.duracao.min(CENA_INTEIRA_MS)
+    }
+
+    /// Marca a cena de um combo. Uma de cada vez: ela espera a do presente
+    /// acabar, ou a do marco menor que já está no ar. `overlays/momento.js` faz
+    /// a mesma conta: mudou aqui, muda lá.
+    fn marcar_cena(&mut self, dura: u64, agora: u64) {
+        if agora >= self.protegido {
+            self.cena_em = self.inteira().max(agora + PASSAGEM_MS);
+        } else if agora >= self.cena_em {
+            self.cena_em = self.protegido;
+        }
+        self.protegido = self.cena_em + dura;
+        self.fim = self.fim.max(self.protegido);
+    }
 }
 
 /// Combos que ganham uma cena só deles, e quanto ela dura na página.
@@ -151,27 +189,8 @@ impl Default for Fila {
 impl Fila {
     /// Coloca ou atualiza. Um combo em andamento muda o alerta que já existe.
     pub fn por(&mut self, novo: Alerta, agora: u64) {
-        if let Some(atual) = self.atual.as_mut().filter(|a| a.combo == novo.combo) {
-            // O som da regra nova só se ela for outra (subiu para presente grande).
-            let falta_tocar = novo.falta_tocar && atual.regra != novo.regra;
-            let mut opcoes = novo.opcoes;
-            // O marco grande que já passou não se repete na animação maior.
-            if let Some(marcos) = opcoes["marcos"].as_array_mut() {
-                let passou = |x: f64| {
-                    let grande = |&(m, _): &(u32, u64)| f64::from(m) == x && atual.quantidade >= m;
-                    COMBOS_GRANDES.iter().any(grande)
-                };
-                marcos.retain(|m| !m.as_f64().is_some_and(passou));
-            }
-            let cena = cena_do_combo(1, novo.quantidade, &opcoes);
-            let fim = agora + novo.duracao + cena;
-            *atual = Alerta {
-                fim,
-                protegido: if cena > 0 { fim } else { 0 },
-                falta_tocar,
-                opcoes,
-                ..novo
-            };
+        if self.atual.as_ref().is_some_and(|a| a.combo == novo.combo) {
+            self.continuar(novo, agora);
             return;
         }
         if let Some(parado) = self.espera.iter_mut().find(|a| a.combo == novo.combo) {
@@ -195,10 +214,51 @@ impl Fila {
         let cabem = self.max.max(usize::from(self.atual.is_none()));
         while self.espera.len() > cabem {
             // Entre iguais, sai quem chegou por último.
-            let barato = (0..self.espera.len()).rev();
+            let barato = (0..self.espera.len()).rev().filter(|&i| !self.espera[i].continua);
             let barato = barato.min_by_key(|&i| self.espera[i].moedas);
-            barato.map(|i| self.espera.remove(i));
+            let Some(i) = barato else { break };
+            self.espera.remove(i);
         }
+    }
+
+    /// O combo da tela ganhou outra animação. A que está passando termina, sai, e
+    /// só então a maior entra, com a conta que estiver valendo.
+    fn continuar(&mut self, mut novo: Alerta, agora: u64) {
+        let Some(atual) = self.atual.as_mut() else {
+            return;
+        };
+        let antes = self.espera.iter().position(|a| a.continua);
+        let antes = antes.and_then(|i| self.espera.remove(i));
+        // O marco grande que já passou não se repete na animação maior.
+        if let Some(marcos) = novo.opcoes["marcos"].as_array_mut() {
+            let tinha = antes.as_ref().map(|a| a.opcoes["marcos"].clone());
+            let passou = |x: f64| {
+                let grande = |&(m, _): &(u32, u64)| f64::from(m) == x && atual.quantidade >= m;
+                COMBOS_GRANDES.iter().any(grande)
+            };
+            marcos.retain(|m| match &tinha {
+                Some(tinha) => tinha.as_array().is_some_and(|t| t.contains(m)),
+                None => !m.as_f64().is_some_and(passou),
+            });
+        }
+        // Daqui em diante os marcos são da próxima.
+        if atual.opcoes["marcos"].is_array() {
+            atual.opcoes["marcos"] = Value::Array(Vec::new());
+        }
+        (atual.quantidade, atual.moedas) = (novo.quantidade, novo.moedas);
+        // O som da regra nova só se ela for outra (subiu para presente grande).
+        novo.falta_tocar &= atual.regra != novo.regra;
+        novo.continua = true;
+        let pronta = atual.inteira().max(atual.protegido);
+        if atual.saindo {
+            atual.fim = atual.fim.min(agora + PASSAGEM_MS);
+        } else if agora + PASSAGEM_MS < pronta {
+            atual.fim = pronta;
+        } else {
+            atual.saindo = true;
+            atual.fim = agora + PASSAGEM_MS;
+        }
+        self.espera.push_front(novo);
     }
 
     /// O presente grande não espera a vez: troca o alerta que está na tela.
@@ -207,7 +267,7 @@ impl Fila {
         if self.pausada || self.atual.as_ref().is_none_or(grande) {
             return;
         }
-        let Some(i) = self.espera.iter().position(grande) else {
+        let Some(i) = self.espera.iter().position(|a| !a.continua && grande(a)) else {
             return;
         };
         let grande = self.espera.remove(i);
@@ -219,6 +279,7 @@ impl Fila {
         }
         if let Some(mut menor) = self.atual.take()
             && !menor.saindo
+            && !self.espera.iter().any(|a| a.continua)
             && agora + menor.duracao < menor.fim + MAL_APARECEU_MS
         {
             menor.falta_tocar = !menor.som.is_empty();
@@ -234,15 +295,20 @@ impl Fila {
 
     fn entrar(&mut self, agora: u64) {
         if let Some(atual) = &mut self.atual {
-            let cena = if atual.escopo.is_empty() {
-                cena_do_combo(1, atual.quantidade, &atual.opcoes)
+            atual.continua = false;
+            atual.inicio = agora;
+            atual.protegido = 0;
+            atual.fim = agora + atual.duracao;
+            if atual.escopo.is_empty() {
+                let cena = cena_do_combo(1, atual.quantidade, &atual.opcoes);
+                if cena > 0 {
+                    atual.marcar_cena(cena, agora);
+                }
             } else {
-                cena_do_marco(atual.quantidade, atual.tipo)
-            };
-            // A cena de um marco já é o alerta inteiro.
-            let base = if atual.escopo.is_empty() { atual.duracao } else { 0 };
-            atual.fim = agora + base + cena;
-            atual.protegido = if cena > 0 { atual.fim } else { 0 };
+                // A cena de um marco já é o alerta inteiro.
+                atual.fim = agora + cena_do_marco(atual.quantidade, atual.tipo);
+                atual.protegido = atual.fim;
+            }
             self.ultimo = Some(atual.clone());
         }
     }
@@ -255,6 +321,15 @@ impl Fila {
 
     /// Atualiza só os números de um combo, se o alerta dele ainda existir.
     pub fn contar(&mut self, id: &str, quantidade: u32, moedas: u64, texto: String, agora: u64) {
+        if let Some(proxima) = self.espera.iter_mut().find(|a| a.continua && a.combo == id) {
+            proxima.texto.clone_from(&texto);
+            (proxima.quantidade, proxima.moedas) = (quantidade, moedas);
+            proxima.nivel = nivel(moedas);
+            if let Some(atual) = self.atual.as_mut().filter(|a| a.combo == id) {
+                (atual.quantidade, atual.moedas) = (quantidade, moedas);
+            }
+            return;
+        }
         if let Some(atual) = self.atual.as_mut().filter(|a| a.combo == id) {
             let resto = agora + atual.duracao.min(RESTO_DO_COMBO_MS);
             atual.fim = if atual.saindo {
@@ -264,8 +339,7 @@ impl Fila {
             };
             let cena = cena_do_combo(atual.quantidade, quantidade, &atual.opcoes);
             if cena > 0 {
-                atual.protegido = atual.protegido.max(agora + cena);
-                atual.fim = atual.fim.max(atual.protegido);
+                atual.marcar_cena(cena, agora);
             }
             // Um combo que volta a subir durante a saída permanece na tela.
             atual.saindo = false;
@@ -280,13 +354,14 @@ impl Fila {
     }
 
     pub fn contem(&self, id: &str) -> Option<&Alerta> {
-        self.atual
-            .iter()
-            .chain(&self.espera)
-            .find(|a| a.combo == id)
+        let proxima = self.espera.iter().find(|a| a.continua && a.combo == id);
+        let todos = || self.atual.iter().chain(&self.espera);
+        proxima.or_else(|| todos().find(|a| a.combo == id))
     }
 
     pub fn pular(&mut self, agora: u64) {
+        // Pular vale também para a animação maior do mesmo combo.
+        self.espera.retain(|a| !a.continua);
         if let Some(atual) = &mut self.atual
             && !atual.saindo
         {
@@ -315,6 +390,12 @@ impl Fila {
             }
             if agora < fim {
                 return false;
+            }
+            // Com continuação, a página já fez a saída até aqui.
+            if self.espera.front().is_some_and(|a| a.continua) {
+                self.atual = self.espera.pop_front();
+                self.entrar(agora);
+                return true;
             }
             if !atual.saindo {
                 atual.saindo = true;
@@ -459,7 +540,8 @@ mod testes {
             0,
         );
         f.contar("a", 100, 100, String::new(), 3_000);
-        assert_eq!(f.atual.as_ref().unwrap().fim, 7_000);
+        // A do presente acaba nos 4 s, e a do combo dura mais 4.
+        assert_eq!(f.atual.as_ref().unwrap().fim, 8_000);
         f.por(alerta("b", 1), 3_050);
         f.por(alerta("leao", 29_999), 3_100);
         assert_eq!(ids(&f), ["a", "leao", "b"]);
@@ -467,7 +549,7 @@ mod testes {
         for i in 0..5 {
             f.por(alerta(&format!("g{i}"), 1), 3_200);
         }
-        assert_eq!(f.proximo(), Some(7_000));
+        assert_eq!(f.proximo(), Some(8_000));
         // A animação maior não repete o 100, mas chega ao 1.000.
         let maior = |quantidade| Alerta {
             id: "a-x".into(),
@@ -476,42 +558,67 @@ mod testes {
             ..alerta("a", 500)
         };
         f.por(maior(200), 7_000);
-        assert!(!f.protegido(7_000));
+        assert_eq!(f.contem("a").unwrap().opcoes["marcos"], serde_json::json!([10.0, 1000.0]));
         f.por(maior(1_000), 7_100);
-        assert_eq!(f.atual.as_ref().unwrap().fim, 7_100 + 4_000 + 7_000);
+        // Passa na frente até do leão, sem o vazio entre alertas.
+        assert_eq!(ids(&f)[..3], ["a", "a-x", "leao"]);
+        assert!(f.avancar(8_000));
+        assert_eq!(ids(&f)[..2], ["a-x", "leao"]);
+        assert_eq!(f.atual.as_ref().unwrap().fim, 8_000 + 4_000 + 7_000);
     }
 
     #[test]
-    fn marco_de_dez_mil_tem_a_sua_cena_e_nao_repete_os_menores() {
+    fn marco_maior_espera_a_cena_do_menor_e_troca_o_que_nao_entrou() {
         let opcoes = serde_json::json!({"marcos": [100.0, 1000.0, 10000.0]});
-        let de = |quantidade| Alerta {
-            quantidade,
-            opcoes: opcoes.clone(),
-            ..alerta("a", 1)
+        let nova = || {
+            let mut f = Fila::default();
+            f.por(Alerta { opcoes: opcoes.clone(), ..alerta("a", 1) }, 0);
+            f
         };
-        let mut f = Fila::default();
-        f.por(de(1_000), 1_000);
-        f.por(de(10_000), 2_000);
-        let atual = f.atual.as_ref().unwrap();
-        assert_eq!(atual.fim, 2_000 + 4_000 + 11_000);
-        assert_eq!(atual.opcoes["marcos"], serde_json::json!([10000.0]));
-        assert!(f.protegido(12_000));
+        let conta = |f: &mut Fila, n, agora| {
+            f.contar("a", n, 1, String::new(), agora);
+            let a = f.atual.as_ref().unwrap();
+            (a.cena_em, a.protegido)
+        };
+        // O 100 ainda não entrou: o 1.000 fica com a vez dele.
+        let mut f = nova();
+        assert_eq!(conta(&mut f, 100, 1_000), (4_000, 8_000));
+        assert_eq!(conta(&mut f, 1_000, 2_000), (4_000, 11_000));
+        // No meio do 1.000, o 10.000 espera ele acabar.
+        assert_eq!(conta(&mut f, 10_000, 6_000), (11_000, 22_000));
+        // Com o presente parado na tela há tempo, só a saída dele separa os dois.
+        let mut f = nova();
+        for agora in [3_000, 5_000, 7_000] {
+            conta(&mut f, 9, agora);
+        }
+        assert_eq!(conta(&mut f, 100, 8_000), (8_750, 12_750));
+        // Pular leva junto a animação maior que esperava.
+        f.por(Alerta { id: "a-x".into(), ..alerta("a", 900) }, 9_000);
+        f.pular(9_100);
+        assert_eq!(ids(&f), ["a"]);
     }
 
     #[test]
-    fn marco_de_cem_mil_segura_a_fila_pela_cena_inteira() {
+    fn faixa_maior_entra_logo_se_a_cena_ja_passou() {
+        let mut f = Fila { pausa: 900, ..Default::default() };
+        f.por(alerta("a", 1), 0);
+        f.contar("a", 9, 9, String::new(), 5_000);
+        f.por(Alerta { id: "a-x".into(), quantidade: 100, ..alerta("a", 100) }, 6_000);
+        assert!(f.atual.as_ref().unwrap().saindo);
+        f.contar("a", 120, 120, String::new(), 6_300);
+        assert!(!f.avancar(6_700));
+        assert!(f.avancar(6_750));
+        let a = f.atual.as_ref().unwrap();
+        assert_eq!((&*a.id, a.quantidade, a.saindo, a.fim), ("a-x", 120, false, 10_750));
+    }
+
+    #[test]
+    fn combo_direto_passa_o_presente_e_so_a_cena_maior() {
         let opcoes = serde_json::json!({"marcos": [10000.0, 100000.0]});
-        let de = |quantidade| Alerta {
-            quantidade,
-            opcoes: opcoes.clone(),
-            ..alerta("a", 1)
-        };
         let mut f = Fila::default();
-        f.por(de(10_000), 1_000);
-        f.por(de(100_000), 2_000);
-        let atual = f.atual.as_ref().unwrap();
-        assert_eq!(atual.fim, 2_000 + 4_000 + 21_500);
-        assert_eq!(atual.opcoes["marcos"], serde_json::json!([100000.0]));
+        f.por(Alerta { quantidade: 100_000, opcoes, ..alerta("a", 1) }, 2_000);
+        assert_eq!(f.atual.as_ref().unwrap().fim, 2_000 + 4_000 + 21_500);
+        assert!(f.protegido(27_000));
     }
 
     #[test]

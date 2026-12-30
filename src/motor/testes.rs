@@ -83,13 +83,17 @@ fn combo_que_passa_do_minimo_vira_alerta_grande_no_lugar() {
     assert_eq!(m.fila.atual.as_ref().unwrap().tamanho, Tamanho::Normal);
     assert_eq!(sons(&mut m), 1);
     m.evento(presente("c", "Hat", 12, 99, false), 500);
-    let atual = m.fila.atual.as_ref().unwrap();
-    assert_eq!((atual.tamanho, atual.quantidade), (Tamanho::Grande, 12));
-    assert!(m.fila.espera.is_empty());
-    assert_eq!(sons(&mut m), 1);
+    // O que está na tela termina primeiro, e o som do maior só sai com ele.
+    assert_eq!(m.fila.atual.as_ref().unwrap().tamanho, Tamanho::Normal);
+    assert_eq!(sons(&mut m), 0);
     // A voz espera o fim do combo e fala o total.
     m.evento(presente("c", "Hat", 15, 99, true), 900);
     assert_eq!(falas(&mut m), ["Obrigado Ana por 15 Hat"]);
+    m.tique(m.fila.proximo().unwrap());
+    let atual = m.fila.atual.as_ref().unwrap();
+    assert_eq!((atual.tamanho, atual.quantidade), (Tamanho::Grande, 15));
+    assert!(m.fila.espera.is_empty());
+    assert_eq!(sons(&mut m), 1);
 }
 
 #[test]
@@ -777,7 +781,12 @@ fn so_a_regra_mais_exigente_aparece_e_o_combo_sobe_de_faixa() {
     let mut m = motor();
     m.config.trocar("regras", regras).unwrap();
     for (n, regra) in [(1, "ate99"), (9, "ate99"), (10, "combo"), (150, "de100")] {
-        m.evento(presente("b", "Rose", n, 1, false), u64::from(n));
+        m.evento(presente("b", "Rose", n, 1, false), u64::from(n) * 100);
+        if n > 9 {
+            // Uma animação de cada vez: a maior espera a que está passando.
+            assert_ne!(regra_atual(&m), regra, "com {n}");
+            m.tique(m.fila.proximo().unwrap());
+        }
         assert_eq!(regra_atual(&m), regra, "com {n}");
     }
     assert_eq!(m.fila.atual.as_ref().unwrap().nivel, 3);
@@ -826,10 +835,16 @@ fn combo_sobe_de_faixa_e_comeca_a_animacao_maior() {
     m.evento(presente("c", "Rose", 50, 1, false), 300);
     assert_eq!(m.fila.atual.as_ref().unwrap().id, "c");
     m.evento(presente("c", "Rose", 120, 1, false), 600);
+    // A do toque passa inteira (2,6 s), e a contagem segue na que vem.
+    assert_eq!(m.fila.atual.as_ref().unwrap().id, "c");
+    m.evento(presente("c", "Rose", 125, 1, false), 700);
+    assert_eq!(m.fila.proximo(), Some(2_600));
+    m.tique(2_600);
     let a = m.fila.atual.clone().unwrap();
-    assert_eq!((&*a.id, &*a.estilo, a.quantidade), ("c-100", "bau", 120));
+    assert_eq!((&*a.id, &*a.estilo, a.quantidade), ("c-100", "bau", 125));
+    assert_eq!(&*a.texto, "mandou 125 Rosa");
     assert_eq!(sons(&mut m), 1);
-    m.evento(presente("c", "Rose", 130, 1, true), 900);
+    m.evento(presente("c", "Rose", 130, 1, true), 2_900);
     let a = m.fila.atual.as_ref().unwrap();
     assert_eq!((&*a.id, a.quantidade), ("c-100", 130));
     assert!(m.fila.espera.is_empty());

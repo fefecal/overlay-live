@@ -829,18 +829,13 @@ impl Motor {
         };
         let regra = format!("{TELA}{chave}");
         match antes {
-            // A cena do combo de 100 termina antes de a animação trocar.
-            Some((antes, estilo))
-                if antes == regra
-                    || estilo == tela.cena
-                    || (self.fila.protegido(agora) && e.quantidade < 1_000) =>
-            {
+            Some((antes, estilo)) if antes == regra || estilo == tela.cena => {
                 let texto = self.preencher(&tela.texto, e);
                 self.fila
                     .contar(&e.id, e.quantidade, e.moedas, texto, agora);
                 self.mostrar_alerta();
             }
-            // Subiu de faixa: a animação maior começa com a conta de agora.
+            // Subiu de faixa: a animação maior entra quando a de agora terminar.
             Some(_) => self.por_tela(&tela, e, &format!("{}-{chave}", e.id), &chave, agora),
             None => self.por_tela(&tela, e, &e.id, &chave, agora),
         }
