@@ -10,6 +10,7 @@ import { adiantar } from './tempo.js';
 import { lugarDe } from './cena.js';
 import { buscar } from './emocao.js';
 import { criarConfiguracoes } from './configuracoes.js';
+import { CENAS } from './overlays/momento.js';
 import { TIPOS, INICIAIS, Exemplo, Live, NoObs, ler, guardar, link, catalogo, tocar, pararSom, aoMudar, aoFalhar } from './fonte.js';
 import { versao, testesNoObs } from './ligacao.js';
 import { folga } from './folga.js';
@@ -330,7 +331,15 @@ const K7 = { copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adia
 const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), RES = criarResumo(K7, PG), JG = PG.jogos;
 const PT = criarTemas({ ic, botao, cabeca, faixaDe, fundos, previa, ajustes, MOD, rascunhar: r => { rascunho = r; }, meus: () => meus, vestirTudo, verNaGaleria: k => { filtro.colecao = k; location.hash = '#/galeria'; }, temTipo: t => MOD[t] });
 const PAGINAS = { inicio, alertas: PG.alertas, presentes: PG.presentes, galeria, temas: PT.pagina, meus: meusOverlays, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: PG.metas, rankings: PG.rankings, clube: PG.clube, maratona: PG.maratona, roleta: PG.roleta, batalha: PG.batalha, enquete: PG.enquete, especiais: PG.especiais, pontos: PG.pontos, comandos: PG.comandos, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: PG.aovivo, cenas: CN.pagina, obs: INT.pagina, historico: RES.pagina, config: () => CFG(), jogos: JG.pagina, minecraft: JG.minecraft };
-const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS, lado: () => lado.pintar(), trocarPrevias: () => vivas.forEach(v => v.vestirModo?.()), previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa') });
+const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS, lado: () => lado.pintar(), trocarPrevias: () => vivas.forEach(v => v.vestirModo?.()), previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa'),
+  /* baixo desempenho das cenas em 3D: vale para todos os palcos de alerta */
+  peso: { cenas: Object.entries(CENAS).filter(([, c]) => c.prepara).map(([id, c]) => [id, c.nome]),
+    ler: () => meus.some(o => o.tipo === 'momento' && o.opcoes?.peso === 'baixo'),
+    gravar(v) { const l = meus.filter(o => o.tipo === 'momento'); for (const o of l) { o.opcoes ||= {}; if (v) o.opcoes.peso = 'baixo'; else delete o.opcoes.peso; } salvar(); avisar(!l.length ? 'Você ainda não tem o Palco de alertas. Pegue na Galeria.' : v ? 'Baixo desempenho ligado nas cenas em 3D.' : 'Cenas em 3D na qualidade normal.'); },
+    /* fora da lista de prévias: estas só tocam quando a pessoa pede, e desenham do tamanho do OBS */
+    previa(q) { const el = h('div.cena.cf-lado.c-' + ajustes.fundo), sup = h('div.suporte'), peca = montar({ id: 'cf-' + q, tipo: 'momento', estilo: 'estadio', opcoes: { ...meus.find(o => o.tipo === 'momento')?.opcoes, peso: q, cheia: true, quais: 'tudo', cena: 'auto' } }, MOD.momento, Exemplo.estado, Exemplo.conversa); sup.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:0 0'; sup.append(peca.el); el.append(h('div.cf-dentro', null, sup));
+      const cabe = new ResizeObserver(() => { sup.style.transform = `scale(${el.clientWidth / 1080})`; }); cabe.observe(el); addEventListener('hashchange', () => { cabe.disconnect(); peca.tirar(); }, { once: true }); return { el, peca }; },
+    tocar(par, quais, cena) { const p = Exemplo.PRESENTES.find(x => x.nome === 'Lion') || Exemplo.PRESENTES[0]; for (const i of quais) par[i].peca.receber({ t: 'alerta', v: { ...Exemplo.PESSOAS[0], id: 'cf' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade: 1, moedas: p.moedas, nivel: 5, estilo: cena, som: 'nenhum', volume: 0, texto: 'mandou ' + nomePresente(p.nome), opcoes: {}, teste: true, fim: Date.now() + 8000 } }); } } });
 let rolagem = {}, atual = '';
 function ir() {
   const [, area = 'inicio', x] = location.hash.split('/'); pararSom(); document.querySelectorAll('dialog.janela[open]').forEach(d => d.close()); rolagem[atual] = pagina.scrollTop; atual = location.hash; [...vivas].forEach(v => v !== vivo && v.largar()); vivas = new Set(vivo ? [vivo] : []); document.body.classList.remove('lado-aberto'); let itens;

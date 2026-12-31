@@ -11,4 +11,4 @@ export async function assentar(g) { const f = g.fenceSync(g.SYNC_GPU_COMMANDS_CO
 /* o alerta espera a cena 3D só até aqui. Se não der tempo, ele sai com o desenho antigo, e a 3D fica pronta para o próximo */
 export const ESPERA = 1500; export const noPrazo = (p, ms = ESPERA) => p && (globalThis.CHEIO_3D ? p : Promise.race([p, pausa(ms)]));
 /* Num teste ninguém tem pressa: a cena espera a placa e nunca troca pelo desenho antigo. O painel liga painel, e usa cena(nome) para o OBS só começar quando a prévia também estiver pronta. Na live, o OBS nunca espera o painel. */
-export const PACIENCIA = 12000, preparo = { painel: false, cena: () => null };
+export const PACIENCIA = 12000, preparo = { painel: false, /* ligado só enquanto uma cena em baixo desempenho desenha: menos pontos e sem sombra */ baixo: false, cena: () => null };
