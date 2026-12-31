@@ -8,6 +8,7 @@ use axum::body::Bytes;
 use serde::Serialize;
 use tokio::sync::mpsc::Sender;
 
+use crate::amazon::{self, Amazon};
 use crate::eleven::Eleven;
 use crate::falas::{Fala, Jeito};
 use crate::jeitos;
@@ -40,6 +41,7 @@ pub struct Instalada {
 pub struct DeFora {
     pub ia: Ia,
     pub eleven: Eleven,
+    pub amazon: Amazon,
 }
 
 pub struct Voz {
@@ -172,7 +174,7 @@ fn com_risada(
     voz: &Instalada,
     jeito: &Jeito,
 ) -> Result<Vec<u8>, String> {
-    if voz.conta && fora.eleven.obedece() {
+    if voz.conta && !amazon::e_dela(&voz.nome) && fora.eleven.obedece() {
         return falar(fora, texto, voz, jeito);
     }
     let texto = &jeitos::tirar(texto);
@@ -196,7 +198,9 @@ fn com_risada(
 }
 
 fn falar(fora: &DeFora, texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, String> {
-    if voz.conta {
+    if amazon::e_dela(&voz.nome) {
+        fora.amazon.falar(texto, &voz.nome, jeito)
+    } else if voz.conta {
         fora.eleven.falar(texto, &voz.nome, jeito)
     } else if voz.ia {
         fora.ia.falar(texto, &voz.nome, jeito)
@@ -216,6 +220,7 @@ fn do_windows(texto: &str, voz: &Instalada, jeito: &Jeito) -> Result<Vec<u8>, St
 pub fn listar(fora: &DeFora) -> Result<Vec<Instalada>, String> {
     let mut de_ia = fora.ia.vozes();
     de_ia.extend(fora.eleven.vozes());
+    de_ia.extend(fora.amazon.vozes());
     match sistema::listar() {
         Ok(vozes) => Ok(vozes.into_iter().chain(de_ia).collect()),
         Err(_) if !de_ia.is_empty() => Ok(de_ia),

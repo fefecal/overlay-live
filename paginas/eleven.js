@@ -1,12 +1,12 @@
-import { pacotesDeVoz, grupoDaVoz, GRUPOS } from './vozes-pc.js';
+import { pacotesDeVoz, grupoDaVoz, GRUPOS, daAmazon } from './vozes-pc.js';
 /* Vozes e sons: o catálogo único (grátis do app, da conta e da ElevenLabs), a conta ligada e os sons criados.
    E é Voz.eleven: {ler, gravar, agora, minhas, catalogo, usar, som, clonar, atualizar, abrirSite}. */
 const PLANOS = [['free', 'Grátis', 'US$ 0', '10 mil'], ['starter', 'Starter', 'US$ 6', '75 mil'], ['creator', 'Creator', 'US$ 22', '275 mil'], ['pro', 'Pro', 'US$ 99', '1,2 milhão'], ['scale', 'Scale', 'US$ 299', '3,7 milhões'], ['business', 'Business', 'US$ 990', '12 milhões']];
 const FILTROS = [['language', 'Idioma', [['pt', 'Português'], ['en', 'Inglês'], ['es', 'Espanhol'], ['', 'Todos os idiomas']]], ['accent', 'Sotaque', [['', 'Qualquer sotaque'], ['brazilian', 'Brasileiro']]], ['gender', 'Gênero', [['', 'Todo gênero'], ['female', 'Feminina'], ['male', 'Masculina']]], ['age', 'Idade', [['', 'Toda idade'], ['young', 'Jovem'], ['middle_aged', 'Adulta'], ['old', 'Idosa']]], ['use_cases', 'Uso', [['', 'Todo uso'], ['conversational', 'Conversa'], ['social_media', 'Redes sociais'], ['characters_animation', 'Personagens'], ['narrative_story', 'Narração'], ['entertainment_tv', 'Entretenimento']]], ['category', 'Qualidade', [['', 'Toda qualidade'], ['professional', 'Profissional'], ['high_quality', 'Alta qualidade'], ['famous', 'Famosas']]], ['sort', 'Ordem', [['trending', 'Em alta'], ['usage_character_count_1y', 'Mais usadas'], ['cloned_by_count', 'Mais salvas'], ['created_date', 'Novas']]]];
 const PALAVRA = { female: 'Feminina', male: 'Masculina', f: 'Feminina', m: 'Masculina', young: 'jovem', middle_aged: 'adulta', old: 'idosa', brazilian: 'brasileiro', portuguese: 'de Portugal', pt: 'Português', en: 'Inglês', es: 'Espanhol', 'pt-BR': 'Português', 'pt-PT': 'Português de Portugal' };
 const dizer = x => PALAVRA[x] || x || '';
-export const nomeVoz = n => n ? n.replace(/^(Microsoft|IA|Sintética|ElevenLabs)\s+/, '') : 'Automática';
-export const origemVoz = n => /^ElevenLabs /.test(n || '') ? 'ElevenLabs, gasta créditos' : /^IA /.test(n || '') ? 'Voz de IA, neste computador' : /^Sintética /.test(n || '') ? 'Sintetizada, neste computador' : 'Voz do Windows, grátis';
+export const nomeVoz = n => n ? n.replace(/^(Microsoft|IA|Sintética|ElevenLabs|Amazon)\s+/, '') : 'Automática';
+export const origemVoz = n => /^ElevenLabs /.test(n || '') ? 'ElevenLabs, gasta créditos' : daAmazon(n) ? 'Amazon Polly, na sua conta de lá' : /^IA /.test(n || '') ? 'Voz de IA, neste computador' : /^Sintética /.test(n || '') ? 'Sintetizada, neste computador' : 'Voz do Windows, grátis';
 const FRASE = 'Oi, é assim que eu vou ler o chat na sua live.';
 let filtro = { language: 'pt', sort: 'trending' }, genero = '';
 const ligada = (E) => !!E && E.ler().ligado && E.agora.estado === 'ligado';
@@ -15,7 +15,7 @@ const nomePlano = id => PLANOS.find(p => p[0] === id)?.[1] || id || 'da conta';
 /* ---------- O catálogo: uma janela só para escolher qualquer voz ---------- */
 export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz', irConectar, abrirEm }) {
   const { h, ic, janela, avisar, num } = k, E = Voz.eleven;
-  let aba = abrirEm || (/^ElevenLabs /.test(atual || '') ? 'conta' : 'gratis'), busca = '', pagina = 0, lista = [], mais = false, total = 0, bloqueado = false, erro = '', indo = false, vez = 0, som = null, tocando = '', ativa = atual || '';
+  let aba = abrirEm || (/^ElevenLabs /.test(atual || '') ? 'conta' : daAmazon(atual) ? 'amazon' : 'gratis'), busca = '', pagina = 0, lista = [], mais = false, total = 0, bloqueado = false, erro = '', indo = false, vez = 0, som = null, tocando = '', ativa = atual || '';
   const conta = () => E?.ler() || {};
   /* a janela fica por cima do aviso do app: o erro aparece aqui dentro */
   const falha = h('p.falha', { role: 'status', hidden: true }), dizerFalha = t => { falha.textContent = t; falha.hidden = !t; };
@@ -37,8 +37,8 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
       h('span.vz-que', null, h('b', null, x.nome), h('small', null, detalhes)), cara && h('span.vz-selo', null, cara),
       E && h('button.vz-fav', { type: 'button', 'aria-pressed': favorita(x), 'aria-label': 'Salvar ' + x.nome, title: 'Salvar', onclick: () => marcar(x) }, favorita(x) ? '♥' : '♡'), b); };
   const corpo = h('div.vz-lista'), abas = h('div.troca.grande', { role: 'group', 'aria-label': 'De onde vem a voz' }), sobre = h('p.vz-sobre'), filtros = h('div.vz-filtros');
-  const ABAS = [['gratis', 'No computador'], ['conta', 'Minha ElevenLabs'], ['catalogo', 'Catálogo ElevenLabs'], ['salvas', 'Salvas']];
-  const SOBRE = { gratis: 'Grátis, sem conta e sem limite. Toque em ouvir para comparar.', conta: 'Vozes que já estão na sua conta da ElevenLabs. Cada fala gasta créditos.', catalogo: 'Milhares de vozes da ElevenLabs.', salvas: 'As que você marcou com o coração e as últimas que usou.' };
+  const ABAS = [['gratis', 'No computador'], ['conta', 'Minha ElevenLabs'], ['catalogo', 'Catálogo ElevenLabs'], ['amazon', 'Amazon'], ['salvas', 'Salvas']];
+  const SOBRE = { gratis: 'Grátis, sem conta e sem limite. Toque em ouvir para comparar.', conta: 'Vozes que já estão na sua conta da ElevenLabs. Cada fala gasta créditos.', catalogo: 'Milhares de vozes da ElevenLabs.', amazon: 'As vozes brasileiras da Amazon Polly, na sua conta de lá. As neurais custam mais.', salvas: 'As que você marcou com o coração e as últimas que usou.' };
   const itensSalvos = () => { const v = new Set(); return [...salvas(), ...(conta().recentes || [])].filter(x => !v.has(x.id) && v.add(x.id)); };
   const passa = x => (!busca || x.nome.toLowerCase().includes(busca.toLowerCase())) && (!genero || [x.genero, x.genero === 'f' ? 'female' : x.genero === 'm' ? 'male' : ''].includes(genero));
   const limpos = () => filtro.language === 'pt' && filtro.sort === 'trending' && Object.keys(filtro).every(c => ['language', 'sort'].includes(c) || !filtro[c]) && !genero;
@@ -49,7 +49,7 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
       h('label.vz-marca', null, h('input', { type: 'checkbox', checked: filtro.include_custom_rates === 'false', onchange: e => { filtro = { ...filtro, include_custom_rates: e.target.checked ? 'false' : '' }; pintarFiltros(); procurar(); } }), 'Sem custo extra')] : [porGenero]), ...(limpar ? [limpar] : [])); };
   const conectar = () => h('div.vz-vazio', null, ic('voz'), h('b', null, 'Conecte a sua conta da ElevenLabs'), h('p', null, 'As vozes de lá aparecem aqui. A conta é opcional: as grátis funcionam sem ela.'), irConectar && h('button.bt.forte', { type: 'button', onclick() { d.close(); irConectar(); } }, 'Conectar'));
   const pintar = () => {
-    abas.replaceChildren(...ABAS.filter(([a]) => E || a === 'gratis').map(([a, n]) => h('button', { type: 'button', 'aria-pressed': a === aba, onclick: () => trocar(a) }, n)));
+    abas.replaceChildren(...ABAS.filter(([a]) => a === 'amazon' ? Voz.amazon?.agora.estado === 'ligado' : E || a === 'gratis').map(([a, n]) => h('button', { type: 'button', 'aria-pressed': a === aba, onclick: () => trocar(a) }, n)));
     const precisa = (aba === 'conta' || aba === 'catalogo') && !ligada(E);
     sobre.textContent = SOBRE[aba] + (aba === 'catalogo' && total > 0 && !precisa ? ` ${num(total)} com esses filtros.` : ''); filtros.hidden = precisa || aba === 'salvas';
     if (precisa) return corpo.replaceChildren(conectar());
@@ -64,10 +64,11 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
   /* uma voz que acabou de descer entra na lista */
   let pacotes, tinha = JSON.stringify([Voz.ia?.estado, Voz.ia?.leves?.estado]); const soltaVoz = Voz.escutar?.(() => { const t = JSON.stringify([Voz.ia?.estado, Voz.ia?.leves?.estado]); if (t === tinha) return; tinha = t; if (aba === 'gratis') procurar(); });
   const olho = window.IntersectionObserver && new IntersectionObserver(l => { if (mais && !indo && !erro && l.some(x => x.isIntersecting)) { olho.disconnect(); pagina++; procurar(true); } });
-  const doApp = async () => (await Voz.vozes()).filter(x => !x.conta).map(x => ({ id: x.nome, voz: x.nome, nome: nomeVoz(x.nome), genero: x.genero, lingua: x.lingua, origem: 'app', pt: /^pt/i.test(x.lingua), ia: x.ia, grupo: grupoDaVoz(x) })).sort((a, b) => (b.pt - a.pt) || (!!b.ia - !!a.ia));
+  const doApp = async amazon => (await Voz.vozes()).filter(x => amazon ? daAmazon(x.nome) : !x.conta).map(x => ({ id: x.nome, voz: x.nome, nome: nomeVoz(x.nome), genero: x.genero, lingua: x.lingua, origem: 'app', pt: /^pt/i.test(x.lingua), ia: x.ia, grupo: grupoDaVoz(x) })).sort((a, b) => amazon ? 0 : (b.pt - a.pt) || (!!b.ia - !!a.ia));
   const procurar = async soma => { const minhaVez = ++vez, onde = aba; indo = true; erro = ''; if (!soma) { pagina = 0; lista = []; mais = false; total = 0; } pintar();
     try {
       if (onde === 'gratis') { const r = await doApp(); if (minhaVez !== vez) return; lista = r; }
+      else if (onde === 'amazon') { const r = await doApp(true); if (minhaVez !== vez) return; lista = r; }
       else if (onde === 'conta' && ligada(E)) { const r = await E.minhas({}); if (minhaVez !== vez) return; lista = (r.vozes || r).map(x => ({ ...x, origem: 'conta' })).sort((a, b) => (a.usavel === false) - (b.usavel === false)); }
       else if (onde === 'catalogo' && ligada(E)) { const r = await E.catalogo({ ...filtro, search: busca, page: String(pagina) }); if (minhaVez !== vez) return; const ja = new Set(soma ? lista.map(x => x.id) : []), novas = r.vozes.filter(x => !ja.has(x.id)).map(x => ({ ...x, origem: 'catalogo' })); /* página repetida não duplica voz */ lista = soma ? lista.concat(novas) : novas; mais = r.mais && novas.length > 0; total = r.total || 0; bloqueado = r.bloqueado ?? E.agora.plano === 'free'; }
     } catch (e) { if (minhaVez !== vez) return; erro = e.message; } indo = false; pintar(); };

@@ -143,6 +143,8 @@ export const Voz = {
   parar() { vezDeOuvir++; const fim = ouvindo; calarFala(); fim?.(); },
   get falas() { return Live.estado.falas || { falando: null, espera: [], recusadas: [], erro: '', muda: false }; },
   get ia() { return Live.estado.voz_ia; }, acaoIa: oque => acao('voz_ia_' + oque),
+  /* a conta da Amazon: as chaves só vão */
+  amazon: { get agora() { return Live.estado.amazon || { estado: 'desligado', mensagem: '', tem_conta: false, vozes: 0 }; }, conectar: d => acao('amazon_conectar', d), atualizar: () => acao('amazon_atualizar'), sair: () => acao('amazon_sair') },
   /* a conta da ElevenLabs: a chave nunca volta */
   eleven: {
     ler: () => ({ ...config.elevenlabs }), get agora() { return Live.estado.elevenlabs || { estado: 'desligado', mensagem: '', vozes: 0, usadas: 0, limite: 0 }; }, atualizar: () => acao('eleven_atualizar'),
@@ -151,7 +153,7 @@ export const Voz = {
     gravar({ chave, ...v }) { const { tem_chave, ...c } = { ...config.elevenlabs, ...v }; config.elevenlabs = { ...c, tem_chave: chave === undefined ? tem_chave : !!chave }; return pedir('config/elevenlabs', { ...c, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
   },
   abrirSite: site => pedir('abrir', { site }),
-  escutar: f => comBaixa(f, () => Voz.falas, Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs'].includes(m.n))) f(Voz.falas); })),
+  escutar: f => comBaixa(f, () => Voz.falas, Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs', 'amazon'].includes(m.n))) f(Voz.falas); })),
   acao: (nome, dados) => acao(nome, dados),
   /* quem apareceu há pouco, do mais recente para o mais antigo */
   gente() { const m = new Map(); for (const e of [...Live.historico].reverse()) if (e.usuario && !m.has(e.usuario)) m.set(e.usuario, { usuario: e.usuario, nome: e.nome, foto: e.foto }); return [...m.values()]; },

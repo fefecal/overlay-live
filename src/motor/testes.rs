@@ -3204,6 +3204,29 @@ fn a_tela_e_a_voz_do_pix_dizem_o_que_a_pessoa_escreveu() {
         m.fala_do_pix("Obrigado {nome} pelo {pix}", e.clone()),
         "Obrigado Bia pelo carinho de 10 e 50"
     );
+    m.config.livepix.fala_nome = false;
+    for (frase, fica) in [
+        ("Obrigado {nome} pelo Pix", "Obrigado pelo Pix de 10 e 50"),
+        ("Valeu, {nome}!", "Valeu de 10 e 50!"),
+        ("{nome} mandou um Pix", "Alguém mandou um Pix de 10 e 50"),
+        ("{nome}, valeu", "valeu de 10 e 50"),
+    ] {
+        assert_eq!(m.fala_do_pix(frase, e.clone()), fica);
+    }
+    m.config.livepix.fala_nome = true;
+    let mut com_taxa = e.clone();
+    com_taxa.origem.cobriu_taxa = true;
+    assert_eq!(
+        m.fala_do_pix("Valeu {nome}. {comentario}", com_taxa.clone()),
+        "Valeu Bia de 10 e 50, e ainda cobriu a taxa"
+    );
+    m.config.livepix.fala_mensagem = true;
+    assert_eq!(
+        m.fala_do_pix("Valeu {nome}", com_taxa.clone()),
+        "Valeu Bia de 10 e 50, e ainda cobriu a taxa. boa live"
+    );
+    (m.config.livepix.fala_mensagem, m.config.livepix.fala_taxa) = (false, false);
+    assert_eq!(m.fala_do_pix("Valeu {nome}", com_taxa), "Valeu Bia de 10 e 50");
     e.origem.pix = crate::livepix::De::Renovou;
     e.quantidade = 4;
     e.texto.clear();

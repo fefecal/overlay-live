@@ -15,6 +15,7 @@ use crate::acervo::{self, Passes, Volta};
 use crate::config::{self, Camada, Config, Gatilho, Overlay};
 use crate::correio::{self, De};
 use crate::disco::Disco;
+use crate::amazon;
 use crate::eleven;
 use crate::livepix;
 use crate::evento::Evento;
@@ -92,6 +93,7 @@ pub enum Comando {
     VozIa(vozia::Parte, vozia::Situacao),
     Voicemod(voicemod::Situacao),
     Eleven(eleven::Situacao),
+    Amazon(amazon::Situacao),
     Livepix(livepix::Situacao),
     Pix(Box<Evento>),
     LivepixRecusou(String),
@@ -150,6 +152,7 @@ struct Nucleo {
     voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
     /// Lendo a conta da ElevenLabs.
     eleven: Option<AbortHandle>,
+    amazon: Option<AbortHandle>,
     livepix: Option<Ligacao<(), livepix::Pedido>>,
     vigia: livepix::Vigia,
     /// Atendendo os programas feitos para o TikFinity.
@@ -237,6 +240,7 @@ pub async fn rodar(
         obs: None,
         voicemod: None,
         eleven: None,
+        amazon: None,
         livepix: None,
         vigia: livepix::Vigia::default(),
         tikfinity: None,
@@ -252,6 +256,7 @@ pub async fn rodar(
     n.ligar_obs(false);
     n.ligar_voicemod(false);
     n.ligar_eleven();
+    n.ligar_amazon(n.disco.conta_da_amazon());
     n.ligar_livepix(n.disco.conta_do_livepix());
     n.ligar_tikfinity();
     n.ligar_musica();
@@ -421,6 +426,7 @@ impl Nucleo {
                 }
             }
             Comando::Eleven(situacao) => self.motor.eleven_mudou(situacao),
+            Comando::Amazon(situacao) => self.motor.amazon_mudou(situacao),
             // Podem chegar uns últimos depois de sair da conta.
             Comando::Livepix(situacao) => {
                 if self.livepix.is_some() {
@@ -578,6 +584,18 @@ impl Nucleo {
                 }
             }
             Pedido::Acao(nome, _) if nome == "eleven_atualizar" => self.ligar_eleven(),
+            Pedido::Acao(nome, dados) if nome == "amazon_conectar" => {
+                let conta = amazon::colada(&dados)?;
+                self.disco.guardar_conta_da_amazon(&conta)?;
+                self.ligar_amazon(Some(conta));
+            }
+            Pedido::Acao(nome, _) if nome == "amazon_atualizar" => {
+                self.ligar_amazon(self.disco.conta_da_amazon());
+            }
+            Pedido::Acao(nome, _) if nome == "amazon_sair" => {
+                self.disco.esquecer_conta_da_amazon();
+                self.ligar_amazon(None);
+            }
             Pedido::Acao(nome, dados) if nome == "livepix_conectar" => {
                 let conta = livepix::Conta::colada(&dados)?;
                 self.disco.guardar_conta_do_livepix(&conta)?;
@@ -1069,6 +1087,23 @@ impl Nucleo {
             eleven.desligar();
         }
         self.motor.eleven_mudou(situacao);
+    }
+
+    fn ligar_amazon(&mut self, conta: Option<livepix::Conta>) {
+        if let Some(antes) = self.amazon.take() {
+            antes.abort();
+        }
+        let amazon = self.voz.fora.amazon.clone();
+        let mut situacao = amazon::Situacao::default();
+        if let Some(conta) = conta {
+            situacao.tem_conta = true;
+            situacao.estado = eleven::Estado::Conectando;
+            let tarefa = tokio::spawn(amazon.ligar(conta, self.comandos.clone()));
+            self.amazon = Some(tarefa.abort_handle());
+        } else {
+            amazon.desligar();
+        }
+        self.motor.amazon_mudou(situacao);
     }
 
     /// Manda ao Windows as teclas de atalho, se alguma mudou.

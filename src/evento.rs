@@ -141,6 +141,8 @@ pub struct Origem {
     pub pix: crate::livepix::De,
     pub centavos: u64,
     pub dinheiro: String,
+    /// Quem mandou pagou a taxa, para o valor chegar inteiro.
+    pub cobriu_taxa: bool,
 }
 
 /// Nome falado e escrito em português; o TikTok manda em inglês.

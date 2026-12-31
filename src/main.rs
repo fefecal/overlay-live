@@ -2,6 +2,7 @@
 
 mod acervo;
 mod alertas;
+mod amazon;
 mod config;
 mod correio;
 mod disco;
@@ -124,6 +125,7 @@ async fn ligar(
         voz::DeFora {
             ia: vozia::Ia::nova(pasta.join("vozes-ia")),
             eleven: eleven::Eleven::nova(),
+            amazon: amazon::Amazon::nova(),
         },
     )?;
     ouvinte.set_nonblocking(true)?;

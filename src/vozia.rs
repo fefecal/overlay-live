@@ -597,7 +597,7 @@ fn encurtar_silencios(wav: &mut Vec<u8>) {
 }
 
 /// Toca a mesma gravação em outra velocidade, mudando só o cabeçalho.
-fn mudar_taxa(wav: &mut [u8], vezes: f64) {
+pub(crate) fn mudar_taxa(wav: &mut [u8], vezes: f64) {
     if (vezes - 1.0).abs() < 0.01 {
         return;
     }

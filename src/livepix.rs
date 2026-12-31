@@ -3,7 +3,7 @@
 //! num arquivo à parte, preso ao usuário do Windows, e nunca vai para as páginas.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -88,13 +88,16 @@ pub struct Conta {
     pub segredo: String,
 }
 
-fn arquivo(pasta: &Path) -> PathBuf {
-    pasta.join("livepix.json")
-}
+const ARQUIVO: &str = "livepix.json";
 
 impl Conta {
     pub fn ler(pasta: &Path) -> Option<Self> {
-        let guardada: Self = serde_json::from_slice(&std::fs::read(arquivo(pasta)).ok()?).ok()?;
+        Self::ler_de(pasta, ARQUIVO)
+    }
+
+    /// Outras contas da pessoa usam a mesma proteção, cada uma no seu arquivo.
+    pub fn ler_de(pasta: &Path, arquivo: &str) -> Option<Self> {
+        let guardada: Self = serde_json::from_slice(&std::fs::read(pasta.join(arquivo)).ok()?).ok()?;
         let segredo = cofre::abrir(&guardada.segredo)?;
         Some(Self {
             segredo,
@@ -103,24 +106,29 @@ impl Conta {
     }
 
     pub fn guardar(&self, pasta: &Path) -> Result<(), String> {
+        self.guardar_em(pasta, ARQUIVO)
+    }
+
+    pub fn guardar_em(&self, pasta: &Path, arquivo: &str) -> Result<(), String> {
+        let arquivo = pasta.join(arquivo);
         let falhou = |_| "não consegui guardar os códigos neste computador".to_owned();
         let protegida = Self {
             cliente: self.cliente.clone(),
             segredo: cofre::fechar(&self.segredo)
                 .ok_or("o Windows não deixou proteger o segredo, então ele não foi guardado")?,
         };
-        let novo = arquivo(pasta).with_extension("novo");
+        let novo = arquivo.with_extension("novo");
         std::fs::write(&novo, json!(protegida).to_string()).map_err(falhou)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&novo, std::fs::Permissions::from_mode(0o600));
         }
-        std::fs::rename(novo, arquivo(pasta)).map_err(falhou)
+        std::fs::rename(novo, arquivo).map_err(falhou)
     }
 
     pub fn apagar(pasta: &Path) {
-        let _ = std::fs::remove_file(arquivo(pasta));
+        let _ = std::fs::remove_file(pasta.join(ARQUIVO));
         esquecer_passe();
     }
 
@@ -402,6 +410,11 @@ struct Mensagem {
     amount: f64,
     #[serde(default)]
     currency: Option<String>,
+    /// A tarifa, em centavos, e se quem mandou somou ela ao pagamento.
+    #[serde(default)]
+    fee: Option<f64>,
+    #[serde(default)]
+    cover_fees: Option<bool>,
     #[serde(default)]
     flagged: Option<bool>,
     #[serde(default)]
@@ -617,7 +630,11 @@ fn evento(id: String, nome: Option<String>, de: De, centavos: f64, moeda: Option
 }
 
 fn de_mensagem(m: Mensagem) -> Evento {
-    let mut e = evento(m.id, m.username, De::Pix, m.amount, m.currency);
+    // Com a taxa coberta, o total cobrado traz ela junto: a pessoa quis mandar o resto.
+    let cobriu = m.cover_fees == Some(true);
+    let taxa = m.fee.filter(|t| cobriu && *t > 0.0 && *t < m.amount).unwrap_or(0.0);
+    let mut e = evento(m.id, m.username, De::Pix, m.amount - taxa, m.currency);
+    e.origem.cobriu_taxa = cobriu;
     if m.flagged != Some(true) {
         e.texto = m.message.unwrap_or_default().trim().to_owned();
     }
@@ -813,6 +830,19 @@ mod testes {
         assert_eq!(de_mensagem(x.clone()).texto, "oi");
         x.flagged = Some(true);
         assert_eq!(de_mensagem(x).texto, "");
+    }
+
+    #[test]
+    fn taxa_coberta_nao_conta_como_valor() {
+        let de = |dados: Value| de_mensagem(serde_json::from_value(dados).unwrap()).origem;
+        let o = de(json!({"id": "1", "amount": 1053, "fee": 53, "coverFees": true}));
+        assert_eq!((o.centavos, o.cobriu_taxa), (1_000, true));
+        let o = de(json!({"id": "2", "amount": 1000, "fee": 53, "coverFees": false}));
+        assert_eq!((o.centavos, o.cobriu_taxa), (1_000, false));
+        // Sem o tamanho da taxa, fica o total.
+        let o = de(json!({"id": "3", "amount": 1000, "coverFees": true}));
+        assert_eq!((o.centavos, o.cobriu_taxa), (1_000, true));
+        assert!(!de(json!({"id": "4", "amount": 1000})).cobriu_taxa);
     }
 
     #[test]

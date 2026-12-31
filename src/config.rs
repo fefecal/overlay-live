@@ -938,7 +938,11 @@ pub struct Livepix {
     pub mostra_valor: bool,
     /// O R$ junto do valor, e "reais" na voz.
     pub mostra_simbolo: bool,
+    pub fala_nome: bool,
     pub fala_valor: bool,
+    /// Diz `taxa` quando quem mandou pagou a taxa do Pix.
+    pub fala_taxa: bool,
+    pub taxa: String,
     pub mostra_mensagem: bool,
     pub fala_mensagem: bool,
     /// Quantas moedas cada real vale nas metas, nos rankings e na maratona.
@@ -973,7 +977,10 @@ impl Default for Livepix {
         Self {
             mostra_valor: true,
             mostra_simbolo: false,
+            fala_nome: true,
             fala_valor: false,
+            fala_taxa: true,
+            taxa: "e ainda cobriu a taxa".into(),
             mostra_mensagem: true,
             fala_mensagem: false,
             por_real: 10.0,

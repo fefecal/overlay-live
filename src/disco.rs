@@ -122,6 +122,18 @@ impl Disco {
         }
     }
 
+    pub fn conta_da_amazon(&self) -> Option<crate::livepix::Conta> {
+        crate::amazon::ler(&self.pasta)
+    }
+
+    pub fn guardar_conta_da_amazon(&self, conta: &crate::livepix::Conta) -> Result<(), String> {
+        conta.guardar_em(&self.pasta, crate::amazon::ARQUIVO)
+    }
+
+    pub fn esquecer_conta_da_amazon(&self) {
+        let _ = std::fs::remove_file(self.pasta.join(crate::amazon::ARQUIVO));
+    }
+
     pub fn conta_do_livepix(&self) -> Option<crate::livepix::Conta> {
         crate::livepix::Conta::ler(&self.pasta)
     }

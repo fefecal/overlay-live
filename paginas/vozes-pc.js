@@ -1,7 +1,8 @@
 /* As vozes que moram no computador: quais existem, o que falta baixar e onde se escolhe. Usado em Voz do chat, no catálogo e em Criar som.
    Voz.ia = { estado, mb, total, mensagem (as de IA), leves: {...}, rapida: {...} } */
 const LEVES = /^Sint[eé]tica /, IA = /^IA /;
-export const grupoDaVoz = x => x.conta || /^ElevenLabs /.test(x.nome) ? 'conta' : LEVES.test(x.nome) ? 'leves' : x.ia || IA.test(x.nome) ? 'ia' : /^pt/i.test(x.lingua || 'pt') ? 'windows' : 'outras';
+export const daAmazon = n => /^Amazon /.test(n || '');
+export const grupoDaVoz = x => daAmazon(x.nome) ? 'amazon' : x.conta || /^ElevenLabs /.test(x.nome) ? 'conta' : LEVES.test(x.nome) ? 'leves' : x.ia || IA.test(x.nome) ? 'ia' : /^pt/i.test(x.lingua || 'pt') ? 'windows' : 'outras';
 export const GRUPOS = [['leves', 'Sintetizadas', 'Leitura de computador, começam a falar quase na hora'], ['ia', 'Vozes de IA', 'As mais naturais das que rodam no computador'], ['windows', 'Do Windows', 'Já vêm no Windows, sem baixar nada'], ['outras', 'Do Windows, outras línguas', 'Leem português com sotaque']];
 const andando = s => !!s && ['baixando', 'preparando'].includes(s.estado);
 /* aoApagar(testa): antes de apagar, quem usa uma voz daquele grupo volta para a automática */

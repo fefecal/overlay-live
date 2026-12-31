@@ -156,11 +156,18 @@ impl Motor {
             De::Assinou | De::Renovou if !assinatura.is_empty() => assinatura.to_owned(),
             _ => frase.to_owned(),
         };
+        if !self.config.livepix.fala_nome {
+            frase = sem_o_nome(&frase);
+        }
         if e.valor.is_empty() {
             // A frase da pessoa pode citar o valor: some junto com o "de".
             frase = frase.replace(" de {valor}", "").replace("{valor}", "");
         } else if !frase.contains("{valor}") {
-            frase.push_str(" de {valor}");
+            encaixar(&mut frase, " de {valor}");
+        }
+        let taxa = self.config.livepix.taxa.trim();
+        if e.origem.cobriu_taxa && self.config.livepix.fala_taxa && !taxa.is_empty() {
+            encaixar(&mut frase, &format!(", {taxa}"));
         }
         if !self.config.livepix.fala_mensagem || e.texto.is_empty() {
             frase = sem_a_mensagem(&frase);
@@ -385,4 +392,24 @@ mod testes {
         assert_eq!(centavos_de(""), 0);
         assert_eq!(sem_simbolo("toma R$ 50 aí"), "toma 50 aí");
     }
+}
+
+/// Junta um pedaço ao fim da frase, antes do ponto e da mensagem da pessoa.
+fn encaixar(frase: &mut String, pedaco: &str) {
+    let ate = frase.find(". {comentario}").unwrap_or(frase.len());
+    let onde = frase[..ate].trim_end_matches([' ', '.', '!']).len();
+    frase.insert_str(onde, pedaco);
+}
+
+/// "Obrigado {nome} pelo {pix}" vira "Obrigado pelo {pix}"; quem abre a frase
+/// com o nome ouve "Alguém".
+fn sem_o_nome(frase: &str) -> String {
+    let frase = frase.trim();
+    let frase = match frase.strip_prefix("{nome}") {
+        Some(resto) if resto.starts_with(' ') => format!("Alguém{resto}"),
+        _ => frase.to_owned(),
+    };
+    let frase = frase.replace(", {nome}", "").replace(" {nome}", "").replace("{nome}", "");
+    let frase = frase.trim_start_matches([',', ' ', '!', '.']);
+    frase.to_owned()
 }

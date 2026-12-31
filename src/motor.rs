@@ -128,11 +128,12 @@ pub enum Parte {
     Mimos,
     Tikfinity,
     Eleven,
+    Amazon,
     Conta,
     Livepix,
 }
 
-pub const PARTES: [(Parte, &str); 38] = [
+pub const PARTES: [(Parte, &str); 39] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -169,6 +170,7 @@ pub const PARTES: [(Parte, &str); 38] = [
     (Parte::Mimos, "mimos"),
     (Parte::Tikfinity, "tikfinity"),
     (Parte::Eleven, "elevenlabs"),
+    (Parte::Amazon, "amazon"),
     (Parte::Conta, "conta"),
     (Parte::Livepix, "livepix"),
 ];
@@ -303,6 +305,7 @@ pub struct Motor {
     voicemod: voicemod::Situacao,
     tikfinity: tikfinity::Situacao,
     eleven: eleven::Situacao,
+    amazon: crate::amazon::Situacao,
     livepix: crate::livepix::Situacao,
     sujas: u64,
     saidas: Vec<Saida>,
@@ -481,6 +484,7 @@ impl Motor {
             Parte::Mimos => json!(self.config.mimos),
             Parte::Tikfinity => json!(self.tikfinity),
             Parte::Eleven => json!(self.eleven),
+            Parte::Amazon => json!(self.amazon),
             Parte::Livepix => json!(self.livepix),
             Parte::Agradecer => json!(self.sessao.agradecer),
             Parte::PorPresente => json!(self.sessao.presentes_vistos()),
@@ -682,6 +686,11 @@ impl Motor {
     pub fn voz_ia_mudou(&mut self, parte: vozia::Parte, situacao: vozia::Situacao) {
         *self.voz_ia.de(parte) = situacao;
         self.sujar(Parte::VozIa);
+    }
+
+    pub fn amazon_mudou(&mut self, situacao: crate::amazon::Situacao) {
+        self.amazon = situacao;
+        self.sujar(Parte::Amazon);
     }
 
     pub fn eleven_mudou(&mut self, situacao: eleven::Situacao) {
