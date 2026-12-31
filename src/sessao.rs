@@ -194,6 +194,11 @@ pub struct Sessao {
     /// Maratona parada guarda o que resta; rodando, a hora do fim.
     pub maratona_fim: Option<u64>,
     pub maratona_resta: Option<u64>,
+    /// Finalizada pela pessoa: o overlay continua no OBS, mas sai da tela.
+    pub maratona_fora: bool,
+    /// O overlay de música na mão da pessoa: `true` mostra sempre e `false`
+    /// esconde. Sem escolha, ele aparece e some sozinho.
+    pub musica_na_mao: Option<bool>,
     /// Segundos que as pessoas somaram, e quem mais somou.
     pub maratona_somado: i64,
     pub maratona_quem: Ranking,

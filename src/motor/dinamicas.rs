@@ -5,7 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use serde_json::{Value, json};
 
 use super::{Motor, Parte, mesmo_presente};
-use crate::config::{ContaDoLeilao, Enquete, Leilao, ModoBatalha, Roleta, Voto};
+use crate::config::{ContaDaBatalha, ContaDoLeilao, Enquete, Leilao, ModoBatalha, Roleta, Time, Voto};
 use crate::evento::{Evento, Resultado, Tipo};
 use crate::sessao::{Colocado, Ranking};
 
@@ -99,6 +99,8 @@ pub(super) struct Batalha {
     pub(super) vencedor: Option<i32>,
     campeao: Option<i32>,
     vitorias: HashMap<String, (Colocado, u32)>,
+    /// Por curtidas, o time que cada pessoa escolheu no chat.
+    escolheram: HashMap<String, usize>,
 }
 
 impl Batalha {
@@ -107,6 +109,27 @@ impl Batalha {
         match self.lados.get(lado) {
             Some(p) if !p.usuario.is_empty() => p.usuario.clone(),
             _ => lado.to_string(),
+        }
+    }
+
+    /// Quem mais apoia fica na tela, em dois lados.
+    fn apoiar(&mut self, e: &Evento, pontos: u64) {
+        self.rodada_atual.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
+        let antes = std::mem::take(&mut self.lados);
+        self.lados = self.rodada_atual.top.iter().take(2).cloned().collect();
+        // Na rodada nova, quem já estava fica na tela até outro passar.
+        for p in &antes {
+            if self.lados.len() < 2 && self.lados.iter().all(|l| l.usuario != p.usuario) {
+                self.lados.push(p.clone());
+            }
+        }
+        // Quem já está na tela não troca de lado.
+        let estava = |novo: usize, lado: usize| {
+            let pessoa = self.lados.get(novo).map(|p| &p.usuario);
+            pessoa.is_some() && pessoa == antes.get(lado).map(|p| &p.usuario)
+        };
+        if self.lados.len() == 2 && (estava(0, 1) || estava(1, 0)) {
+            self.lados.swap(0, 1);
         }
     }
 
@@ -244,6 +267,9 @@ impl Motor {
                 if !self.peca("maratona") {
                     return Err("ponha o overlay da maratona na tela primeiro".into());
                 }
+                if self.sessao.maratona_fora || self.resta_da_maratona(agora) == 0 {
+                    self.zerar_maratona();
+                }
                 let resta = self.resta_da_maratona(agora);
                 if self.sessao.maratona_fim.is_none() && resta > 0 {
                     self.sessao.maratona_fim = Some(agora + resta);
@@ -261,14 +287,16 @@ impl Motor {
                 };
                 self.sujar(Parte::Maratona);
             }
-            "maratona_zerar" => {
-                self.sessao.maratona_fim = None;
-                self.sessao.maratona_resta = None;
-                self.sessao.maratona_somado = 0;
-                self.sessao.maratona_quem = Ranking::default();
-                self.dinamicas.ultimo = None;
+            "maratona_zerar" => self.zerar_maratona(),
+            // O tempo e quem somou ficam guardados, para dar para desfazer.
+            "maratona_finalizar" => {
+                self.pausar_maratona(agora);
                 self.dinamicas.dobro_ate = 0;
-                self.dinamicas.sobra = 0.0;
+                self.sessao.maratona_fora = true;
+                self.maratona_mudou();
+            }
+            "maratona_mostrar" => {
+                self.sessao.maratona_fora = false;
                 self.maratona_mudou();
             }
             "enquete" => {
@@ -637,7 +665,7 @@ impl Motor {
     }
 
     fn batalha_presente(&mut self, e: &Evento, moedas: u64, agora: u64) {
-        if !self.dinamicas.batalha.ativa {
+        if !self.dinamicas.batalha.ativa || self.config.batalha.conta != ContaDaBatalha::Presentes {
             return;
         }
         let pontos = moedas * if self.em_dobro(agora) { 2 } else { 1 };
@@ -655,27 +683,51 @@ impl Motor {
             };
             lado.valor += pontos;
         } else {
-            let foto = e.foto.as_ref();
-            b.rodada_atual.somar(&e.usuario, &e.nome, foto, pontos);
-            let antes = std::mem::take(&mut b.lados);
-            b.lados = b.rodada_atual.top.iter().take(2).cloned().collect();
-            // Na rodada nova, quem já estava fica na tela até outro passar.
-            for p in &antes {
-                if b.lados.len() < 2 && b.lados.iter().all(|l| l.usuario != p.usuario) {
-                    b.lados.push(p.clone());
-                }
-            }
-            // Quem já está na tela não troca de lado.
-            let estava = |novo: usize, lado: usize| {
-                let pessoa = b.lados.get(novo).map(|p| &p.usuario);
-                pessoa.is_some() && pessoa == antes.get(lado).map(|p| &p.usuario)
-            };
-            if b.lados.len() == 2 && (estava(0, 1) || estava(1, 0)) {
-                b.lados.swap(0, 1);
-            }
+            b.apoiar(e, pontos);
         }
         b.geral.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
         self.sujar(Parte::Batalha);
+    }
+
+    /// Na batalha por curtidas cada curtida vale um ponto.
+    pub(super) fn batalha_curtidas(&mut self, e: &Evento, agora: u64) {
+        let config = &self.config.batalha;
+        if !self.dinamicas.batalha.ativa || config.conta != ContaDaBatalha::Curtidas {
+            return;
+        }
+        let pontos = u64::from(e.soma) * if self.em_dobro(agora) { 2 } else { 1 };
+        let b = &mut self.dinamicas.batalha;
+        if config.modo == ModoBatalha::Times {
+            let lado = b.escolheram.get(&e.usuario).copied();
+            let Some(lado) = lado.and_then(|i| b.lados.get_mut(i)) else {
+                return;
+            };
+            lado.valor += pontos;
+        } else {
+            b.apoiar(e, pontos);
+        }
+        b.geral.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
+        self.sujar(Parte::Batalha);
+    }
+
+    /// `true` se o comentário escolhia um time da batalha por curtidas. Vale o
+    /// nome, a palavra ou o número do time, e dá para mudar de lado.
+    pub(super) fn escolher_time(&mut self, usuario: &str, texto: &str) -> bool {
+        let config = &self.config.batalha;
+        let b = &mut self.dinamicas.batalha;
+        let vale = b.ativa || b.proxima.is_some();
+        if !vale || config.conta != ContaDaBatalha::Curtidas || config.modo != ModoBatalha::Times {
+            return false;
+        }
+        let times = &config.times[..config.times.len().min(b.lados.len())];
+        let numero = texto.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+        let numero = numero.filter(|&i| i < times.len());
+        let igual = |t: &Time| [&t.palavra, &t.nome].iter().any(|p| p.trim().to_lowercase() == texto);
+        let Some(i) = numero.or_else(|| times.iter().position(igual)) else {
+            return false;
+        };
+        b.escolheram.insert(usuario.to_owned(), i);
+        true
     }
 
     fn terminar_rodada(&mut self, acabar: bool, agora: u64) {
@@ -757,26 +809,36 @@ impl Motor {
         let lado = |i: usize| {
             let p = b.lados.get(i);
             let mut v = json!({
-                "nome": p.map_or("", |p| &p.nome), "foto": p.and_then(|p| p.foto.as_ref()),
+                "id": b.chave(i), "nome": p.map_or("", |p| &p.nome), "foto": p.and_then(|p| p.foto.as_ref()),
                 "pontos": p.map_or(0, |p| p.valor), "vitorias_agora": b.vitorias(i),
                 "vitorias": p.and_then(|p| self.sessao.vitorias.get(&p.usuario)),
             });
             if let Some(t) = config.times.get(i).filter(|_| times) {
                 v["nome"] = json!(t.nome);
-                v["presente"] = json!(t.presentes.first());
-                v["presentes"] = json!(t.presentes);
+                if config.conta == ContaDaBatalha::Presentes {
+                    v["presente"] = json!(t.presentes.first());
+                    v["presentes"] = json!(t.presentes);
+                } else {
+                    v["palavra"] = json!(t.chamada());
+                }
             }
             v["cor"] = json!(config.times.get(i).map(|t| &t.cor));
             v
         };
         let quantos = if times { config.times.len() } else { 2 };
+        // Quem está logo atrás dos dois na tela, e pode tomar o lugar de um deles.
+        let espera = |c: &&Colocado| !times && b.lados.iter().all(|l| l.usuario != c.usuario);
+        let fila = b.rodada_atual.top.iter().filter(espera).take(2).map(|c| {
+            json!({"id": c.usuario, "nome": c.nome, "foto": c.foto, "pontos": c.valor})
+        });
         let destaque = b.geral.top.first();
         json!({
-            "modo": config.modo, "segundos": config.segundos, "ativa": b.ativa,
+            "modo": config.modo, "conta": config.conta, "segundos": config.segundos, "ativa": b.ativa,
             "inicio": b.inicio, "fim": b.fim, "vencedor": b.vencedor, "campeao": b.campeao,
             "rodada": b.rodada, "rodadas": config.rodadas.max(1), "proxima": b.proxima,
             "em_dobro": self.em_dobro(agora), "desempatando": b.desempatando,
             "times": (0..quantos).map(lado).collect::<Vec<_>>(),
+            "fila": fila.collect::<Vec<_>>(),
             "destaque": destaque.map(|d| json!({
                 "nome": d.nome, "foto": d.foto, "pontos": d.valor,
             })),
@@ -784,6 +846,18 @@ impl Motor {
     }
 
     // ---- maratona ----
+
+    fn zerar_maratona(&mut self) {
+        self.sessao.maratona_fim = None;
+        self.sessao.maratona_resta = None;
+        self.sessao.maratona_fora = false;
+        self.sessao.maratona_somado = 0;
+        self.sessao.maratona_quem = Ranking::default();
+        self.dinamicas.ultimo = None;
+        self.dinamicas.dobro_ate = 0;
+        self.dinamicas.sobra = 0.0;
+        self.maratona_mudou();
+    }
 
     fn maratona_mudou(&mut self) {
         self.salvar_sessao = true;
@@ -856,7 +930,7 @@ impl Motor {
         let quem = quem.map(|c| json!({"nome": c.nome, "foto": c.foto, "segundos": c.valor}));
         json!({
             "ligada": self.peca("maratona"), "titulo": config.titulo,
-            "rodando": fim.is_some(), "fim": fim,
+            "rodando": fim.is_some(), "fim": fim, "fora": self.sessao.maratona_fora,
             "restante": self.resta_da_maratona(agora) / 1_000,
             "dobro_ate": self.dinamicas.dobro_ate, "somado": self.sessao.maratona_somado,
             "quem": quem.collect::<Vec<_>>(),
@@ -965,11 +1039,15 @@ impl Motor {
         let e = &self.dinamicas.enquete;
         let mut overlays = self.config.overlays.iter();
         let dela = overlays.find(|o| o.tipo == "enquete" && !o.solto);
-        let fica = dela.map(|o| o.opcoes.get("fica").and_then(Value::as_u64).unwrap_or(20));
+        // Quem não some sozinha fica até a pessoa tirar.
+        let fica = dela.map(|o| match o.opcoes.get("some").and_then(Value::as_bool) {
+            Some(false) => u64::MAX,
+            _ => o.opcoes.get("fica").and_then(Value::as_u64).unwrap_or(20),
+        });
         !e.ativa
             && !e.fora
             && !e.votos.is_empty()
-            && fica.is_some_and(|s| agora < e.fim + s * 1_000)
+            && fica.is_some_and(|s| agora < e.fim.saturating_add(s.saturating_mul(1_000)))
     }
 
     pub(super) fn parte_enquete(&self) -> Value {

@@ -42,6 +42,13 @@ export function encherAos(e, de, ate, tempo, op = {}) {
 export const num = n => Math.round(n || 0).toLocaleString('pt-BR');
 export const curto = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.0', '').replace('.', ',') + ' mil' : num(n);
 export const relogio = s => { s = Math.max(0, Math.ceil(s)); const p = n => String(n).padStart(2, '0'), H = s / 3600 | 0; return (H ? H + ':' + p((s / 60 | 0) % 60) : (s / 60 | 0)) + ':' + p(s % 60); };
+/* aparece e some com calma, sem sair do OBS. Devolve se a peça está à vista */
+export const aVista = (n, sim) => {
+  if (sim) { if (n._indo) { n._indo.cancel(); n._indo = null; n.hidden = true; } if (n.hidden && n._pronta) n.animate([{ opacity: 0, translate: '0 24px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' }); n.hidden = false; }
+  else if (!n._pronta) n.hidden = true;
+  else if (!n.hidden && !n._indo) { const a = n._indo = n.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 24px' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }); a.onfinish = () => { if (n._indo !== a) return; n._indo = null; n.hidden = true; a.cancel(); }; }
+  n._pronta = true; return !!sim;
+};
 export const txt = (raiz, q, s) => { const e = raiz.querySelector(q); s = String(s ?? ''); if (e && e.textContent !== s) e.textContent = s; };
 export const imagem = (src, cls) => { const i = h('img.' + cls, { alt: '', decoding: 'async', draggable: false }); i.onerror = () => i.remove(); i.src = src; return i; };
 export function foto(nome, url) { return h('span.foto', null, h('span.inicial', null, [...(nome || '?').replace(/^[@_.\s]+/, '')][0]?.toUpperCase() || '?'), url && imagem(url, 'rosto')); }

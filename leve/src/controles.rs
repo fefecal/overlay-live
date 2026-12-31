@@ -30,6 +30,7 @@ fn icone_de(id: &str) -> &'static str {
         "batalha" => "batalha",
         "leilao" => "estrela",
         "jogo" => "jogos",
+        "musica" => "musica",
         _ => "relogio",
     }
 }
@@ -37,7 +38,7 @@ fn icone_de(id: &str) -> &'static str {
 /// O que encerra vai em vermelho.
 fn jeito_de(acao: &str) -> Jeito {
     match acao {
-        "enquete_fim" | "enquete_tirar" | "batalha_fim" | "leilao_fim" | "jogo_parar" => Jeito::Perigo,
+        "enquete_fim" | "enquete_tirar" | "maratona_finalizar" | "batalha_fim" | "leilao_fim" | "jogo_parar" => Jeito::Perigo,
         _ => Jeito::Comum,
     }
 }

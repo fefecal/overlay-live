@@ -2,7 +2,7 @@ import { h, num, relogio } from './peca.js';
 import { Dinamicas, Obs, Voz } from './fonte.js';
 import { JOGOS } from './jogos.js';
 /* a enquete já encerrada que o overlay ainda mostra */
-export const enqueteParada = (q, meus) => { const o = meus.find(x => x.tipo === 'enquete' && !x.solto); return !!o && !!q && !q.ativa && !q.fora && !!q.opcoes?.length && Date.now() < (q.fim || 0) + (o.opcoes?.fica ?? 20) * 1e3; };
+export const enqueteParada = (q, meus) => { const o = meus.find(x => x.tipo === 'enquete' && !x.solto); return !!o && !!q && !q.ativa && !q.fora && !!q.opcoes?.length && (o.opcoes?.some === false || Date.now() < (q.fim || 0) + (o.opcoes?.fica ?? 20) * 1e3); };
 /* Os controles do Ao vivo: soltar dinâmicas e jogos com um toque, ligar overlays, mexer no OBS e falar uma frase.
    Aqui só entra o que se usa durante a live. Regras, preços e testes ficam na página de cada coisa. */
 export function criarControles(k) {
@@ -15,29 +15,32 @@ export function criarControles(k) {
   /* ---------- Soltar ---------- */
   let aberto = '';
   function soltar() {
-    const grade = h('div.av-soltar'), escolha = h('div.av-escolha', { hidden: true }), PARTES = ['chuva', 'roletas', 'enquete', 'batalha', 'leilao', 'jogo', 'maratona', 'comandos', 'pontos'];
+    const grade = h('div.av-soltar'), escolha = h('div.av-escolha', { hidden: true }), PARTES = ['chuva', 'roletas', 'enquete', 'batalha', 'leilao', 'jogo', 'maratona', 'musica', 'comandos', 'pontos'];
     const faz = (nome, dados, tipo, dito) => () => { D.acao(nome, dados); if (tipo) naTela(tipo, dito); aberto = ''; pinta(); };
     const op = (nome, f, parar) => h('button.bt' + (parar ? '.pare' : ''), { type: 'button', onclick: f }, nome);
+    const tem = tipo => meus().some(o => o.tipo === tipo && !o.solto), tela = () => D.agora('musica')?.tela || 'sozinha', JEITOS = { sozinha: ['Aparecer sozinha', 'Automática'], mostrar: ['Mostrar sempre', 'Sempre'], esconder: ['Esconder', 'Escondida'] };
     const ITENS = {
       chuva: { nome: 'Chuva', icone: 'pontos', no: () => { const u = D.agora('chuva') || {}; return u.ativa && `${seg(u.fim)}, ${(u.pegaram || []).length}/${u.vagas}`; }, sub: () => { const p = D.ler('pontos'); return `${num(p.chuva.pontos)} ${p.nome}`; },
         toca() { const p = D.ler('pontos'); if (!p.ligado) return avisar('Os pontos estão desligados. Ligue em Pontos e níveis.'); if (!D.ler('comandos').some(c => c.ligado && c.faz === 'pegar')) return avisar('Ligue o comando de pegar na página Comandos.'); D.acao('chuva'); naTela('chuva', 'A chuva'); } },
       roleta: { nome: 'Roleta', icone: 'roleta', lista: () => D.ler('roletas').filter(r => r.ligada).map(r => [r.nome, faz('roleta', { roleta: r.id }, 'roleta', 'A roleta')]), vazio: 'Crie uma roleta primeiro.' },
       enquete: { nome: 'Enquete', icone: 'enquete', no: () => { const q = D.agora('enquete') || {}; return q.ativa ? q.fim ? seg(q.fim) : 'No ar' : enqueteParada(q, meus()) && 'Tirar da tela'; },
-        parada: () => enqueteParada(D.agora('enquete'), meus()) && 'enquete_tirar', lista: () => D.ler('enquetes').map(q => [q.pergunta, faz('enquete', { id: q.id }, 'enquete', 'A enquete')]), vazio: 'Crie uma enquete primeiro.', get fim() { return D.agora('enquete')?.ativa ? ['Encerrar a enquete', 'enquete_fim'] : ['Tirar a enquete da tela', 'enquete_tirar']; } },
+        parada: () => enqueteParada(D.agora('enquete'), meus()) && 'enquete_tirar', lista: () => D.ler('enquetes').map(q => [q.pergunta, faz('enquete', { id: q.id }, 'enquete', 'A enquete')]), vazio: 'Crie uma enquete primeiro.', extra: () => D.agora('enquete')?.ativa && [op('Encerrar e tirar da tela', faz('enquete_tirar'))], get fim() { return D.agora('enquete')?.ativa ? ['Encerrar a enquete', 'enquete_fim'] : ['Tirar a enquete da tela', 'enquete_tirar']; } },
       batalha: { nome: 'Batalha', icone: 'batalha', no: () => { const b = D.agora('batalha') || {}; return b.ativa && seg(b.fim); }, lista: () => [['Começar', faz('batalha', undefined, 'batalha', 'A batalha')]], fim: ['Encerrar a batalha', 'batalha_fim'] },
       leilao: { nome: 'Leilão', icone: 'estrela', no: () => { const l = D.agora('leilao') || {}; return l.ativo && seg(l.fim); }, sub: () => D.ler('leilao').item, lista: () => [['Abrir', faz('leilao', undefined, 'leilao', 'O leilão')]], fim: ['Bater o martelo', 'leilao_fim'] },
       jogo: { nome: 'Jogo', icone: 'jogos', no: () => { const j = D.agora('jogo') || {}; return ['entrada', 'vale'].includes(j.fase) && JOGOS[j.qual]?.[0]; }, lista: () => Object.entries(JOGOS).map(([id, [n]]) => [n, faz('jogo_abrir', { qual: id }, id, n)]), extra: () => D.agora('jogo')?.fase === 'entrada' && [op('Dar a largada', faz('jogo_comecar'))], fim: ['Parar o jogo', 'jogo_parar'] },
-      maratona: { nome: 'Maratona', icone: 'relogio', no: () => { const m = D.agora('maratona') || {}; return m.rodando && seg(m.fim); }, lista: () => [['Começar o relógio', faz('maratona_iniciar', undefined, 'maratona', 'A maratona')]],
+      maratona: { nome: 'Maratona', icone: 'relogio', no: () => { const m = D.agora('maratona') || {}; return m.rodando && seg(m.fim); }, sub: () => { const m = D.agora('maratona') || {}; return m.fora ? 'Fora da tela' : ''; }, fim: ['Finalizar e tirar da tela', 'maratona_finalizar'],
+        lista: () => { const comeca = n => [n, faz('maratona_iniciar', undefined, 'maratona', 'A maratona')]; return D.agora('maratona')?.fora ? [comeca('Começar de novo'), ['Voltar para a tela', faz('maratona_mostrar')]] : [comeca('Começar o relógio'), tem('maratona') && ['Finalizar e tirar da tela', faz('maratona_finalizar'), true]].filter(Boolean); },
         extra: () => { const dobro = (D.agora('maratona').dobro_ate || 0) > Date.now(); return [op('−5 min', () => D.acao('maratona_somar', { segundos: -300 })), op('+5 min', () => D.acao('maratona_somar', { segundos: 300 })), dobro ? op('Tirar o dobro', faz('maratona_dobro', { segundos: 0 })) : op('Dobro por 5 min', faz('maratona_dobro', { segundos: 300 })), op('Pausar', faz('maratona_pausar'))]; } },
+      musica: { nome: 'Música', icone: 'musica', se: () => tem('musica'), sub: () => JEITOS[tela()][1], lista: () => Object.entries(JEITOS).filter(([k]) => k !== tela()).map(([k, [n]]) => [n, faz('musica_tela', { como: k })]) },
     };
     const bts = Object.entries(ITENS).map(([id, x]) => { const s = h('small'), b = h('button', { type: 'button', 'data-i': id, onclick: () => { const no = x.no?.(), tira = x.parada?.(); if (tira) return faz(tira)(); if (no && id === 'chuva') return; if (!no) { if (x.toca) return x.toca(), pinta(); const l = x.lista(); if (!l.length) return avisar(x.vazio); if (l.length === 1) return l[0][1](); } aberto = aberto === id ? '' : id; pinta(); } }, ic(x.icone), h('span', null, h('b', null, x.nome), s)); return { id, x, b, s }; });
     grade.append(...bts.flatMap(y => y.b), escolha);
     const pinta = () => {
-      for (const { id, x, b, s } of bts) { const no = x.no?.() || '', t = no || x.sub?.() || ''; if (s.textContent !== t) s.textContent = t; s.hidden = !t; b.classList.toggle('no-ar', !!no); if (x.toca) b.disabled = !!no; else b.setAttribute('aria-expanded', aberto === id); }
+      for (const { id, x, b, s } of bts) { if (x.se) b.hidden = !x.se(); const no = x.no?.() || '', t = no || x.sub?.() || ''; if (s.textContent !== t) s.textContent = t; s.hidden = !t; b.classList.toggle('no-ar', !!no); if (x.toca) b.disabled = !!no; else b.setAttribute('aria-expanded', aberto === id); }
       const x = ITENS[aberto], no = !!x?.no?.(), l = x ? no ? null : x.lista() : []; escolha.hidden = !x; if (!x) { escolha._k = ''; return; }
       /* a escolha abre logo abaixo da linha do botão tocado */
       const i = bts.findIndex(y => y.id === aberto), alvo = bts[Math.min(bts.length - 1, i | 1)].b; if (alvo.nextSibling !== escolha) alvo.after(escolha);
-      seMudou(escolha, JSON.stringify([aberto, no, no && x.fim?.[1], l?.map(y => y[0]), no && aberto === 'jogo' && D.agora('jogo').fase, no && aberto === 'maratona' && (D.agora('maratona').dobro_ate || 0) > Date.now()]), () => no ? [...(x.extra?.() || []), x.fim && op(x.fim[0], faz(x.fim[1]), true)] : l.map(([n, f]) => op(n, f)));
+      seMudou(escolha, JSON.stringify([aberto, no, no && x.fim?.[1], l?.map(y => y[0]), no && aberto === 'jogo' && D.agora('jogo').fase, no && aberto === 'maratona' && (D.agora('maratona').dobro_ate || 0) > Date.now()]), () => no ? [...(x.extra?.() || []), x.fim && op(x.fim[0], faz(x.fim[1]), true)] : l.map(([n, f, fim]) => op(n, f, fim)));
     };
     return vivo(f => D.escutar(PARTES, f), grade, pinta, 500);
   }

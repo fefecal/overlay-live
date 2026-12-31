@@ -546,7 +546,7 @@ impl Motor {
     pub fn sala(&mut self, sala: &str, agora: u64) {
         if self.sessao.sala != sala {
             self.guardar_live();
-            let resta = self.sessao.maratona_resta;
+            let (resta, fora) = (self.sessao.maratona_resta, self.sessao.maratona_fora);
             let cena = std::mem::take(&mut self.sessao.cena);
             let zera = self.config.local.zerar_a_cada_live;
             let seguir = (!zera).then(|| {
@@ -566,6 +566,7 @@ impl Motor {
                 sala: sala.to_owned(),
                 inicio: agora,
                 maratona_resta: resta,
+                maratona_fora: fora,
                 cena,
                 ..Default::default()
             };
@@ -1202,6 +1203,9 @@ impl Motor {
             self.pontos_das_curtidas(&e, agora);
         }
         self.jogo_curtidas(&e, agora);
+        if !e.teste {
+            self.batalha_curtidas(&e, agora);
+        }
         // No teste, a quantidade escolhida vale como o total da live.
         let (de, ate) = if e.teste {
             (0, e.soma.into())
@@ -1342,7 +1346,10 @@ impl Motor {
     fn comentario(&mut self, e: &Evento, livre: bool, agora: u64) {
         let texto = e.texto.trim();
         let baixo = texto.to_lowercase();
-        if self.jogo_comentario(e, agora) || self.votar(&e.usuario, &baixo) {
+        if self.jogo_comentario(e, agora)
+            || self.votar(&e.usuario, &baixo)
+            || self.escolher_time(&e.usuario, &baixo)
+        {
             return;
         }
         if self.comando_do_chat(e, agora) {

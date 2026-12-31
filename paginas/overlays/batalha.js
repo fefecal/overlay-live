@@ -6,7 +6,7 @@ const CORES = ['#ff3b5c', '#2f80ff', '#ffc02e', '#2fc98a'], T = { cabo: q => [90
 const quantos = c => c.estado.batalha?.times?.length || 2, corDe = (o, t, i) => t.cor || [o.esq, o.dir][i] || CORES[i];
 export default {
   enxuto: true, novo: { caixa_t: false },
-  nome: 'Batalha', grupo: 'Dinâmicas', tamanho: c => T[c.o.formato](quantos(c)), usa: ['batalha', 'toca'], resumo: 'De dois a quatro lados disputam por presentes, em rodadas, com pontos em dobro no fim.',
+  nome: 'Batalha', grupo: 'Dinâmicas', tamanho: c => T[c.o.formato](quantos(c)), usa: ['batalha', 'toca'], resumo: 'De dois a quatro lados disputam por presentes ou curtidas, em rodadas, com pontos em dobro no fim.',
   estilos: estilos(), testes: ['Presente na batalha', 'Pontos em dobro', 'Alguém vence'],
   opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['cabo', 'Cabo de guerra'], ['torres', 'Torres'], ['fita', 'Faixa fina']], padrao: 'cabo', refaz: true }, { id: 'esq', nome: 'Cor da esquerda', tipo: 'cor', padrao: '#ff3b5c' }, { id: 'dir', nome: 'Cor da direita', tipo: 'cor', padrao: '#2f80ff' }, { id: 'destaque', nome: 'Mostrar quem mais ajudou', tipo: 'liga', padrao: true }, { id: 'sempre', nome: 'Ficar na tela sem batalha', tipo: 'liga', padrao: false }, { id: 'som', nome: 'Sons da batalha', tipo: 'liga', padrao: true }],
   criar(c) { const n = h('div.batalha.f-' + c.o.formato, null, h('div.corpo'), h('div.dobro', { hidden: true }, h('b', null, 'Valendo o dobro')), h('div.grito', { hidden: true }, h('span.cara'), h('small'), h('b'))); n._p = []; return n; },
@@ -25,7 +25,7 @@ export default {
       const m = l.querySelector('.manda'), outros = p.presentes?.slice(1, 4) || [], mk = outros.join(); if (m._k !== mk) { m._k = mk; m.replaceChildren(...outros.map(x => estado.catalogo?.find(y => y.nome === x)?.imagem).filter(Boolean).map(x => imagem(x, 'mini'))); }
       l.classList.toggle('venceu', fim && b.vencedor === i); l.classList.toggle('perdeu', fim && b.vencedor >= 0 && b.vencedor !== i); l.classList.toggle('na-frente', !fim && s > 0 && p.pontos === maior); if (era != null && p.pontos > era) this.golpe(n, c, i, p.pontos - era, cor); n._p[i] = p.pontos;
     });
-    const aj = b.destaque && o.destaque ? `Quem mais ajudou: ${b.destaque.nome}, ${num(b.destaque.pontos)}` : ''; txt(n, '.ajuda', aj); txt(n, '.rod', b.desempatando ? 'Desempate' : b.rodadas > 1 ? `Rodada ${b.rodada}` : '');
+    const aj = b.destaque && o.destaque && !(b.ativa && t[0]?.palavra && Date.now() / 7e3 & 1) ? `Quem mais ajudou: ${b.destaque.nome}, ${num(b.destaque.pontos)}` : t[0]?.palavra ? `Comente ${t.map(x => x.palavra).join(' ou ')} e curta a tela` : ''; txt(n, '.ajuda', aj); txt(n, '.rod', b.desempatando ? 'Desempate' : b.rodadas > 1 ? `Rodada ${b.rodada}` : '');
     const D = n.querySelector('.dobro'); if (D.hidden === !!b.em_dobro) { D.hidden = !b.em_dobro; if (b.em_dobro) { D.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: .6 }, { transform: 'none' }], 480); n._t.anel(M + w / 2, M + a / 2, 420, o.cor, 20, .8); n._t.rodar(); soar(c, S => S.impacto(2)); } } n.classList.toggle('em-dobro', !!b.em_dobro);
     if (n._venceu !== b.vencedor) { n._venceu = b.vencedor; if (b.vencedor != null) this.fim(n, c, b); else n.querySelector('.grito').hidden = true; } this.segundo(n, c);
   },

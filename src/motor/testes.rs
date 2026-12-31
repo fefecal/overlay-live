@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{ModoBatalha, Tamanho};
+use crate::config::{ContaDaBatalha, ModoBatalha, Tamanho};
 
 /// Regras pensadas para os testes, com uma reserva e uma de presente grande.
 fn motor() -> Motor {
@@ -197,6 +197,76 @@ fn batalha_soma_so_o_que_entrou_e_trata_empate() {
     let pontos: Vec<_> = m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect();
     assert_eq!(pontos, [5, 5]);
     assert_eq!(m.dinamicas.batalha.vencedor, Some(-1));
+}
+
+#[test]
+fn batalha_por_curtidas_conta_so_curtidas() {
+    let curtiu = |quem: &str, quantas| Evento { quantidade: quantas, ..de(Tipo::Curtidas, quem, "") };
+    let mut m = motor();
+    m.config.batalha.conta = ContaDaBatalha::Curtidas;
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    m.evento(presente("a", "Rose", 5, 100, true), 1);
+    for (quem, quantas) in [("a", 15), ("b", 40), ("c", 20), ("a", 15)] {
+        m.evento(curtiu(quem, quantas), 2);
+    }
+    let v = m.parte_batalha(3);
+    assert_eq!((v["conta"].clone(), v["times"][0]["pontos"].clone()), (json!("curtidas"), json!(30)));
+    assert_eq!(v["times"][1]["pontos"], 40);
+    assert_eq!(v["destaque"]["pontos"], 40);
+    m.acao("batalha_fim", &Value::Null, 4).unwrap();
+
+    let config = &mut m.config.batalha;
+    (config.modo, config.rodadas, config.dobro) = (ModoBatalha::Times, 3, 0);
+    config.times[1].palavra = "Fogo".into();
+    let nome = config.times[0].nome.clone();
+    m.acao("batalha", &Value::Null, 10_000).unwrap();
+    m.evento(curtiu("a", 15), 10_001);
+    for (quem, texto) in [("a", nome.as_str()), ("b", "fogo"), ("c", "2"), ("d", "3")] {
+        m.evento(de(Tipo::Comentario, quem, texto), 10_002);
+    }
+    for quem in ["a", "b", "c", "d"] {
+        m.evento(curtiu(quem, 10), 10_003);
+    }
+    let pontos = |m: &Motor| -> Vec<_> { m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect() };
+    assert_eq!(pontos(&m), [10, 20]);
+    let v = m.parte_batalha(10_003);
+    assert_eq!((v["times"][1]["palavra"].clone(), v["times"][1]["presentes"].clone()), (json!("Fogo"), Value::Null));
+    // Na rodada seguinte ninguém precisa escolher de novo.
+    let fim = v["fim"].as_u64().unwrap();
+    m.tique(fim);
+    let volta = m.parte_batalha(fim)["proxima"].as_u64().unwrap();
+    m.tique(volta);
+    m.evento(curtiu("b", 7), volta + 1);
+    assert_eq!(pontos(&m), [0, 7]);
+}
+
+#[test]
+fn maratona_finalizada_sai_da_tela_e_da_para_voltar() {
+    let mut m = motor();
+    m.config.cena["pecas"]["maratona"]["ligada"] = json!(true);
+    m.config.maratona.inicial = 60;
+    m.acao("maratona_iniciar", &Value::Null, 0).unwrap();
+    m.acao("maratona_finalizar", &Value::Null, 10_000).unwrap();
+    m.evento(presente("a", "Rose", 5, 100, true), 11_000);
+    let v = m.parte_maratona(12_000);
+    assert_eq!((v["fora"].clone(), v["rodando"].clone()), (json!(true), json!(false)));
+    assert_eq!(m.resta_da_maratona(12_000), 50_000);
+    m.acao("maratona_mostrar", &Value::Null, 12_000).unwrap();
+    assert_eq!(m.parte_maratona(12_000)["fora"], false);
+    m.acao("maratona_finalizar", &Value::Null, 13_000).unwrap();
+    m.acao("maratona_iniciar", &Value::Null, 20_000).unwrap();
+    assert_eq!(m.resta_da_maratona(20_000), 60_000);
+    assert_eq!(m.parte_maratona(20_000)["fora"], false);
+}
+
+#[test]
+fn overlay_de_musica_obedece_ao_botao() {
+    let mut m = motor();
+    assert_eq!(m.parte_musica()["tela"], "sozinha");
+    for como in ["esconder", "mostrar", "sozinha"] {
+        m.acao("musica_tela", &json!({"como": como}), 0).unwrap();
+        assert_eq!(m.parte_musica()["tela"], como);
+    }
 }
 
 #[test]
@@ -638,6 +708,12 @@ fn batalha_de_apoiadores_mostra_os_dois_maiores_da_rodada() {
     m.evento(de_quem("b", "b2", 90), 2);
     let valores: Vec<_> = m.dinamicas.batalha.lados.iter().map(|p| p.valor).collect();
     assert_eq!(valores, [20, 140]);
+    // Quem está atrás espera na fila e, passando do segundo, entra no lugar dele com os pontos que já tinha.
+    assert_eq!(m.parte_batalha(2)["fila"][0]["id"], "a");
+    m.evento(de_quem("a", "a2", 30), 2);
+    let v = m.parte_batalha(2);
+    assert_eq!((v["times"][0]["id"].clone(), v["times"][0]["pontos"].clone()), (json!("a"), json!(35)));
+    assert_eq!((v["times"][1]["id"].clone(), v["fila"][0]["id"].clone()), (json!("b"), json!("c")));
     m.acao("batalha_fim", &Value::Null, 3).unwrap();
     // Encerrada antes da hora, o fim passa a ser agora.
     assert_eq!(m.dinamicas.batalha.fim, 3);

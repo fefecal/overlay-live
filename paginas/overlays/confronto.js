@@ -2,6 +2,7 @@ import { h, curto, num, txt, trocarFoto, relogio, imagem, acharPresente } from '
 import { estilos } from '../familias.js';
 import { Tela, R, lim, vai, sai3, luz } from '../emocao.js';
 import { soar } from '../jogada.js';
+import { luta } from '../luta.js';
 /* Confronto: duas chapas frente a frente num corredor em perspectiva. A energia das duas se choca no meio, e quem pontua empurra a outra.
    Lê os mesmos dados da Batalha. Tudo em 2D: as chapas são CSS 3D, a energia é uma tela só, a 30 quadros por segundo. */
 const W = 900, A = 330, X = 100, Y = 90, FX = 450, FY = 112, CY = 188, CORES = ['#ff3b4e', '#2f86ff', '#ffc02e', '#2fc98a'], VAZIO = { times: [] };
@@ -32,21 +33,28 @@ function rachar(L, forca, cor) {
   g.save(); g.beginPath(); g.roundRect(0, 0, 220, 220, 24); g.clip(); /* recorte aqui, e não em CSS: máscara em camada que se move pesava metade da peça */
   risca('#05070b', 2.6, .8); risca(cor, 1.5, .95); risca('#ffffff', .6, .9); g.globalAlpha = .85; const s = 26 + forca * 46; g.globalCompositeOperation = 'lighter'; g.drawImage(luz(cor), x - s / 2, y - s / 2, s, s); g.restore();
 }
+/* escreve; o nome encolhe até caber na etiqueta, e mede de novo porque a página e a letra podem chegar depois */
+const poe = (e, t) => { if (e.textContent !== t) { e.textContent = t; e.style.fontSize = ''; } };
+const cabe = n => n.querySelectorAll('.nome,.chama').forEach(e => { if (e.clientWidth && e.scrollWidth > e.clientWidth) e.style.fontSize = Math.max(10, parseFloat(getComputedStyle(e).fontSize) * (e.clientWidth - 28) / (e.scrollWidth - 26)) + 'px'; });
+const caber = n => { cabe(n); requestAnimationFrame(() => cabe(n)); document.fonts?.ready.then(() => cabe(n)); };
 const lado = () => ({ v: 0, c: 0, mostra: 0, /* v: o que o motor contou; c: o que já chegou na chapa */ soma: 0, dx: 0, vx: 0, rec: 0, vr: 0, luz: 0, racha: 0, queda: 0, vq: 0, ent: 0, sede: 0 });
 
+const outro = c => c.o.formato === 'fliperama';
 export default {
   nome: 'Confronto', grupo: 'Dinâmicas', tamanho: [W, A], usa: ['batalha', 'toca'], resumo: 'A batalha em perspectiva: a energia dos dois se choca no meio, cada ponto é uma pancada e os segundos finais apertam.',
   estilos: estilos(), testes: ['Presente', 'Presente grande', 'Curtidas', 'Virada', 'Últimos 10 segundos', 'Alguém vence'],
-  opcoes: [{ id: 'esq', nome: 'Cor da esquerda', tipo: 'cor', padrao: CORES[0] }, { id: 'dir', nome: 'Cor da direita', tipo: 'cor', padrao: CORES[1] }, { id: 'chao', nome: 'Chão em perspectiva', tipo: 'liga', padrao: true }, { id: 'treme', nome: 'Tremer nas pancadas', tipo: 'liga', padrao: true }, { id: 'destaque', nome: 'Mostrar quem mais ajudou', tipo: 'liga', padrao: true }, { id: 'sempre', nome: 'Ficar na tela sem batalha', tipo: 'liga', padrao: false }, { id: 'som', nome: 'Sons do confronto', tipo: 'liga', padrao: true }],
+  opcoes: [{ id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['energia', 'Energia'], ['fliperama', 'Luta fliperama']], padrao: 'energia', refaz: true }, { id: 'esq', nome: 'Cor da esquerda', tipo: 'cor', padrao: CORES[0] }, { id: 'dir', nome: 'Cor da direita', tipo: 'cor', padrao: CORES[1] }, { id: 'chao', nome: 'Chão em perspectiva', tipo: 'liga', padrao: true }, { id: 'treme', nome: 'Tremer nas pancadas', tipo: 'liga', padrao: true }, { id: 'destaque', nome: 'Mostrar quem mais ajudou', tipo: 'liga', padrao: true }, { id: 'sempre', nome: 'Ficar na tela sem batalha', tipo: 'liga', padrao: false }, { id: 'som', nome: 'Sons do confronto', tipo: 'liga', padrao: true }],
   criar(c) {
+    if (outro(c)) return luta.criar(c);
     const placa = i => h('div.lutador.l' + i, null, h('div.chapa', null, h('div.aco'), h('span.cara'), h('i.tinta'), h('canvas', { width: 220, height: 220 }), h('i.golpe', { hidden: true })));
     const placar = i => h('div.pts.p' + i, null, h('b'), h('span.pips'));
-    const n = h('div.confronto', null, h('i.breu'), h('div.palco', null, h('canvas.chao.c0', { width: W, height: 200 }), h('canvas.chao.c1', { width: W, height: 200 }), placa(0), placa(1)), h('span.nome.corta.n0'), h('span.nome.corta.n1'), h('div.marca', null, placar(0), h('div.relogio', null, h('span.tempo'), h('small.rod')), placar(1)), h('div.dobro', { hidden: true }, h('b', null, 'Vale o dobro')), h('b.conta', { hidden: true }), h('div.virada', { hidden: true }, h('b', null, 'Virada')), h('div.fila'), h('div.fim', { hidden: true }, h('small'), h('b')));
+    const n = h('div.confronto', null, h('i.breu'), h('div.palco', null, h('canvas.chao.c0', { width: W, height: 200 }), h('canvas.chao.c1', { width: W, height: 200 }), placa(0), placa(1)), h('span.nome.corta.n0'), h('span.nome.corta.n1'), h('span.chama.corta.h0', { hidden: true }), h('span.chama.corta.h1', { hidden: true }), h('div.marca', null, placar(0), h('div.relogio', null, h('span.tempo'), h('small.rod')), placar(1)), h('div.dobro', { hidden: true }, h('b', null, 'Vale o dobro')), h('b.conta', { hidden: true }), h('div.virada', { hidden: true }, h('b', null, 'Virada')), h('div.fila'), h('div.fim', { hidden: true }, h('small'), h('b')));
     n.L = [lado(), lado()]; n.L.forEach((L, i) => { L.e = n.querySelector('.l' + i); L.chapa = L.e.firstChild; L.golpe = L.e.querySelector('.golpe'); L.g = L.e.querySelector('canvas').getContext('2d'); }); n.f = 0; n.vf = 0; n.pulsos = []; n.corre = 0; n.treme = 0; n.fimT = -1; n.quem = [0, 1];
     const t = n._t = new Tela(W + 2 * X, A + 2 * Y, (g, dt) => this.quadro(n, c, g, dt)); t.escala(.7); t.teto = .031; t.guarda = true; t.el.className = 'energia'; n.querySelector('.palco').append(t.el); n.palco = n.querySelector('.palco'); return n;
   },
   dados: (n, c) => n._teste || c.estado.batalha || VAZIO,
   pintar(n, c) {
+    if (n.S) return luta.pintar(n, c);
     const { o, estado } = c, b = this.dados(n, c), T = b.times || [], tem = T.length > 1 && (b.ativa || b.proxima || b.vencedor != null && Date.now() - (b.fim || 0) < 20e3 || o.sempre || estado.demo);
     if (!tem) { if (!n._sai && n._veio) { n._sai = setTimeout(() => { n._sai = 0; n.hidden = true; n._veio = false; this.zerar(n); }, 520); n.classList.add('saindo'); } else if (!n._veio) n.hidden = true; return; }
     clearTimeout(n._sai); n._sai = 0; n.classList.remove('saindo'); const chega = !n._veio; n._veio = true; n.hidden = false; const curt = b.conta === 'curtidas', parado = estado.demo && !estado.toca && !b.ativa;
@@ -55,7 +63,8 @@ export default {
     if (T.length > 2 && !n.fimJa) { const ordem = T.map((_, i) => i).sort((x, y) => pt(y) - pt(x) || x - y).slice(0, 2), fora = [0, 1].filter(s => !ordem.includes(n.quem[s])), novos = ordem.filter(i => !n.quem.includes(i)); fora.forEach((s, k) => { if (pt(novos[k]) > pt(n.quem[s])) { n.quem[s] = novos[k]; const L = n.L[s]; L.v = L.c = L.mostra = pt(novos[k]); L.ent = 0; L.racha = 0; L.g.clearRect(0, 0, 220, 220); soar(c, S => S.efeito('chapa', .5)); } }); } else if (T.length === 2) n.quem = [0, 1];
     n.L.forEach((L, s) => {
       const i = n.quem[s], p = T[i], cor = L.cor = corDe(o, p, i, T.length > 2 ? -1 : s); if (L._cor !== cor) { L._cor = cor; n.style.setProperty('--c' + s, cor); const q = n.querySelector('.c' + s).getContext('2d'); q.clearRect(0, 0, W, 200); q.drawImage(chao(cor, s), 0, 0); }
-      const no = n.querySelector('.n' + s); if (no.textContent !== p.nome) { no.textContent = p.nome; no.style.fontSize = ''; } if (no.scrollWidth > no.clientWidth) no.style.fontSize = Math.max(14, parseFloat(getComputedStyle(no).fontSize) * (no.clientWidth - 28) / (no.scrollWidth - 26)) + 'px'; if (p.presentes?.length) { const e = L.e.querySelector('.cara'), src = acharPresente(estado.catalogo, p.presentes[0])?.imagem, z = 'p' + src; if (e._k !== z) { e._k = z; e.replaceChildren(src ? imagem(src, 'mimo') : h('span.foto')); } } else trocarFoto(L.e, '.cara', p);
+      const antes = n.querySelector('.n' + s).textContent; poe(n.querySelector('.n' + s), p.nome); if (antes !== p.nome) caber(n); if (p.presentes?.length) { const e = L.e.querySelector('.cara'), src = acharPresente(estado.catalogo, p.presentes[0])?.imagem, z = 'p' + src; if (e._k !== z) { e._k = z; e.replaceChildren(src ? imagem(src, 'mimo') : h('span.foto')); } } else trocarFoto(L.e, '.cara', p);
+      const ch = n.querySelector('.h' + s); ch.hidden = !(b.ativa && p.palavra); poe(ch, p.palavra ? 'Comente ' + String(p.palavra).toUpperCase() : ''); /* como entrar no time, na batalha por curtidas */
       const d = n.querySelector('.p' + s + ' .pips'), pk = (p.vitorias_agora || 0) + '/' + (b.rodadas || 1); if (d._k !== pk) { d._k = pk; d.replaceChildren(...(b.rodadas > 1 ? Array.from({ length: Math.floor(b.rodadas / 2) + 1 }, (_, j) => h('i' + (j < p.vitorias_agora ? '.sim' : ''))) : [])); }
       const v = pt(i); if (chega || v < L.v) { L.v = L.c = L.mostra = v; L.soma = 0; } else if (v > L.v) { L.soma += v - L.v; L.v = v; } if (chega && !b.ativa) L.ent = 1;
     });
@@ -71,7 +80,7 @@ export default {
   lider: n => { const [a, b] = n.L; return a.c === b.c ? -1 : a.c > b.c ? 0 : 1; },
   /* quanto a frente anda: um ponto de diferença já aparece, e a distância grande não encosta na chapa antes da hora */
   alvo(n) { const [a, b] = n.L, s = a.c + b.c; if (!s) return 0; const d = (a.c - b.c) / s; return Math.sign(d) * Math.min(1, Math.abs(d) ** .72 * 1.15); },
-  evento(n, c, e) { if (e.tipo === 'presente' && this.dados(n, c).ativa) n._im = e.imagem; },
+  evento(n, c, e) { if (n.S) return luta.evento(n, c, e); if (e.tipo === 'presente' && this.dados(n, c).ativa) n._im = e.imagem; },
   /* ---------- uma pancada: o presente chega de perto da câmera, a chapa dele acende, o pulso corre pela energia e acerta a outra ---------- */
   bater(n, c, s, v) {
     const L = n.L[s], im = n._im, F = L.F = n.curt ? lim(Math.log10(v + 1) / 5, .08, .62) : lim(Math.log10(v + 1) / 4.1, .14, 1), px = s ? 770 : 130, agora = Date.now(); n._im = null; n._ult = agora;
@@ -90,15 +99,17 @@ export default {
   acabar(n, c, b, chega) { n.fimJa = true; n.L.forEach(L => { L.c = L.v; L.soma = 0; }); n.fimT = chega ? 9 : 0; n._ganha = b.vencedor >= 0 ? Math.max(0, n.quem.indexOf(b.campeao != null && b.campeao >= 0 ? b.campeao : b.vencedor)) : -1; const t = b.times[b.campeao != null && b.campeao >= 0 ? b.campeao : b.vencedor], G = n.querySelector('.fim'); n._feito = chega ? 3 : 0;
     G.children[0].textContent = !t ? 'Ninguém passou' : b.campeao != null ? 'Venceu a batalha' : 'Venceu a rodada ' + b.rodada; G.children[1].textContent = t ? t.nome : 'Empate'; G.style.setProperty('--lc', t ? n.L[n._ganha].cor : 'var(--cor)'); G.hidden = !chega; n.classList.add('acabou'); n.querySelector('.conta').hidden = true; if (!chega) soar(c, S => S.efeito('suga', .5)); n._t.rodar(); },
   segundo(n, c) {
+    if (n.S) return luta.segundo(n, c);
     const b = this.dados(n, c); if (n.hidden) return; if (!b.ativa && !b.proxima && b.vencedor != null && Date.now() - (b.fim || 0) >= 20e3 && !c.o.sempre && !c.estado.demo) return this.pintar(n, c);
+    cabe(n);
     const s = b.ativa ? Math.max(0, (b.fim - Date.now()) / 1000) : b.proxima ? Math.max(0, (b.proxima - Date.now()) / 1000) : null; txt(n, '.tempo', s != null ? relogio(s) : b.vencedor != null ? 'Fim' : 'VS'); n.classList.toggle('aperta', !!b.ativa && s <= 30);
   },
   /* os dez segundos finais: cada número cai de perto da câmera, com o coração junto */
-  contar(n, c, s) { const k = Math.ceil(s), e = n.querySelector('.conta'), quer = s > 0 && s <= 10; if (!quer) { if (!e.hidden) e.hidden = true; n._k = 0; return; } if (n._k === k) return; const comeca = !n._k; n._k = k; e.hidden = false; e.textContent = k; e.classList.toggle('ja', k <= 3); e.getAnimations().forEach(a => a.cancel());
+  contar(n, c, s) { const k = Math.ceil(s), e = n.querySelector('.conta'), quer = s > 0 && s <= 10; if (!quer) { if (!e.hidden) e.hidden = true; n._k = 0; return; } if (n._k === k) return; const comeca = !n._k; n._k = k; txt(n, '.tempo', relogio(k)); e.hidden = false; e.textContent = k; e.classList.toggle('ja', k <= 3); e.getAnimations().forEach(a => a.cancel());
     e.animate([{ transform: 'translate(-50%,-50%) scale(3.1)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .15, easing: 'linear' }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,-50%) scale(.45)', opacity: 0 }], { duration: 1000, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'forwards' }); n.bate = 1; n.vigor = Math.max(n.vigor || 0, k <= 3 ? .8 : .4); if (c.o.treme) n.treme = Math.max(n.treme, k <= 3 ? 5 : 2); soar(c, S => { S.efeito('coracao', k <= 3 ? 1 : .7); if (comeca && s > 2) S.efeito('aperto', s); }); },
   /* ---------- um quadro ---------- */
   quadro(n, c, g, dt) {
-    if (n.hidden) return false;
+    if (n.hidden || !n.isConnected) return false;
     const b = this.dados(n, c), s = b.ativa ? (b.fim - Date.now()) / 1000 : 99, urg = b.ativa ? lim(1 - s / 30) : 0, fim = n.fimT >= 0, t = n._t, agora = Date.now(); n.corre += dt; const L = n.L, T = n.corre; let vivo = !!b.ativa;
     if (b.ativa) this.contar(n, c, s); for (const i of [0, 1]) if (L[i].soma && b.ativa !== false && agora - (L[i].ub || 0) > (n.curt ? 260 : 150)) { const v = L[i].soma; L[i].soma = 0; L[i].ub = agora; this.bater(n, c, i, v); } 
     /* a frente */
@@ -147,5 +158,5 @@ export default {
     if (i === 4) { b.fim = Date.now() + 10900; b.em_dobro = true; pinta(); dura = 10700; } const acaba = () => { const w = T[0].pontos >= T[1].pontos ? 0 : 1; Object.assign(b, { ativa: false, em_dobro: false, vencedor: w, campeao: w, fim: Date.now() }); T[w].vitorias_agora = Math.floor(b.rodadas / 2) + 1; pinta(); }; if (i === 5) { acaba(); dura = 7000; }
     n._tt = setTimeout(() => { clearInterval(n._ti); n._teste = null; n.classList.remove('em-dobro'); pinta(); }, dura);
   },
-  largar(n) { ['_tt', '_tv', '_sai'].forEach(k => clearTimeout(n[k])); clearInterval(n._ti); n._t.largar(); },
+  largar(n) { if (n.S) return luta.largar(n); ['_tt', '_tv', '_sai'].forEach(k => clearTimeout(n[k])); clearInterval(n._ti); n._t.largar(); },
 };

@@ -1554,12 +1554,22 @@ impl Roleta {
 pub struct Batalha {
     pub segundos: u32,
     pub modo: ModoBatalha,
+    /// O que vale ponto.
+    pub conta: ContaDaBatalha,
     pub times: Vec<Time>,
     pub rodadas: u32,
     /// Segundos a mais quando a rodada empata; zero aceita o empate.
     pub desempate: u32,
     /// Últimos segundos em que tudo vale o dobro.
     pub dobro: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContaDaBatalha {
+    #[default]
+    Presentes,
+    Curtidas,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1580,6 +1590,18 @@ pub struct Time {
     pub cor: String,
     #[serde(alias = "presente", deserialize_with = "um_ou_varios")]
     pub presentes: Vec<String>,
+    /// O que comentar para entrar no time, na batalha por curtidas.
+    pub palavra: String,
+}
+
+impl Time {
+    /// Sem palavra própria, vale o nome.
+    pub fn chamada(&self) -> &str {
+        match self.palavra.trim() {
+            "" => self.nome.trim(),
+            p => p,
+        }
+    }
 }
 
 /// Até a 2.5 cada time tinha um presente só.
@@ -1603,10 +1625,12 @@ impl Default for Batalha {
             nome: nome.into(),
             cor: cor.into(),
             presentes: vec![presente.into()],
+            palavra: String::new(),
         };
         Self {
             segundos: 180,
             modo: ModoBatalha::Apoiadores,
+            conta: ContaDaBatalha::Presentes,
             times: vec![
                 time("Rosa", "#d92c40", "Rose"),
                 time("Coração", "#2f80ff", "Finger Heart"),

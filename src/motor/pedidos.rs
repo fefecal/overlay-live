@@ -197,6 +197,14 @@ impl Motor {
             "musica_limpar" => self.toca().pedidos.clear(),
             "musica_pausar" => self.mandar_na_musica(musica::Pedido::Pausar, agora)?,
             "musica_proxima" => self.mandar_na_musica(musica::Pedido::Proxima, agora)?,
+            "musica_tela" => {
+                self.sessao.musica_na_mao = match texto("como") {
+                    "mostrar" => Some(true),
+                    "esconder" => Some(false),
+                    _ => None,
+                };
+                self.salvar_sessao = true;
+            }
             "musica_volume" => {
                 let volume = dados["volume"].as_u64().unwrap_or(70).min(100);
                 self.config.musica.volume = volume as u32;
@@ -736,6 +744,11 @@ impl Motor {
         };
         json!({
             "ligado": self.config.musica.ligado,
+            "tela": match self.sessao.musica_na_mao {
+                Some(true) => "mostrar",
+                Some(false) => "esconder",
+                None => "sozinha",
+            },
             "agora": do_tubo.or_else(do_windows),
             "fila": fila.collect::<Vec<_>>(),
             "pode": {"pausar": pode(|t| t.pausa), "proxima": pode(|t| t.proxima)},

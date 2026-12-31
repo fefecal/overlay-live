@@ -337,7 +337,7 @@ impl Motor {
         let no_ar = no_ar.or(parada.then(|| "Encerrada".to_owned()));
         let escolhas = match no_ar {
             Some(_) if parada => vec![so("Tirar da tela", "enquete_tirar")],
-            Some(_) => vec![so("Encerrar", "enquete_fim")],
+            Some(_) => vec![so("Encerrar", "enquete_fim"), so("Encerrar e tirar da tela", "enquete_tirar")],
             None => {
                 let salvas = self.config.enquetes.iter();
                 salvas.map(|q| escolha(&q.pergunta, "enquete", json!({"id": q.id}))).collect()
@@ -385,11 +385,31 @@ impl Motor {
                 true => escolha("Tirar o dobro", "maratona_dobro", json!({"segundos": 0})),
                 false => escolha("Dobro por 5 min", "maratona_dobro", json!({"segundos": 300})),
             };
-            vec![somar("−5 min", -300), somar("+5 min", 300), dobro, so("Pausar", "maratona_pausar")]
+            let pausar = so("Pausar", "maratona_pausar");
+            let finalizar = so("Finalizar e tirar da tela", "maratona_finalizar");
+            vec![somar("−5 min", -300), somar("+5 min", 300), dobro, pausar, finalizar]
+        } else if m["fora"] == true {
+            vec![so("Começar de novo", "maratona_iniciar"), so("Voltar para a tela", "maratona_mostrar")]
         } else {
-            vec![so("Começar o relógio", "maratona_iniciar")]
+            let mut escolhas = vec![so("Começar o relógio", "maratona_iniciar")];
+            if na_tela("maratona") {
+                escolhas.push(so("Finalizar e tirar da tela", "maratona_finalizar"));
+            }
+            escolhas
         };
         lista.push(solta("maratona", "Maratona", no_ar, escolhas, ""));
+
+        if na_tela("musica") {
+            let agora = match self.sessao.musica_na_mao {
+                Some(true) => "mostrar",
+                Some(false) => "esconder",
+                None => "sozinha",
+            };
+            let jeitos = [("sozinha", "Aparecer sozinha"), ("mostrar", "Mostrar sempre"), ("esconder", "Esconder")];
+            let outros = jeitos.iter().filter(|(como, _)| *como != agora);
+            let escolhas = outros.map(|(como, nome)| escolha(nome, "musica_tela", json!({"como": como})));
+            lista.push(solta("musica", "Música", None, escolhas.collect(), ""));
+        }
         lista
     }
 }
