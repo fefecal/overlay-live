@@ -76,7 +76,7 @@ pub enum Saida {
     EsquecerSpotify,
     /// Comandos para o servidor de Minecraft; sem nenhum, só confere a conexão.
     Minecraft(Vec<String>, De),
-    VozIa(vozia::Pedido),
+    VozIa(vozia::Parte, vozia::Pedido),
     Voicemod(voicemod::Pedido),
     /// Um endereço, no programa padrão do computador.
     Abrir(String),
@@ -299,7 +299,7 @@ pub struct Motor {
     comunidade: comunidade::Comunidade,
     jogos: jogos::Jogos,
     minecraft: minecraft::Situacao,
-    voz_ia: vozia::Situacao,
+    voz_ia: vozia::Situacoes,
     voicemod: voicemod::Situacao,
     tikfinity: tikfinity::Situacao,
     eleven: eleven::Situacao,
@@ -675,8 +675,12 @@ impl Motor {
         Ok(())
     }
 
-    pub fn voz_ia_mudou(&mut self, situacao: vozia::Situacao) {
-        self.voz_ia = situacao;
+    pub fn voz_ia_estado(&mut self, parte: vozia::Parte) -> vozia::Estado {
+        self.voz_ia.de(parte).estado
+    }
+
+    pub fn voz_ia_mudou(&mut self, parte: vozia::Parte, situacao: vozia::Situacao) {
+        *self.voz_ia.de(parte) = situacao;
         self.sujar(Parte::VozIa);
     }
 
@@ -2230,9 +2234,16 @@ impl Motor {
             }
             "minecraft_ligar" => self.ligar_minecraft(dados["ligado"] == true),
             "minecraft_testar" => self.testar_minecraft()?,
-            "voz_ia_baixar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Baixar)),
-            "voz_ia_cancelar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Cancelar)),
-            "voz_ia_apagar" => self.saidas.push(Saida::VozIa(vozia::Pedido::Apagar)),
+            nome if nome.starts_with("voz_ia_") => {
+                let (parte, oque) = vozia::Parte::da_acao(&nome["voz_ia_".len()..]);
+                let pedido = match oque {
+                    "baixar" => vozia::Pedido::Baixar,
+                    "cancelar" => vozia::Pedido::Cancelar,
+                    "apagar" => vozia::Pedido::Apagar,
+                    _ => return Err("não conheço essa ação".into()),
+                };
+                self.saidas.push(Saida::VozIa(parte, pedido));
+            }
             "discord_testar" => {
                 if !self.avisar_no_discord(true) {
                     return Err("cole primeiro o endereço do webhook do Discord".into());

@@ -1,6 +1,7 @@
-//! Vozes de IA que rodam no computador da pessoa: o app baixa uma vez o
-//! modelo e o programa que o usa, e chama esse programa a cada fala. Entre as
-//! falas nada fica na memória.
+//! Vozes que rodam no computador da pessoa: as de IA e as sintetizadas, mais
+//! leves. O app baixa uma vez os modelos e a biblioteca que os usa, e quem fala
+//! é o processo de `vozmotor`. Sem a biblioteca, ou se ela falhar, as de IA
+//! usam o programa pronto, que abre de novo a cada fala.
 
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -8,7 +9,7 @@ use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
@@ -19,6 +20,7 @@ use tokio::sync::mpsc::Sender;
 use crate::falas::Jeito;
 use crate::nucleo::Comando;
 use crate::voz::Instalada;
+use crate::vozmotor::{self, BIBLIOTECA, Falha, MOTOR, Motor};
 
 /// Um pouco menos do que a fila espera por uma fala.
 const DEMORA: Duration = Duration::from_secs(12);
@@ -29,6 +31,8 @@ const SEM_INTERNET: Duration = Duration::from_secs(30);
 const PROGRAMA: &str = "sherpa-onnx-offline-tts.exe";
 /// Pasta com tudo pronto. Um modelo novo pede outro nome.
 const PRONTA: &str = "supertonic-3";
+/// As sintetizadas.
+const LEVES: &str = "leves-1";
 const BAIXANDO: &str = "baixando";
 const MAX_LETRAS: usize = 400;
 /// O maior silêncio entre duas frases, em pedaços de 10 ms. O modelo deixa até
@@ -51,33 +55,80 @@ const VOZES: [(&str, &str, u32); 10] = [
     ("IA Davi", "m", 9),
 ];
 
+/// Nome, gênero, arquivo do modelo e quanto o tom sobe.
+const SINTETICAS: [(&str, &str, &str, f64); 4] = [
+    ("Sintética Fábio", "m", "faber", 1.0),
+    ("Sintética Caco", "m", "cadu", 1.0),
+    ("Sintética Fina", "f", "cadu", 1.32),
+    ("Sintética Grave", "m", "faber", 0.84),
+];
+
 struct Pacote {
     endereco: &'static str,
     /// Conferido antes de abrir: o programa dentro dele vai rodar.
     sha256: &'static str,
     bytes: u64,
-    /// Num `.zip`, o único arquivo que interessa; nos outros, vem tudo.
-    so: Option<&'static str>,
+    /// A pasta que ele enche.
+    para: &'static str,
+    dentro: Dentro,
 }
 
-const PACOTES: [Pacote; 3] = [
+enum Dentro {
+    /// Um `.tar.bz2` com uma pasta só, de onde vem tudo.
+    Tudo,
+    /// Um `.tar.bz2` de que só interessam o modelo e os símbolos, com este nome.
+    Leve(&'static str),
+    /// Um `.zip` de que só interessam estes arquivos.
+    Arquivos(&'static [&'static str]),
+}
+
+const DO_MOTOR: Pacote = Pacote {
+    endereco: "https://files.pythonhosted.org/packages/17/1c/c257f40d17c228c627961f7d65fbb2aa4397c7393cb6779b99eeb32f9947/sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
+    sha256: "c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574",
+    bytes: 18_346_926,
+    para: MOTOR,
+    dentro: Dentro::Arquivos(&["sherpa_onnx/lib/onnxruntime.dll", "sherpa_onnx/lib/sherpa-onnx-c-api.dll"]),
+};
+
+const DAS_LEVES: [Pacote; 2] = [
+    leve(
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pt_BR-faber-medium.tar.bz2",
+        "7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83",
+        67_183_065,
+        "faber",
+    ),
+    leve(
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pt_BR-cadu-medium.tar.bz2",
+        "aba78157d4b89acc17ddef15a70f4b2474f4c189d4de6035002ac7fec9d5d303",
+        67_207_562,
+        "cadu",
+    ),
+];
+
+const fn leve(endereco: &'static str, sha256: &'static str, bytes: u64, nome: &'static str) -> Pacote {
+    Pacote {
+        endereco,
+        sha256,
+        bytes,
+        para: LEVES,
+        dentro: Dentro::Leve(nome),
+    }
+}
+
+const DAS_IA: [Pacote; 2] = [
     Pacote {
         endereco: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
         sha256: "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
         bytes: 128_774_318,
-        so: None,
+        para: PRONTA,
+        dentro: Dentro::Tudo,
     },
     Pacote {
         endereco: "https://files.pythonhosted.org/packages/5e/bf/f3b28c07d853841d163e5e9a4b4b8fbdf12fae46ac27709b1830ad52ab0b/sherpa_onnx_bin-2.0.4-py3-none-win_amd64.whl",
         sha256: "9e5f3b53046bcc065a6ea8bd8624b754515b2b7a43c94c66616df0c15488ba3d",
         bytes: 28_743_711,
-        so: Some("sherpa_onnx_bin-2.0.4.data/data/Scripts/sherpa-onnx-offline-tts.exe"),
-    },
-    Pacote {
-        endereco: "https://files.pythonhosted.org/packages/17/1c/c257f40d17c228c627961f7d65fbb2aa4397c7393cb6779b99eeb32f9947/sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
-        sha256: "c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574",
-        bytes: 18_346_926,
-        so: Some("sherpa_onnx/lib/onnxruntime.dll"),
+        para: PRONTA,
+        dentro: Dentro::Arquivos(&["sherpa_onnx_bin-2.0.4.data/data/Scripts/sherpa-onnx-offline-tts.exe"]),
     },
 ];
 
@@ -102,19 +153,53 @@ pub struct Situacao {
     pub mensagem: String,
 }
 
-impl Situacao {
-    fn nova(estado: Estado) -> Self {
-        Self {
-            estado,
-            total: mb(PACOTES.iter().map(|p| p.bytes).sum()),
-            ..Default::default()
+/// O que se baixa e se apaga de uma vez.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Parte {
+    Ia,
+    Leves,
+    /// Só a biblioteca, para quem baixou as de IA antes de ela existir.
+    Rapida,
+}
+
+impl Parte {
+    pub const TODAS: [Self; 3] = [Self::Ia, Self::Leves, Self::Rapida];
+
+    /// Do nome da ação: `voz_ia_leves_baixar` pede as leves.
+    pub fn da_acao(nome: &str) -> (Self, &str) {
+        if let Some(oque) = nome.strip_prefix("leves_") {
+            (Self::Leves, oque)
+        } else if let Some(oque) = nome.strip_prefix("rapida_") {
+            (Self::Rapida, oque)
+        } else {
+            (Self::Ia, nome)
         }
     }
 
-    pub fn erro(mensagem: String) -> Self {
-        Self {
-            mensagem,
-            ..Self::nova(Estado::Erro)
+    fn pacotes(self) -> &'static [Pacote] {
+        match self {
+            Self::Ia => &DAS_IA,
+            Self::Leves => &DAS_LEVES,
+            Self::Rapida => &[],
+        }
+    }
+}
+
+/// O que o painel mostra: a das de IA vem solta, como sempre foi.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Situacoes {
+    #[serde(flatten)]
+    pub ia: Situacao,
+    pub leves: Situacao,
+    pub rapida: Situacao,
+}
+
+impl Situacoes {
+    pub fn de(&mut self, parte: Parte) -> &mut Situacao {
+        match parte {
+            Parte::Ia => &mut self.ia,
+            Parte::Leves => &mut self.leves,
+            Parte::Rapida => &mut self.rapida,
         }
     }
 }
@@ -133,12 +218,23 @@ fn mb(bytes: u64) -> u64 {
 #[derive(Clone)]
 pub struct Ia {
     pasta: Arc<PathBuf>,
+    motor: Arc<Motor>,
+    /// As de IA não abriram por ele neste PC: até o app reabrir, só o programa.
+    so_programa: Arc<AtomicBool>,
 }
 
 impl Ia {
     pub fn nova(pasta: PathBuf) -> Self {
+        // O que ficou pela metade se o app fechou no meio.
+        for sobra in fs::read_dir(&pasta).into_iter().flatten().flatten() {
+            if sobra.file_name().to_string_lossy().starts_with(BAIXANDO) {
+                let _ = fs::remove_dir_all(sobra.path());
+            }
+        }
         Self {
             pasta: Arc::new(pasta),
+            motor: Arc::default(),
+            so_programa: Arc::default(),
         }
     }
 
@@ -146,67 +242,120 @@ impl Ia {
         self.pasta.join(PRONTA)
     }
 
-    pub fn situacao(&self) -> Situacao {
-        Situacao::nova(if self.pronta().is_dir() {
-            Estado::Pronta
-        } else {
-            Estado::Falta
-        })
+    fn tem_motor(&self) -> bool {
+        self.pasta.join(MOTOR).join(BIBLIOTECA).is_file()
+    }
+
+    fn tem_leves(&self) -> bool {
+        self.pasta.join(LEVES).is_dir() && self.tem_motor()
+    }
+
+    /// O que falta descer: a biblioteca vem junto com o primeiro que a usa.
+    fn faltam(&self, parte: Parte) -> Vec<&'static Pacote> {
+        let motor = (!self.tem_motor()).then_some(&DO_MOTOR);
+        parte.pacotes().iter().chain(motor).collect()
+    }
+
+    fn com(&self, parte: Parte, estado: Estado) -> Situacao {
+        Situacao {
+            estado,
+            total: mb(self.faltam(parte).iter().map(|p| p.bytes).sum()),
+            ..Default::default()
+        }
+    }
+
+    pub fn erro(&self, parte: Parte, mensagem: String) -> Situacao {
+        Situacao {
+            mensagem,
+            ..self.com(parte, Estado::Erro)
+        }
+    }
+
+    pub fn situacao(&self, parte: Parte) -> Situacao {
+        let pronta = match parte {
+            Parte::Ia => self.pronta().is_dir(),
+            Parte::Leves => self.tem_leves(),
+            Parte::Rapida => self.tem_motor(),
+        };
+        self.com(parte, if pronta { Estado::Pronta } else { Estado::Falta })
     }
 
     pub fn tem(&self, voz: &str) -> bool {
-        VOZES.iter().any(|v| v.0 == voz)
+        VOZES.iter().any(|v| v.0 == voz) || SINTETICAS.iter().any(|v| v.0 == voz)
     }
 
     pub fn vozes(&self) -> Vec<Instalada> {
-        if !self.pronta().is_dir() {
-            return Vec::new();
-        }
-        let uma = |(nome, genero, _): &(&str, &'static str, u32)| Instalada {
-            nome: (*nome).into(),
+        let uma = |nome: &str, genero| Instalada {
+            nome: nome.into(),
             lingua: "pt-BR".into(),
             genero,
             ia: true,
             conta: false,
         };
-        VOZES.iter().map(uma).collect()
+        let mut vozes = Vec::new();
+        if self.pronta().is_dir() {
+            vozes.extend(VOZES.iter().map(|v| uma(v.0, v.1)));
+        }
+        if self.tem_leves() {
+            vozes.extend(SINTETICAS.iter().map(|v| uma(v.0, v.1)));
+        }
+        vozes
     }
 
-    pub fn apagar(&self) -> Result<(), String> {
-        match fs::remove_dir_all(self.pasta.as_path()) {
+    pub fn apagar(&self, parte: Parte) -> Result<(), String> {
+        // Ele segura os arquivos abertos.
+        self.motor.fechar();
+        let apagar = |pasta: PathBuf| match fs::remove_dir_all(pasta) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                Err("não consegui apagar as vozes de IA agora: tente de novo".into())
+                Err("não consegui apagar as vozes agora: tente de novo".to_owned())
             }
             _ => Ok(()),
+        };
+        match parte {
+            Parte::Ia => apagar(self.pronta())?,
+            Parte::Leves => apagar(self.pasta.join(LEVES))?,
+            Parte::Rapida => {}
         }
+        // A biblioteca vai junto com a última que a usa.
+        if self.pronta().is_dir() || self.pasta.join(LEVES).is_dir() {
+            return Ok(());
+        }
+        apagar(self.pasta.join(MOTOR))?;
+        // Só sai vazia: outra parte pode estar descendo aqui dentro.
+        let _ = fs::remove_dir(self.pasta.as_path());
+        Ok(())
     }
 
     // ---- baixar ----
 
     /// Conta o andamento ao motor até ficar pronta ou falhar.
-    pub async fn baixar(self, comandos: Sender<Comando>) {
-        let feito = self.buscar(&comandos).await;
+    pub async fn baixar(self, parte: Parte, comandos: Sender<Comando>) {
+        let limpa = Limpa(self.baixando(parte));
+        let feito = self.buscar(parte, &comandos).await;
+        drop(limpa);
         let fim = match feito {
-            Ok(()) => Situacao::nova(Estado::Pronta),
-            Err(erro) => {
-                let _ = fs::remove_dir_all(self.pasta.join(BAIXANDO));
-                Situacao::erro(erro)
-            }
+            Ok(()) => self.situacao(parte),
+            Err(erro) => self.erro(parte, erro),
         };
-        let _ = comandos.send(Comando::VozIa(fim)).await;
+        let _ = comandos.send(Comando::VozIa(parte, fim)).await;
     }
 
-    async fn buscar(&self, comandos: &Sender<Comando>) -> Result<(), String> {
+    /// Cada uma na sua, porque duas podem descer ao mesmo tempo.
+    fn baixando(&self, parte: Parte) -> PathBuf {
+        self.pasta.join(format!("{BAIXANDO}-{parte:?}").to_lowercase())
+    }
+
+    async fn buscar(&self, parte: Parte, comandos: &Sender<Comando>) -> Result<(), String> {
         let sem_lugar = |_| "não consegui gravar no disco: veja se há 400 MB livres".to_owned();
-        let pasta = self.pasta.join(BAIXANDO);
+        let pasta = self.baixando(parte);
         let _ = fs::remove_dir_all(&pasta);
-        let nova = pasta.join(PRONTA);
-        fs::create_dir_all(&nova).map_err(sem_lugar)?;
+        fs::create_dir_all(&pasta).map_err(sem_lugar)?;
         let cliente = Client::builder().read_timeout(SEM_INTERNET).build();
         let cliente = cliente.map_err(|_| "não consegui preparar o pedido")?;
-        let mut andou = Situacao::nova(Estado::Baixando);
+        let mut andou = self.com(parte, Estado::Baixando);
+        let pacotes = self.faltam(parte);
         let mut antes = 0;
-        for (i, p) in PACOTES.iter().enumerate() {
+        for (i, p) in pacotes.iter().enumerate() {
             let caiu = |_| "a internet caiu no meio: tente de novo".to_owned();
             let resposta = cliente.get(endereco(p.endereco)).send().await;
             let resposta = resposta.and_then(reqwest::Response::error_for_status);
@@ -223,7 +372,7 @@ impl Ia {
                 arquivo.write_all(&pedaco).map_err(sem_lugar)?;
                 if mb(antes + chegou) >= andou.mb + 2 || andou.mb == 0 {
                     andou.mb = mb(antes + chegou).max(1);
-                    let _ = comandos.send(Comando::VozIa(andou.clone())).await;
+                    let _ = comandos.send(Comando::VozIa(parte, andou.clone())).await;
                 }
             }
             if chegou != p.bytes || !igual(&conta.finalize(), p.sha256) {
@@ -233,23 +382,53 @@ impl Ia {
         }
         andou.estado = Estado::Preparando;
         andou.mb = andou.total;
-        let _ = comandos.send(Comando::VozIa(andou)).await;
-        let abrir = move || {
-            PACOTES.iter().enumerate().try_for_each(|(i, p)| {
-                let arquivo = pasta.join(i.to_string());
-                match p.so {
-                    Some(dentro) => abrir_zip(&arquivo, dentro, &nova),
-                    None => abrir_tar(&arquivo, &nova),
-                }?;
-                fs::remove_file(arquivo)
-            })?;
-            Ok::<_, std::io::Error>((pasta, nova))
-        };
+        let _ = comandos.send(Comando::VozIa(parte, andou)).await;
+        let aqui = self.clone();
+        let abrir = move || aqui.abrir_pacotes(&pasta, &pacotes);
         let aberto = tokio::task::spawn_blocking(abrir).await;
-        let aberto = aberto.map_err(|_| "não consegui abrir as vozes")?;
-        let (pasta, nova) = aberto.map_err(sem_lugar)?;
-        fs::rename(nova, self.pronta()).map_err(sem_lugar)?;
-        let _ = fs::remove_dir_all(pasta);
+        aberto.map_err(|_| "não consegui abrir as vozes")?.map_err(sem_lugar)
+    }
+
+    /// Cada pasta só aparece no lugar dela quando está inteira.
+    fn abrir_pacotes(&self, pasta: &Path, pacotes: &[&Pacote]) -> std::io::Result<()> {
+        let mut destinos = Vec::new();
+        for (i, p) in pacotes.iter().enumerate() {
+            let (arquivo, nova) = (pasta.join(i.to_string()), pasta.join(p.para));
+            fs::create_dir_all(&nova)?;
+            match p.dentro {
+                Dentro::Tudo => abrir_tar(&arquivo, &nova, None)?,
+                Dentro::Leve(nome) => abrir_tar(&arquivo, &nova, Some(nome))?,
+                Dentro::Arquivos(quais) => {
+                    for dentro in quais {
+                        abrir_zip(&arquivo, dentro, &nova)?;
+                    }
+                }
+            }
+            fs::remove_file(arquivo)?;
+            if !destinos.contains(&p.para) {
+                destinos.push(p.para);
+            }
+        }
+        self.so_programa.store(false, Ordering::Relaxed);
+        // O motor antes: é ele que diz que as leves funcionam.
+        destinos.sort_by_key(|d| *d != MOTOR);
+        self.motor.fechar();
+        for destino in destinos {
+            let lugar = self.pasta.join(destino);
+            // Outra parte pode ter trazido o motor enquanto esta descia.
+            if destino == MOTOR && self.tem_motor() {
+                continue;
+            }
+            // Sobra de uma vez que não terminou.
+            let _ = fs::remove_dir_all(&lugar);
+            fs::rename(pasta.join(destino), &lugar)?;
+        }
+        // O programa que serve de reserva procura a biblioteca ao lado dele.
+        let ao_lado = self.pronta().join("onnxruntime.dll");
+        if self.pronta().is_dir() && !ao_lado.exists() {
+            let da_pasta = self.pasta.join(MOTOR).join("onnxruntime.dll");
+            let _ = fs::hard_link(&da_pasta, &ao_lado).or_else(|_| fs::copy(&da_pasta, &ao_lado).map(drop));
+        }
         Ok(())
     }
 
@@ -261,16 +440,16 @@ impl Ia {
 
     /// A primeira fala do dia lê o modelo inteiro do disco e, num PC ocupado,
     /// passa do prazo e se perde. Uma fala que ninguém ouve resolve antes.
-    pub fn aquecer(&self) {
-        if !self.pronta().is_dir() {
+    pub fn aquecer(&self, voz: &str) {
+        let Some(voz) = self.vozes().into_iter().find(|v| voz.is_empty() || v.nome == voz) else {
             return;
-        }
+        };
         let jeito = Jeito {
             velocidade: 1.0,
             tom: 1.0,
             ..Default::default()
         };
-        let _ = self.falar_em("Oi", VOZES[0].0, &jeito, AQUECER);
+        let _ = self.falar_em("Oi", &voz.nome, &jeito, AQUECER);
     }
 
     fn falar_em(
@@ -280,15 +459,46 @@ impl Ia {
         jeito: &Jeito,
         demora: Duration,
     ) -> Result<Vec<u8>, String> {
-        static VEZ: AtomicU64 = AtomicU64::new(0);
+        let leve = SINTETICAS.iter().find(|v| v.0 == voz);
         let voz = VOZES.iter().find(|v| v.0 == voz).map_or(0, |v| v.2);
         let texto = seguro(texto);
         if texto.is_empty() {
             return Err("não há o que falar".into());
         }
         // O tom vem de tocar o áudio mais rápido, e a fala compensa.
-        let tom = 2_f64.powf((jeito.tom.clamp(0.0, 2.0) - 1.0) * 0.6);
+        let tom = 2_f64.powf((jeito.tom.clamp(0.0, 2.0) - 1.0) * 0.6) * leve.map_or(1.0, |v| v.3);
         let velocidade = (jeito.velocidade.clamp(0.5, 3.0) / tom).clamp(0.4, 3.5);
+        let mut audio = Err(Falha::NaoAbre);
+        if self.tem_motor() && (leve.is_some() || !self.so_programa.load(Ordering::Relaxed)) {
+            let modelo = leve.map_or_else(|| format!("{PRONTA}/"), |v| format!("{LEVES}/{}", v.2));
+            let pedido = vozmotor::Pedido {
+                modelo,
+                texto: texto.clone(),
+                voz: if leve.is_some() { 0 } else { voz as i32 },
+                velocidade: velocidade as f32,
+            };
+            audio = self.motor.pedir(&self.pasta, &pedido, demora, discreto);
+            if leve.is_none() && matches!(audio, Err(Falha::NaoAbre)) {
+                self.so_programa.store(true, Ordering::Relaxed);
+            }
+        }
+        let mut audio = match audio {
+            Ok(audio) => audio,
+            Err(Falha::Demorou) => return Err("a voz demorou demais".into()),
+            Err(Falha::NaoAbre) if leve.is_some() => return Err("a voz sintetizada não abriu".into()),
+            Err(Falha::NaoAbre) => self.pelo_programa(&texto, voz, velocidade, demora)?,
+        };
+        if audio.len() <= 44 {
+            return Err("a voz de IA não respondeu".into());
+        }
+        encurtar_silencios(&mut audio);
+        mudar_taxa(&mut audio, tom);
+        Ok(audio)
+    }
+
+    /// Abre o programa pronto, que carrega o modelo de novo a cada fala.
+    fn pelo_programa(&self, texto: &str, voz: u32, velocidade: f64, demora: Duration) -> Result<Vec<u8>, String> {
+        static VEZ: AtomicU64 = AtomicU64::new(0);
         let pasta = self.pronta();
         let saida = format!("fala-{}.wav", VEZ.fetch_add(1, Ordering::Relaxed));
         // Sempre a partir da pasta: o caminho dela pode ter acentos, que o
@@ -306,13 +516,12 @@ impl Ia {
                 "--supertonic-voice-style=voice.bin",
                 "--lang=pt",
                 "--num-threads=2",
-                // O programa usa 5; quem fez o modelo recomenda 8.
-                "--num-steps=8",
+                "--num-steps=5",
             ])
             .arg(format!("--sid={voz}"))
             .arg(format!("--speed={velocidade:.2}"))
             .arg(format!("--output-filename={saida}"))
-            .arg(argumento(&texto))
+            .arg(argumento(texto))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -322,13 +531,16 @@ impl Ia {
         let audio = fs::read(&caminho);
         let _ = fs::remove_file(caminho);
         rodou?;
-        let mut audio = audio.map_err(|_| "a voz de IA não respondeu")?;
-        if audio.len() <= 44 {
-            return Err("a voz de IA não respondeu".into());
-        }
-        encurtar_silencios(&mut audio);
-        mudar_taxa(&mut audio, tom);
-        Ok(audio)
+        audio.map_err(|_| "a voz de IA não respondeu".into())
+    }
+}
+
+/// Tira o que desceu pela metade, também quando a pessoa cancela.
+struct Limpa(PathBuf);
+
+impl Drop for Limpa {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -405,7 +617,8 @@ fn igual(conta: &[u8], esperado: &str) -> bool {
 }
 
 /// O pacote tem uma pasta só; os arquivos dela vão direto para `para`.
-fn abrir_tar(arquivo: &Path, para: &Path) -> std::io::Result<()> {
+/// Com `leve`, só o modelo e os símbolos, com esse nome.
+fn abrir_tar(arquivo: &Path, para: &Path, leve: Option<&str>) -> std::io::Result<()> {
     let lido = BufReader::with_capacity(256 * 1024, File::open(arquivo)?);
     let mut pacote = tar::Archive::new(bzip2::read::BzDecoder::new(lido));
     for item in pacote.entries()? {
@@ -414,6 +627,12 @@ fn abrir_tar(arquivo: &Path, para: &Path) -> std::io::Result<()> {
             continue;
         }
         let nome = item.path()?.file_name().map(ToOwned::to_owned);
+        let nome = nome.and_then(|n| match (leve, n.to_str()) {
+            (None, _) => Some(n),
+            (Some(leve), Some("tokens.txt")) => Some(format!("{leve}.txt").into()),
+            (Some(leve), Some(n)) if n.ends_with(".onnx") => Some(format!("{leve}.onnx").into()),
+            _ => None,
+        });
         if let Some(nome) = nome {
             std::io::copy(&mut item, &mut File::create(para.join(nome))?)?;
         }
@@ -531,13 +750,24 @@ mod testes {
     fn so_ha_vozes_depois_de_baixar() {
         let pasta = std::env::temp_dir().join(format!("voz-ia-{}", std::process::id()));
         let ia = Ia::nova(pasta.clone());
-        assert_eq!(ia.situacao().estado, Estado::Falta);
+        let estado = |p| ia.situacao(p).estado;
+        assert_eq!(estado(Parte::Ia), Estado::Falta);
         assert!(ia.vozes().is_empty());
+        // Quem tinha as de IA antes da biblioteca segue com elas.
         fs::create_dir_all(pasta.join(PRONTA)).unwrap();
-        assert_eq!(ia.situacao().estado, Estado::Pronta);
+        assert_eq!((estado(Parte::Ia), estado(Parte::Rapida)), (Estado::Pronta, Estado::Falta));
         assert_eq!(ia.vozes().len(), 10);
-        ia.apagar().unwrap();
-        ia.apagar().unwrap();
-        assert_eq!(ia.situacao().estado, Estado::Falta);
+        // As leves não falam sem ela.
+        fs::create_dir_all(pasta.join(LEVES)).unwrap();
+        assert_eq!((estado(Parte::Leves), ia.vozes().len()), (Estado::Falta, 10));
+        fs::create_dir_all(pasta.join(MOTOR)).unwrap();
+        fs::write(pasta.join(MOTOR).join(BIBLIOTECA), "").unwrap();
+        assert_eq!((estado(Parte::Leves), ia.vozes().len()), (Estado::Pronta, 14));
+        assert_eq!(ia.situacao(Parte::Rapida).total, 0);
+        ia.apagar(Parte::Ia).unwrap();
+        assert_eq!((estado(Parte::Leves), ia.vozes().len()), (Estado::Pronta, 4));
+        ia.apagar(Parte::Leves).unwrap();
+        ia.apagar(Parte::Leves).unwrap();
+        assert!(!pasta.exists());
     }
 }

@@ -89,7 +89,7 @@ pub enum Comando {
     Encomenda(Volta),
     Minecraft(De, Result<(), String>),
     /// As vozes de IA estão descendo, prontas ou falharam.
-    VozIa(vozia::Situacao),
+    VozIa(vozia::Parte, vozia::Situacao),
     Voicemod(voicemod::Situacao),
     Eleven(eleven::Situacao),
     Livepix(livepix::Situacao),
@@ -158,7 +158,8 @@ struct Nucleo {
     passes: Passes,
     minecraft: mpsc::Sender<(config::Minecraft, Vec<String>, De)>,
     /// As vozes de IA descendo.
-    baixando: Option<AbortHandle>,
+    /// As vozes que estão descendo, na ordem de `Parte::TODAS`.
+    baixando: [Option<AbortHandle>; 3],
     live: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
     /// A voz de IA já foi aquecida para a live.
     aquecida: bool,
@@ -242,7 +243,7 @@ pub async fn rodar(
         musica: None,
         passes: Passes::default(),
         minecraft,
-        baixando: None,
+        baixando: Default::default(),
         live: None,
         aquecida: false,
     };
@@ -257,7 +258,7 @@ pub async fn rodar(
     n.motor.fuso = crate::uso::fuso();
     n.motor.abriu(agora());
     n.motor.conferir_minecraft();
-    n.motor.voz_ia_mudou(n.voz.fora.ia.situacao());
+    n.contar_vozes();
     n.cumprir();
     let inicio = Instant::now();
     let hora_inicio = agora();
@@ -440,10 +441,16 @@ impl Nucleo {
             }
             Comando::Carta(de, erro) => self.motor.carta_voltou(de, &erro),
             Comando::Minecraft(de, feito) => self.motor.minecraft_voltou(de, feito),
-            Comando::VozIa(situacao) => {
+            Comando::VozIa(parte, situacao) => {
                 // Pode chegar uma última depois de cancelar.
-                if self.baixando.is_some() {
-                    self.motor.voz_ia_mudou(situacao);
+                if self.baixando[parte as usize].is_none() {
+                    return;
+                }
+                let acabou = matches!(situacao.estado, vozia::Estado::Pronta | vozia::Estado::Erro);
+                self.motor.voz_ia_mudou(parte, situacao);
+                if acabou {
+                    self.baixando[parte as usize] = None;
+                    self.contar_vozes();
                 }
             }
             Comando::Encomenda(volta) => self.motor.encomenda_voltou(volta, hora),
@@ -485,7 +492,7 @@ impl Nucleo {
                 let de_ia = voz.sortear || self.voz.fora.ia.tem(&voz.voz);
                 if estado == Estado::AoVivo && !self.aquecida && voz.ligada && de_ia {
                     self.aquecida = true;
-                    self.voz.aquecer();
+                    self.voz.aquecer(if voz.sortear { "" } else { &voz.voz });
                 }
                 self.motor.conexao(estado, &texto, hora);
             }
@@ -705,7 +712,7 @@ impl Nucleo {
                         self.motor.minecraft_voltou(de, Err(erro));
                     }
                 }
-                Saida::VozIa(pedido) => self.mexer_na_voz_ia(pedido),
+                Saida::VozIa(parte, pedido) => self.mexer_na_voz_ia(parte, pedido),
                 Saida::EsquecerSpotify => self.passes = Passes::default(),
                 Saida::Abrir(endereco) => {
                     if let Err(erro) = crate::servidor::abrir_no_computador(endereco.as_ref()) {
@@ -792,11 +799,23 @@ impl Nucleo {
         self.motor.tikfinity_mudou(a.situacao());
     }
 
-    fn mexer_na_voz_ia(&mut self, pedido: vozia::Pedido) {
-        if let Some(baixando) = self.baixando.take() {
+    /// Uma parte pode trazer ou apagar a biblioteca que serve às outras. O erro
+    /// de uma fica na tela até a pessoa tentar de novo.
+    fn contar_vozes(&mut self) {
+        for parte in vozia::Parte::TODAS {
+            let com_erro = self.motor.voz_ia_estado(parte) == vozia::Estado::Erro;
+            if self.baixando[parte as usize].is_none() && !com_erro {
+                self.motor.voz_ia_mudou(parte, self.voz.fora.ia.situacao(parte));
+            }
+        }
+    }
+
+    fn mexer_na_voz_ia(&mut self, parte: vozia::Parte, pedido: vozia::Pedido) {
+        let vaga = &mut self.baixando[parte as usize];
+        if let Some(baixando) = vaga.take() {
             // Um segundo clique em Baixar não começa de novo.
             if pedido == vozia::Pedido::Baixar && !baixando.is_finished() {
-                self.baixando = Some(baixando);
+                *vaga = Some(baixando);
                 return;
             }
             baixando.abort();
@@ -804,17 +823,18 @@ impl Nucleo {
         let ia = self.voz.fora.ia.clone();
         let situacao = match pedido {
             vozia::Pedido::Baixar => {
-                let tarefa = tokio::spawn(ia.baixar(self.comandos.clone()));
-                self.baixando = Some(tarefa.abort_handle());
+                let tarefa = tokio::spawn(ia.baixar(parte, self.comandos.clone()));
+                *vaga = Some(tarefa.abort_handle());
                 return;
             }
-            vozia::Pedido::Cancelar => ia.situacao(),
-            vozia::Pedido::Apagar => match ia.apagar() {
-                Ok(()) => ia.situacao(),
-                Err(erro) => vozia::Situacao::erro(erro),
+            vozia::Pedido::Cancelar => ia.situacao(parte),
+            vozia::Pedido::Apagar => match ia.apagar(parte) {
+                Ok(()) => ia.situacao(parte),
+                Err(erro) => ia.erro(parte, erro),
             },
         };
-        self.motor.voz_ia_mudou(situacao);
+        self.motor.voz_ia_mudou(parte, situacao);
+        self.contar_vozes();
     }
 
     /// O texto é partilhado entre as páginas. Quem não dá conta é desligado,

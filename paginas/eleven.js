@@ -1,11 +1,12 @@
+import { pacotesDeVoz, grupoDaVoz, GRUPOS } from './vozes-pc.js';
 /* Vozes e sons: o catálogo único (grátis do app, da conta e da ElevenLabs), a conta ligada e os sons criados.
    E é Voz.eleven: {ler, gravar, agora, minhas, catalogo, usar, som, clonar, atualizar, abrirSite}. */
 const PLANOS = [['free', 'Grátis', 'US$ 0', '10 mil'], ['starter', 'Starter', 'US$ 6', '75 mil'], ['creator', 'Creator', 'US$ 22', '275 mil'], ['pro', 'Pro', 'US$ 99', '1,2 milhão'], ['scale', 'Scale', 'US$ 299', '3,7 milhões'], ['business', 'Business', 'US$ 990', '12 milhões']];
 const FILTROS = [['language', 'Idioma', [['pt', 'Português'], ['en', 'Inglês'], ['es', 'Espanhol'], ['', 'Todos os idiomas']]], ['accent', 'Sotaque', [['', 'Qualquer sotaque'], ['brazilian', 'Brasileiro']]], ['gender', 'Gênero', [['', 'Todo gênero'], ['female', 'Feminina'], ['male', 'Masculina']]], ['age', 'Idade', [['', 'Toda idade'], ['young', 'Jovem'], ['middle_aged', 'Adulta'], ['old', 'Idosa']]], ['use_cases', 'Uso', [['', 'Todo uso'], ['conversational', 'Conversa'], ['social_media', 'Redes sociais'], ['characters_animation', 'Personagens'], ['narrative_story', 'Narração'], ['entertainment_tv', 'Entretenimento']]], ['category', 'Qualidade', [['', 'Toda qualidade'], ['professional', 'Profissional'], ['high_quality', 'Alta qualidade'], ['famous', 'Famosas']]], ['sort', 'Ordem', [['trending', 'Em alta'], ['usage_character_count_1y', 'Mais usadas'], ['cloned_by_count', 'Mais salvas'], ['created_date', 'Novas']]]];
 const PALAVRA = { female: 'Feminina', male: 'Masculina', f: 'Feminina', m: 'Masculina', young: 'jovem', middle_aged: 'adulta', old: 'idosa', brazilian: 'brasileiro', portuguese: 'de Portugal', pt: 'Português', en: 'Inglês', es: 'Espanhol', 'pt-BR': 'Português', 'pt-PT': 'Português de Portugal' };
 const dizer = x => PALAVRA[x] || x || '';
-export const nomeVoz = n => n ? n.replace(/^(Microsoft|IA|ElevenLabs)\s+/, '') : 'Automática';
-export const origemVoz = n => /^ElevenLabs /.test(n || '') ? 'ElevenLabs, gasta créditos' : /^IA /.test(n || '') ? 'IA grátis, neste computador' : 'Voz do Windows, grátis';
+export const nomeVoz = n => n ? n.replace(/^(Microsoft|IA|Sintética|ElevenLabs)\s+/, '') : 'Automática';
+export const origemVoz = n => /^ElevenLabs /.test(n || '') ? 'ElevenLabs, gasta créditos' : /^IA /.test(n || '') ? 'Voz de IA, neste computador' : /^Sintética /.test(n || '') ? 'Sintetizada, neste computador' : 'Voz do Windows, grátis';
 const FRASE = 'Oi, é assim que eu vou ler o chat na sua live.';
 let filtro = { language: 'pt', sort: 'trending' }, genero = '';
 const ligada = (E) => !!E && E.ler().ligado && E.agora.estado === 'ligado';
@@ -36,8 +37,8 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
       h('span.vz-que', null, h('b', null, x.nome), h('small', null, detalhes)), cara && h('span.vz-selo', null, cara),
       E && h('button.vz-fav', { type: 'button', 'aria-pressed': favorita(x), 'aria-label': 'Salvar ' + x.nome, title: 'Salvar', onclick: () => marcar(x) }, favorita(x) ? '♥' : '♡'), b); };
   const corpo = h('div.vz-lista'), abas = h('div.troca.grande', { role: 'group', 'aria-label': 'De onde vem a voz' }), sobre = h('p.vz-sobre'), filtros = h('div.vz-filtros');
-  const ABAS = [['gratis', 'Grátis'], ['conta', 'Minha conta'], ['catalogo', 'Catálogo'], ['salvas', 'Salvas']];
-  const SOBRE = { gratis: 'Rodam no seu computador. Sem conta, sem limite e sem gastar nada.', conta: 'Vozes que já estão na sua conta da ElevenLabs. Cada fala gasta créditos.', catalogo: 'Milhares de vozes da ElevenLabs.', salvas: 'As que você marcou com o coração e as últimas que usou.' };
+  const ABAS = [['gratis', 'No computador'], ['conta', 'Minha ElevenLabs'], ['catalogo', 'Catálogo ElevenLabs'], ['salvas', 'Salvas']];
+  const SOBRE = { gratis: 'Grátis, sem conta e sem limite. Toque em ouvir para comparar.', conta: 'Vozes que já estão na sua conta da ElevenLabs. Cada fala gasta créditos.', catalogo: 'Milhares de vozes da ElevenLabs.', salvas: 'As que você marcou com o coração e as últimas que usou.' };
   const itensSalvos = () => { const v = new Set(); return [...salvas(), ...(conta().recentes || [])].filter(x => !v.has(x.id) && v.add(x.id)); };
   const passa = x => (!busca || x.nome.toLowerCase().includes(busca.toLowerCase())) && (!genero || [x.genero, x.genero === 'f' ? 'female' : x.genero === 'm' ? 'male' : ''].includes(genero));
   const limpos = () => filtro.language === 'pt' && filtro.sort === 'trending' && Object.keys(filtro).every(c => ['language', 'sort'].includes(c) || !filtro[c]) && !genero;
@@ -55,13 +56,15 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
     const itens = aba === 'salvas' ? itensSalvos().filter(x => !busca || x.nome.toLowerCase().includes(busca.toLowerCase())) : aba === 'catalogo' ? lista : lista.filter(passa);
     const tranca = aba === 'catalogo' && bloqueado && h('div.vz-aviso', null, ic('cadeado'), h('span', null, h('b', null, `No plano ${nomePlano(E.agora.plano)} você só ouve a amostra. `), 'Para a voz falar no app, é preciso o Starter (US$ 6 por mês) ou acima.'), h('button.bt', { type: 'button', onclick: () => E.abrirSite('eleven_precos').catch(e => avisar(e.message)) }, 'Ver planos'));
     olho?.disconnect();
-    corpo.replaceChildren(...[tranca, erro && h('p.falha', null, erro), itens.length > 0 && h('ul', null, itens.map(linha)),
-      !itens.length && !erro && h('p.nada', null, indo ? 'Procurando vozes' : aba === 'gratis' && !busca && !genero ? 'Nenhuma voz grátis neste computador ainda. Baixe as vozes de IA do app, na tela Voz do chat.' : aba === 'salvas' ? 'Toque no coração de uma voz para guardar aqui.' : 'Nenhuma voz com esses filtros.'),
+    corpo.replaceChildren(...[tranca, erro && h('p.falha', null, erro), ...(aba === 'gratis' ? GRUPOS.flatMap(([g, n, sub]) => { const l = itens.filter(x => x.grupo === g); return l.length ? [h('h3.vz-grupo', null, n, h('small', null, sub)), h('ul', null, l.map(linha))] : []; }) : itens.length > 0 ? [h('ul', null, itens.map(linha))] : []), aba === 'gratis' && !busca && !genero && Voz.ia && [Voz.ia, Voz.ia.leves].some(x => x && x.estado !== 'pronta') && h('div.vz-faltam', null, h('h3.vz-grupo', null, 'Dá para baixar mais'), pacotes ||= pacotesDeVoz({ h, botao: k.botao || ((t, i, f, c = '') => h('button.bt' + c, { type: 'button', onclick: f }, ic(i), h('span', null, t))), avisar }, Voz)),
+      !itens.length && !erro && h('p.nada', null, indo ? 'Procurando vozes' : aba === 'gratis' && !busca && !genero ? 'Nenhuma voz neste computador ainda. Baixe uma das opções abaixo.' : aba === 'salvas' ? 'Toque no coração de uma voz para guardar aqui.' : 'Nenhuma voz com esses filtros.'),
       aba === 'catalogo' && mais && h('button.bt.vz-mais', { type: 'button', disabled: indo, onclick: () => { pagina++; procurar(true); } }, indo ? 'Carregando' : 'Carregar mais')].filter(Boolean));
     /* chegou no fim da lista: já traz a próxima página. Com erro, só no toque. */
     const fim = corpo.querySelector('.vz-mais'); if (fim && !indo && !erro) olho?.observe(fim); };
+  /* uma voz que acabou de descer entra na lista */
+  let pacotes, tinha = JSON.stringify([Voz.ia?.estado, Voz.ia?.leves?.estado]); const soltaVoz = Voz.escutar?.(() => { const t = JSON.stringify([Voz.ia?.estado, Voz.ia?.leves?.estado]); if (t === tinha) return; tinha = t; if (aba === 'gratis') procurar(); });
   const olho = window.IntersectionObserver && new IntersectionObserver(l => { if (mais && !indo && !erro && l.some(x => x.isIntersecting)) { olho.disconnect(); pagina++; procurar(true); } });
-  const doApp = async () => (await Voz.vozes()).filter(x => !x.conta).map(x => ({ id: x.nome, voz: x.nome, nome: nomeVoz(x.nome), genero: x.genero, lingua: x.lingua, origem: 'app', pt: /^pt/i.test(x.lingua), ia: x.ia })).sort((a, b) => (b.pt - a.pt) || (!!b.ia - !!a.ia));
+  const doApp = async () => (await Voz.vozes()).filter(x => !x.conta).map(x => ({ id: x.nome, voz: x.nome, nome: nomeVoz(x.nome), genero: x.genero, lingua: x.lingua, origem: 'app', pt: /^pt/i.test(x.lingua), ia: x.ia, grupo: grupoDaVoz(x) })).sort((a, b) => (b.pt - a.pt) || (!!b.ia - !!a.ia));
   const procurar = async soma => { const minhaVez = ++vez, onde = aba; indo = true; erro = ''; if (!soma) { pagina = 0; lista = []; mais = false; total = 0; } pintar();
     try {
       if (onde === 'gratis') { const r = await doApp(); if (minhaVez !== vez) return; lista = r; }
@@ -71,7 +74,7 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
   const trocar = a => { aba = a; calar(); lista = []; total = 0; pintarFiltros(); if (a === 'salvas') { vez++; indo = false; erro = ''; pintar(); } else procurar(); };
   let espera; const campo = h('input.de.largo', { type: 'search', placeholder: 'Buscar pelo nome', 'aria-label': 'Buscar voz', oninput: () => { busca = campo.value.trim(); clearTimeout(espera); espera = setTimeout(() => aba === 'catalogo' ? procurar() : pintar(), 400); } });
   const d = janela(titulo, h('div.vz-corpo', null, h('p.vz-uso', null, 'Em uso agora: ', h('b', null, nomeVoz(atual))), h('div.vz-topo', null, abas, campo), filtros, sobre, falha, corpo), '.larga.catalogo');
-  d.addEventListener('close', () => { calar(); clearTimeout(espera); olho?.disconnect(); vez++; });
+  d.addEventListener('close', () => { soltaVoz?.(); calar(); clearTimeout(espera); olho?.disconnect(); vez++; });
   trocar(aba);
 }
 
@@ -120,22 +123,34 @@ function clonar(k, E, v, salvar, mudou) {
 
 /* ---------- Sons: criar um efeito sonoro e falas com as mesmas vozes ---------- */
 const IDEIAS = ['Buzina de estádio', 'Plateia rindo alto', 'Moedas caindo num balde', 'Tambor de suspense', 'Vitória de videogame antigo', 'Trovão bem perto'];
-export function criarSons(k, Voz, { usar, novaFala }) {
+/* Uma frase dita por uma voz, guardada em Meus sons como qualquer outro som. */
+function somFalado(k, Voz, { usar, enviar }) {
+  const { h, ic, botao, avisar, janela } = k; let voz = Voz.ler().voz || '', ouvindo = 0, feitos = [];
+  const texto = h('textarea', { rows: 2, maxLength: 300, placeholder: 'O que a voz vai dizer. Ex.: chegou presente, muito obrigado', 'aria-label': 'O que a voz vai dizer', oninput: () => { ouvir.disabled = guardar.disabled = !texto.value.trim(); } }), nome = h('input.de.largo', { type: 'text', maxLength: 60, placeholder: 'Nome do som (opcional)', 'aria-label': 'Nome do som falado' }), falha = h('p.falha', { role: 'status', hidden: true }), qual = h('span.vz-que'), lista = h('div.meus-sons');
+  const dizer = t => { falha.textContent = t || ''; falha.hidden = !t; }, pintarVoz = () => qual.replaceChildren(h('b', null, nomeVoz(voz)), h('small', null, voz ? origemVoz(voz) : 'A voz em português que estiver pronta')), jeito = () => { const c = Voz.ler(); return { texto: texto.value.trim(), voz, velocidade: c.velocidade, tom: c.tom }; };
+  const rotulo = (b, t, i) => { b.querySelector('span').textContent = t; if (i) b.querySelector('.ic').replaceWith(ic(i)); };
+  const ouvir = botao('Ouvir', 'tocar', async () => { dizer(); if (ouvindo) { ouvindo = 0; rotulo(ouvir, 'Ouvir', 'tocar'); return Voz.parar(); } const eu = ouvindo = Date.now(); rotulo(ouvir, 'Parar', 'parar'); try { await Voz.ouvir({ ...jeito(), efeito: '', volume: 80 }); } catch (e) { dizer(e.message); } if (ouvindo === eu) { ouvindo = 0; rotulo(ouvir, 'Ouvir', 'tocar'); } });
+  const guardar = botao('Guardar em Meus sons', 'mais', async () => { dizer(); guardar.disabled = true; rotulo(guardar, 'Guardando'); try { const j = jeito(), dados = await Voz.audio(j), n = (nome.value.trim() || j.texto.replace(/\([^)]*\)/g, '')).replace(/[\\/:*?"<>|.,;!]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Fala', s = await enviar(new File([dados], n + '.wav', { type: 'audio/wav' })); feitos = [s, ...feitos]; lista.replaceChildren(...feitos.map(x => usar(x))); nome.value = ''; avisar(`${s.nome} está em Meus sons.`); } catch (e) { dizer(e.message); } guardar.disabled = !texto.value.trim(); rotulo(guardar, 'Guardar em Meus sons'); }, '.forte');
+  ouvir.disabled = guardar.disabled = true; pintarVoz();
+  return h('section.cartao.form', null, h('h2', null, 'Som falado'), h('p.dica', null, 'Escreva uma frase e escolha a voz. Ela vira um som em Meus sons e serve em presente, alerta e mesa.'), texto, h('div.vz-atual', null, qual, botao('Escolher voz', 'voz', () => catalogoVozes({ h, ic, janela, avisar, botao, num: n => Number(n).toLocaleString('pt-BR') }, Voz, { atual: voz, titulo: 'Voz do som', abrirEm: 'gratis', escolher: x => { voz = x; pintarVoz(); }, irConectar: () => { location.hash = '#/voz'; } }))), nome, falha, h('div.vz-acoes', null, ouvir, guardar), lista);
+}
+export function criarSons(k, Voz, { usar, novaFala, enviar }) {
   const { h, ic, botao, avisar } = k, E = Voz.eleven, caixa = h('div.criar');
   let feitos = [], segundos = 0, chaveTela;
   const texto = h('textarea', { rows: 3, maxLength: 450, placeholder: 'Descreva o som. Ex.: plateia gritando gol num estádio lotado', 'aria-label': 'Descrição do som' }), nome = h('input.de.largo', { type: 'text', maxLength: 60, placeholder: 'Nome do som (opcional)', 'aria-label': 'Nome do som' }), falha = h('p.falha', { role: 'status', hidden: true });
   const pintarFeitos = () => lista.replaceChildren(...feitos.map(s => usar(s)));
   const lista = h('div.meus-sons');
+  const falado = Voz.audio && enviar && somFalado(k, Voz, { usar, enviar });
   const ir = botao('Criar som', 'estrela', async () => { const t = texto.value.trim(); if (!t) return texto.focus(); falha.hidden = true; ir.disabled = true; ir.querySelector('span').textContent = 'Criando';
     try { const s = await E.som({ texto: t, ...(segundos && { segundos }), ...(nome.value.trim() && { nome: nome.value.trim() }) }); feitos = [s, ...feitos]; nome.value = ''; pintarFeitos(); }
     catch (e) { falha.textContent = e.message; falha.hidden = false; } ir.disabled = false; ir.querySelector('span').textContent = 'Criar som'; }, '.forte');
   const dura = h('div.troca', { role: 'group', 'aria-label': 'Duração' }, [[0, 'Automática'], [2, '2 s'], [5, '5 s'], [10, '10 s'], [20, '20 s']].map(([x, n]) => h('button', { type: 'button', 'aria-pressed': x === segundos, onclick() { segundos = x; dura.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); } }, n)));
   const pintar = () => { const nova = E ? String(ligada(E)) : 'sem'; if (nova === chaveTela) return; chaveTela = nova;
-    const fala = h('section.cartao.form', null, h('h2', null, 'Fala pronta'), h('p.dica', null, 'Uma frase dita na hora por um botão da mesa, com a voz que você quiser: grátis, da sua conta ou do catálogo.'), h('div.vz-acoes', null, botao('Criar botão de fala', 'voz', novaFala, '.forte')));
+    const fala = h('section.cartao.form', null, h('h2', null, 'Botão de fala na mesa'), h('p.dica', null, 'Um botão da mesa de som que fala uma frase na hora, com a voz que você quiser.'), h('div.vz-acoes', null, botao('Criar botão de fala', 'voz', novaFala, '.forte')));
     const efeito = !E ? null : ligada(E) ? h('section.cartao.form', null, h('h2', null, 'Efeito sonoro'), h('p.dica', null, 'Escreva o que quer ouvir e a ElevenLabs cria o som. Ele fica em Meus sons e serve em presente, alerta e mesa. Cada criação gasta créditos.'), texto,
         h('div.fichas', null, IDEIAS.map(n => h('button', { type: 'button', onclick() { texto.value = n; texto.focus(); } }, n))), h('div.campo.quebra', null, h('span', null, 'Duração'), dura), nome, falha, h('div.vz-acoes', null, ir), lista)
       : h('section.cartao.form', null, h('h2', null, 'Efeito sonoro'), h('p.dica', null, 'A ElevenLabs cria o som a partir de uma descrição. Para usar, conecte a sua conta.'), h('div.vz-acoes', null, h('a.bt.forte', { href: '#/voz' }, ic('link'), h('span', null, 'Conectar em Voz do chat'))));
-    caixa.replaceChildren(...[efeito, fala].filter(Boolean)); };
+    caixa.replaceChildren(...[falado, efeito, fala].filter(Boolean)); };
   pintar(); const larga = Voz.escutar(() => { if (!caixa.isConnected) return caixa._foi && larga(); pintar(); }); requestAnimationFrame(() => { caixa._foi = 1; });
   return caixa;
 }

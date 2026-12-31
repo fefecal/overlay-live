@@ -48,7 +48,7 @@ async function comEfeito(v, acaba) {
   const c = contexto(), som = await c.decodeAudioData(await (v.dados || (await fetch(v.url)).arrayBuffer())); if (v.parou) return;
   const s = c.createBufferSource(), g = c.createGain(); s.buffer = som; s.playbackRate.value = RITMO[v.efeito] || 1; g.gain.value = v.volume / 100; g.connect(c.destination);
   const extra = EFEITOS[v.efeito] ? EFEITOS[v.efeito](c, s, g) : void s.connect(g), resto = { eco: 700, caverna: 1200 }[v.efeito] || 0;
-  v.parar = () => { g.disconnect(); extra?.stop(); try { s.stop(); } catch {} }; s.onended = () => setTimeout(acaba, resto); s.start();
+  v.parar = () => { g.disconnect(); extra?.stop(); try { s.stop(); } catch {} }; s.onended = () => setTimeout(acaba, resto); s.start(); v.aoComecar?.(som.duration / s.playbackRate.value);
   /* o som pode parar de andar (saída de áudio trocada, página dormindo): sem este prazo a fala nunca acabaria e as outras ficariam presas atrás dela */
   prazo(v, som.duration / s.playbackRate.value * 1000 + resto + 2500, () => { if (c.state !== 'running' || c.currentTime - de < som.duration / 2) { c.close().catch(() => {}); if (audio === c) audio = null; } acaba(); }); const de = c.currentTime;
 }

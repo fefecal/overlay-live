@@ -87,12 +87,12 @@ impl Voz {
     }
 
     /// Quando a live começa: deixa a voz de IA pronta para a primeira fala.
-    pub fn aquecer(&self) {
-        let ia = self.fora.ia.clone();
+    pub fn aquecer(&self, voz: &str) {
+        let (ia, voz) = (self.fora.ia.clone(), voz.to_owned());
         let _ = std::thread::Builder::new()
             .name("aquece-voz".into())
             .stack_size(256 * 1024)
-            .spawn(move || ia.aquecer());
+            .spawn(move || ia.aquecer(&voz));
     }
 
     fn guardar(&self, numero: u64, audio: Bytes) {

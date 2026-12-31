@@ -25,7 +25,7 @@ export function criarJogosTela(k, { chave, janela, escolherPresente, achar, dese
     const pintarSel = () => { cartoes.forEach(b => b.setAttribute('aria-pressed', b.dataset.j === sel)); corpo.replaceChildren(...painel()); marcar(); };
     const marcar = () => { const j = D.agora('jogo') || {}; cartoes.forEach(b => { b.querySelector('.jg-vivo').hidden = !(b.dataset.j === j.qual && ['entrada', 'vale'].includes(j.fase)); }); };
     function painel() {
-      const id = sel, nome = JOGOS[id][0], x = c[id], est = h('b.dn-rel'), sub = h('small'), bts = h('div.linha.cola'), quem = h('div.jg-quem'), v = faixaDe({ id: 'jg', tipo: id, estilo: estilo(), opcoes: {} }, 'jg-palco', { folga: .92, max: 1, som: true });
+      const id = sel, nome = JOGOS[id][0], x = c[id], est = h('b.dn-rel'), sub = h('small'), bts = h('div.linha.cola'), quem = h('div.jg-quem'), v = faixaDe({ id: 'jg', tipo: id, estilo: estilo(), opcoes: {} }, 'jg-palco', { folga: .92, max: 1, som: true, viva: true });
       const agora = h('section.cartao.dn-agora', null, h('div.dn-topo', null, h('div', null, est, sub), bts), h('div.jg-meio', null, v.el, quem)), semTela = () => !meus().some(o => o.tipo === id && !o.solto), aviso = h('p.falha');
       const abrir = (acao = 'jogo_abrir') => () => { const j = D.agora('jogo'); const vai = () => D.acao(acao, { qual: id }); if (j?.qual && j.qual !== id && ['entrada', 'vale'].includes(j.fase)) { const d = janela('Trocar de jogo?', h('div.form', null, h('p', null, `${JOGOS[j.qual][0]} ainda está no ar e vai parar.`), h('div.linha', null, h('span'), botao('Começar ' + nome, 'tocar', () => { d.close(); vai(); }, '.forte')))); return; } vai(); };
       const pinta = () => {

@@ -9,6 +9,7 @@ mod eleven;
 mod livepix;
 mod evento;
 mod falas;
+mod fonemas;
 mod jeitos;
 // Fora do Windows, a janela antiga só é desenhada nos testes.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -32,6 +33,7 @@ mod uso;
 mod voicemod;
 mod voz;
 mod vozia;
+mod vozmotor;
 
 #[cfg(windows)]
 mod janela;
@@ -48,6 +50,10 @@ use crate::disco::Disco;
 use crate::nucleo::Comando;
 
 fn main() {
+    if std::env::args().any(|a| a == vozmotor::SO_AS_VOZES) {
+        vozmotor::atender();
+        return;
+    }
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--painel") {
         janela::painel();
