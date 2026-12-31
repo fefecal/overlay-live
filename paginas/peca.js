@@ -61,10 +61,10 @@ export const nomePresente = p => NOMES[p] || p || '';
 export const acharPresente = (catalogo, nome) => catalogo?.find(x => x.nome === nome) || catalogo?.find(x => nomePresente(x.nome) === nomePresente(nome));
 
 const folhas = new Map(), modulos = new Map();
-const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; })); return folhas.get(nome); };
+const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; return s; })); return folhas.get(nome); };
 /* folha própria de um tema (FAMILIAS[x].folha): só é lida quando alguém usa o tema */
-export const registrarFolha = (nome, css) => { const s = new CSSStyleSheet(); s.replaceSync(css); folhas.set(nome, Promise.resolve(s)); };
-export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); return s; }) }))); // para o pacote de um arquivo só
+export const registrarFolha = (nome, css) => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; folhas.set(nome, Promise.resolve(s)); };
+export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); s.texto = t; return s; }) }))); // para o pacote de um arquivo só
 export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguais
   if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha('comum')]).then(async ([m, comum]) => { m.default.folhas = [comum, await folha(m.default.folha || tipo)]; return m.default; }));
   return modulos.get(tipo);
@@ -122,6 +122,7 @@ export function montar(overlay, mod, estado, conversa = []) {
       if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
       if (m.t === 'por_cima') porCima(m.v);
+      if (m.t === 'alerta') mod.sabe?.(no, c, m.v); /* quem só precisa saber que há um alerta na tela */
       if (m.t === 'evento') { if (m.v.tipo === 'comentario' && mod.usa.includes('chat')) pintar(); mod.evento?.(no, c, m.v); }
     },
     /* teste local: a peça mostra na hora o que faz, sem passar pela live. sorteia() devolve um presente de exemplo */
@@ -131,8 +132,8 @@ export function montar(overlay, mod, estado, conversa = []) {
     /* só nas prévias do painel, depois de parar: vira foto. O que as animações desenharam fica escrito em cada parte, e cada canvas encolhe
        para o tamanho em que aparece. Sem isso, uma dúzia de overlays parados segura centenas de MB, e qualquer mudança na página repassa por todos.
        Daqui não anda mais: para animar de novo, monta outra */
-    foto() {
-      if (!el.isConnected) return; const k = Math.min(1, el.getBoundingClientRect().width / (el.offsetWidth || 1) * devicePixelRatio * 1.3 || 1), anda = raiz.getAnimations({ subtree: true }).filter(a => a.effect?.target && !a.effect.pseudoElement);
+    foto(tam) {
+      if (!el.isConnected) return; const k = tam || Math.min(1, el.getBoundingClientRect().width / (el.offsetWidth || 1) * devicePixelRatio * 1.3 || 1), anda = raiz.getAnimations({ subtree: true }).filter(a => a.effect?.target && !a.effect.pseudoElement);
       for (const a of anda) if (!(window.CSSTransition && a instanceof CSSTransition)) try { a.commitStyles(); } catch { /* parte escondida */ }
       el.toggleAttribute('data-foto', true); for (const a of anda) try { a.cancel(); } catch { /* acabou no caminho */ }
       for (const t of raiz.querySelectorAll('canvas')) { const w = t.offsetWidth, h = t.offsetHeight, q = Math.min(1, k * w / t.width); if (!w || !h || !t.width || !t.getContext('2d')) continue; const m = t.cloneNode(false); m.width = Math.max(1, t.width * q); m.height = Math.max(1, t.height * q); m.style.width = w + 'px'; m.style.height = h + 'px'; const g = m.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, m.width, m.height); t.replaceWith(m); t.width = t.height = 0; }

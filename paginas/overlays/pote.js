@@ -125,6 +125,14 @@ function encolhe(s, k) {
 }
 function chao(s, l) { const f = s.f; let a = 0; if (l) for (let y = s.topo; y < f.base; y += 4) a += Math.max(0, morro(f, y) - larguraEm(f, y)) * 8; s.cabeTudo = s.area * .84 + a * .66; }
 function solta(n, c, s, { im, moedas, teste }) { const lado = ladoDe(s, c.o, moedas), meia = Math.max(0, s.f.boca - lado * .75), b = nasce(s, im, lado, X + R(-1, 1) * meia, -lado - R(0, 30), R(6.28)); b.teste = teste; b.moedas = moedas; b.corpo.setLinearVelocity(new Vec2(R(-1.2, 1.2), R(6, 9))); b.corpo.setAngularVelocity(R(-5, 5)); return b; }
+/* a animação do combo e o som dela saem juntos. O alerta do mesmo combo já tem o som dele: aí o pote fica quieto, e com outro alerta tocando ele toca baixo */
+const combo = (n, c, e, d, ja) => {
+  if (!d) return; const T = n._t, vai = () => {
+    if (T.fim) return; reagir(T, T.w / 2, T.a * .46, d, .95); if (!c.o.som_combo || !c.toca) return; const a = c.estado.alertaSoa && n._alerta, soa = a && !a.saindo && a.som !== 'nenhum';
+    if (soa && a.combo === e.id && (a.opcoes?.marcos || [10 ** (d + 1)]).includes(10 ** (d + 1))) return; const v = c.toca / 140; if (!soa) Som.saida.volume = v; Som.combo(d, soa ? Math.min(1, .4 * v / (Som.saida.volume || v)) : 1);
+  };
+  ja || !c.estado.alertaSoa ? vai() : setTimeout(vai, 70); /* combo que chega de uma vez: o aviso do alerta vem logo atrás */
+};
 const placar = (n, s) => txt(n, '.quantos', num(Math.max(0, s.soma - s.base + s.provas)));
 /* o que é teste (o motor marca em 'prova') não entra na conta da live */
 const daLive = m => Object.entries(m || {}).map(([nome, x]) => [nome, (x.quantidade || 0) - (m.prova?.q[nome] || 0), x.imagem]);
@@ -202,11 +210,12 @@ const ent = x => x * x;
 function parar(n) { const T = n._t, s = n._s; if (!s.parado) return; const g = T.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, T.w, T.a); g.setTransform(1, 0, 0, 1, M + n._l, M); cena(g, s, 0); }
 
 export default {
-  nome: 'Pote de presentes', grupo: 'Presentes', tamanho: ({ o }) => [W + (o.quando === 'junta' ? 2 * LADO : 0), A], usa: ['evento', 'por_presente', 'toca'], resumo: 'Os presentes da live caem, rolam e vão se acumulando. Quando enche, transborda e o monte cresce em volta.',
+  nome: 'Pote de presentes', grupo: 'Presentes', tamanho: ({ o }) => [W + (o.quando === 'junta' ? 2 * LADO : 0), A], usa: ['evento', 'por_presente', 'toca', 'alerta'], resumo: 'Os presentes da live caem, rolam e vão se acumulando. Quando enche, transborda e o monte cresce em volta.',
   estilos: estilos(), opcoes: [
-    { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'quando', nome: 'Quando encher', tipo: 'escolha', itens: [['junta', 'Transbordar e continuar juntando em volta'], ['dentro', 'Continuar juntando só dentro do pote'], ['festa', 'Festejar e começar de novo']], padrao: 'junta', refaz: true }, { id: 'lembra', nome: 'Ao abrir, já mostrar os presentes desta live', tipo: 'liga', padrao: true }, { id: 'cheio', nome: 'Texto da festa', tipo: 'texto', padrao: 'Pote cheio!' },
-    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'teto', nome: 'Máximo de presentes na tela (menos fica mais leve)', tipo: 'faixa', min: 60, max: TETO, padrao: 150 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som da festa', tipo: 'liga', padrao: true },
+    { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'quando', nome: 'Quando encher', tipo: 'escolha', itens: [['junta', 'Transbordar e continuar juntando em volta'], ['dentro', 'Continuar juntando só dentro do pote'], ['festa', 'Festejar e começar de novo']], padrao: 'junta', refaz: true }, { id: 'lembra', nome: 'Ao abrir, já mostrar os presentes desta live', tipo: 'liga', padrao: true }, { id: 'cheio', nome: 'Texto da festa', tipo: 'texto', padrao: 'Pote cheio!', se: o => o.quando === 'festa' },
+    { id: 'cabe', nome: 'Presentes para encher, mais ou menos', tipo: 'faixa', min: 15, max: 120, padrao: 40 }, { id: 'teto', nome: 'Máximo de presentes na tela (menos fica mais leve)', tipo: 'faixa', min: 60, max: TETO, padrao: 150 }, { id: 'conta', nome: 'Mostrar quantos já caíram', tipo: 'liga', padrao: true }, { id: 'som_combo', nome: 'Som do combo (100, 1.000, 10.000 e 100.000)', tipo: 'liga', padrao: true }, { id: 'som', nome: 'Som da festa (quando o pote enche)', tipo: 'liga', padrao: true, se: o => o.quando === 'festa' },
   ],
+  sabe(n, c, a) { n._alerta = a; },
   testes: ['Soltar um presente', 'Soltar 10', 'Encher o pote'],
   testar(n, c, i, sorteia) { const m = i === 2 ? n._s.quando === 'festa' ? Math.ceil(c.o.cabe * 1.25) - n._s.b.length : 50 : i ? 10 : 1; for (let k = 0; k < Math.max(1, m); k++) this.evento(n, c, { ...sorteia(), id: 'teste' + Math.random(), quantidade: 1 }); },
   criar(c) {
@@ -225,7 +234,7 @@ export default {
   },
   evento(n, c, e) {
     if (e.tipo !== 'presente') return; const s = n._s, q = e.quantidade || 1, ja = n._vistos.get(e.id) || 0; if (q <= ja) return; n._vistos.delete(e.id); if (n._vistos.size > 400) n._vistos.delete(n._vistos.keys().next().value); n._vistos.set(e.id, q);
-    const cada = (e.moedas || 0) / q; s.precos.set(e.presente, cada); reagir(n._t, n._t.w / 2, n._t.a * .46, degrau(ja, q), .95); n._t.rodar(); if (!deTeste(e) && !c.estado.por_presente?.prova?.ids.has(e.id)) return; /* o de verdade cai pela conta do motor */
+    const cada = (e.moedas || 0) / q; s.precos.set(e.presente, cada); combo(n, c, e, degrau(ja, q), ja); n._t.rodar(); if (!deTeste(e) && !c.estado.por_presente?.prova?.ids.has(e.id)) return; /* o de verdade cai pela conta do motor */
     s.provas += q - ja; placar(n, s); cai(n, c, { nome: e.presente, imagem: e.imagem, q: q - ja, moedas: cada, teste: true }); clearTimeout(n._volta); n._volta = setTimeout(() => this.limpaTeste(n), 12000);
   },
   limpaTeste(n) {

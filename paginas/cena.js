@@ -9,12 +9,12 @@ export const medidas = deitada => deitada ? [1920, 1080] : [1080, 1920];
 /* onde a camada fica: gira em volta do próprio meio */
 export const lugarDe = (c, [w, a], eixo) => { const [x, y] = c[eixo] || c.v; return `translate(${x + w * c.tam / 2}px,${y + a * c.tam / 2}px) rotate(${c.giro || 0}deg) scale(${c.tam}) translate(-50%,-50%)`; };
 const espera = ms => new Promise(f => setTimeout(f, ms)), SAI = 'cubic-bezier(.16,1,.3,1)', quieto = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-export function criarCena({ estado, conversa = [], deitada = false, traz = carregar } = {}) {
+export function criarCena({ estado, conversa = [], deitada = false, traz = carregar, monta = montar } = {}) {
   const palco = h('div'), el = h('div', { style: 'position:absolute;left:0;top:0;overflow:hidden' }, palco), pecas = new Map(); let atual = null, vez = 0, eixo = deitada ? 'h' : 'v';
   const medir = () => { const [w, a] = medidas(eixo === 'h'); el.style.width = w + 'px'; el.style.height = a + 'px'; };
   const por = (p, c) => { p.camada = c; p.el.style.transform = lugarDe(c, p.peca.tamanho(), eixo); p.el.style.opacity = (c.opaco ?? 100) / 100; };
   const arrumar = cena => { atual = cena; cena.camadas.forEach((c, i) => { const p = pecas.get(c.overlay); if (!p) return; p.el.style.zIndex = i + 1; p.el.hidden = c.mostra === false; por(p, c); }); };
-  async function nova(o, c) { const mod = await traz(o.tipo), peca = montar(o, mod, typeof estado === 'function' ? estado(o.id) : estado, conversa), n = h('div', { style: 'position:absolute;left:0;top:0;transform-origin:0 0', 'data-id': o.id }, peca.el); n.hidden = c.mostra === false; return { peca, el: n, overlay: o }; }
+  async function nova(o, c) { const mod = await traz(o.tipo), peca = monta(o, mod, typeof estado === 'function' ? estado(o.id) : estado, conversa), n = h('div', { style: 'position:absolute;left:0;top:0;transform-origin:0 0', 'data-id': o.id }, peca.el); n.hidden = c.mostra === false; return { peca, el: n, overlay: o }; }
   const tapar = async (jeito, cor, troca) => { // cobre a tela, troca por trás e descobre
     const [w, a] = medidas(eixo === 'h'), n = jeito === 'cortina' ? 2 : 6, tiras = Array.from({ length: n }, (_, i) => { const t = h('i'); t.style.cssText = `position:absolute;z-index:999;background:${cor};` + (jeito === 'cortina' ? `top:0;bottom:0;width:${w / 2 + 2}px;${i ? 'right' : 'left'}:0;transform:translateX(${i ? 101 : -101}%);box-shadow:0 0 0 10px #fff3` : `left:-20%;width:140%;height:${a / n + 2}px;top:${i * a / n}px;transform:translateX(${i % 2 ? 101 : -101}%);filter:brightness(${1 - i % 2 * .12})`); el.append(t); return t; });
     const fora = i => `translateX(${(jeito === 'cortina' ? i : i % 2) ? 101 : -101}%)`, atraso = i => jeito === 'cortina' ? 0 : i * 45, anda = (i, k, f) => tiras[i].animate(k, { duration: 430, delay: atraso(i), easing: f, fill: 'both' }).finished;

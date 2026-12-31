@@ -845,7 +845,8 @@ impl Nucleo {
     fn dizer_quem_toca(&mut self) {
         let volume = self.motor.volume_geral();
         let donos = self.donos();
-        let no_painel = if donos.iter().any(|(_, o)| de_alerta(o)) {
+        let com_alerta = donos.iter().any(|(_, o)| de_alerta(o));
+        let no_painel = if com_alerta {
             0
         } else {
             100
@@ -858,7 +859,7 @@ impl Nucleo {
                     Papel::Painel => no_painel,
                     Papel::Overlay => volume,
                 };
-                json!({"t": "toca", "v": v, "ids": ids}).to_string()
+                json!({"t": "toca", "v": v, "ids": ids, "alerta": com_alerta}).to_string()
             })
             .collect();
         // Dois tocadores do YouTube tocariam a mesma música em dobro.

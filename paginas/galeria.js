@@ -62,7 +62,7 @@ function receber(m) {
   if (m.t === 'overlays') return mostrar(m.v, m.cena).then(quer => { if (quer !== pedido) { pedido = quer; ws.close(); } }); // passou a usar outro assunto: abre de novo pedindo
   if (m.t === 'prova') return provar(m.v);
   if (m.t === 'som') return som(m.v.som, m.v.volume, m.v);
-  if (m.t === 'toca') { toca = m.v; comSom = new Set(m.ids); return; }
+  if (m.t === 'toca') { toca = m.v; comSom = new Set(m.ids); estado.alertaSoa = !!m.alerta; return; }
   if (m.t === 'voz') return voz(m.v);
   if (m.t === 'calar') return calar();
   if (m.t === 'calar_fala') return calarFala();

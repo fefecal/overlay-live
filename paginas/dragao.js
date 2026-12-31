@@ -70,7 +70,7 @@ const W = 2 * D, PROJ = new Float32Array([W / 1080, 0, 0, 0, 0, W / 1080, 0, 0, 
 const zPerto = 380, zLonge = 4600; PROJ[10] = -(zLonge + zPerto) / (zLonge - zPerto); PROJ[14] = D * (zLonge + zPerto) / (zLonge - zPerto) - 2 * zLonge * zPerto / (zLonge - zPerto);
 const abre = async b => new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 
-let vivo = null, vem = null, solta, uso = 0; const arma = () => { solta = setTimeout(() => { if (performance.now() - uso < 20e3) return arma(); vivo?.fim(); vivo = vem = null; }, 90e3); }; /* em uso: não solta no meio da cena */
+let vivo = null, vem = null, solta, uso = 0; const arma = () => { solta = setTimeout(() => { const q = performance.now() - uso; if (q < 20e3) return arma(); if (vivo && preparo.painel && q < 20 * 60e3) { vivo.el.width = vivo.el.height = 8; return arma(); } vivo?.fim(); vivo = vem = null; }, 90e3); }; /* em uso: não solta no meio da cena. No painel só a tela dele encolhe, e o resto espera 20 minutos: refazer tudo a cada teste era a demora do "preparando" */
 export const pronto = () => { uso = performance.now(); return vivo; };
 /* carrega a malha e liga a placa. Sem WebGL2 devolve null, e a cena usa o desenho antigo. Um minuto e meio sem dragão: devolve a memória */
 export function carregar() { clearTimeout(solta); arma(); return vem ||= montar().then(v => vivo = v).catch(e => { console.warn('Dragão em 3D indisponível:', e.message); return null; }); }

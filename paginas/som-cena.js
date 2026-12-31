@@ -154,6 +154,15 @@ const EFEITOS = {
   fvence: (c, t, f) => { const m = f < 1 ? [[0, 523], [.12, 659], [.24, 784], [.42, 1047]] : [[0, 392], [.12, 523], [.24, 659], [.36, 784], [.6, 659], [.72, 784], [.9, 1047]]; m.forEach(([q, x], i) => { const u = i === m.length - 1, d = u ? .9 : .13; nota(c, x, t + q, .07, d, 'square', .002); nota(c, x * .75, t + q, .045, d, 'square', .002); nota(c, x / 4, t + q, .08, d, 'triangle', .002); if (u) nota(c, x * 1.26, t + q, .04, d, 'square', .002); }); },
   grau: (c, t, n) => [0, 2, 4].forEach((x, i) => nota(c, tom(x + n * 3), t + i * .05, .12, .5, 'triangle')),
 };
+/* a reação do combo no pote (degrau.js), nos mesmos instantes: as ondas do 100, a fonte do 1.000, o puxão e o raio do 10.000, a galáxia do 100.000 */
+export const combo = agora((c, t, d, f = 1) => {
+  const n = (k, q, p, cai, onda = 'triangle', base) => nota(c, tom(k, base), t + q, p * f, cai, onda), brilho = (q, k, p = .035) => nota(c, tom(k, 1046.5), t + q, p * f, .5);
+  const golpe = (q, p) => { nota(c, 150, t + q, p * f, .7).frequency.exponentialRampToValueAtTime(38, t + q + .35); banda(c, 'lowpass', 5200, 180, t + q, .6, .22 * f, .004); };
+  if (d === 1) [0, 2, 4].forEach((k, i) => { n(k + 2, i * .22, .3, .45); brilho(i * .22 + .02, k + 2, .09); });
+  if (d === 2) { golpe(0, .35); for (let i = 0; i < 8; i++) n(i, .03 + i * .055, .2, .3); [0, 2, 3, 5].forEach(k => n(k, .52, .12, 1.1)); for (let i = 0; i < 9; i++) brilho(.62 + i * .085, 3 + i * 7 % 6, .06); }
+  if (d === 3) { banda(c, 'bandpass', 260, 4200, t, .95, .3 * f, .9); for (let i = 0; i < 9; i++) n(i, .1 + i * .09, .03 + i * .006, .18); golpe(.95, .6); [0, 2, 3, 5, 7].forEach((k, i) => n(k, .97 + i * .03, .1, 1.5)); [0, 3].forEach(k => n(k, .97, .06, 1.3, 'sawtooth', 130.8)); for (let i = 0; i < 6; i++) brilho(1.7 + i * .07, 4 + i); }
+  if (d === 4) { for (const g of [130.8, 196, 261.6]) banda(c, 'lowpass', 180, 1500, t, 2.5, .07 * f, 2.2, g); for (let i = 0; i < 22; i++) n(Math.round(i * 12 / 21), .15 + i * .105, .035 + i * .002, .25); for (let i = 0; i < 7; i++) banda(c, 'bandpass', 3200, 700, t + .5 + i * .28, .42, .07 * f, .08); golpe(2.5, .75); [0, 2, 3, 5, 7, 8, 10].forEach((k, i) => n(k, 2.52 + i * .04, .09, 2)); [0, 3, 5].forEach(k => n(k, 2.52, .06, 1.9, 'sawtooth', 130.8)); for (let i = 0; i < 10; i++) brilho(2.8 + i * .09, 3 + i % 7); }
+});
 export const efeito = publico((nome, d = 1) => { const c = liga(); if (c) EFEITOS[nome](c, hora(c), d); });
 
 /* ---------- trilhas das cenas que cuidam do próprio som (cena.trilha) ---------- */

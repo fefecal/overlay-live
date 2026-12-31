@@ -74,7 +74,7 @@ PAGINAS = [
     ("target: '_blank', rel: 'noopener' }", "onclick: e => { e.preventDefault(); abrirSite('myinstants'); } }"),
 ]
 # O mesmo overlay pode estar aberto em outro link: cada um sabe se é ele que faz som
-CENA = [("montar(o, mod, estado, conversa)", "montar(o, mod, typeof estado === 'function' ? estado(o.id) : estado, conversa)")]
+CENA = [("monta(o, mod, estado, conversa)", "monta(o, mod, typeof estado === 'function' ? estado(o.id) : estado, conversa)")]
 RESUMO = [("if (Lives.planilha) return Lives.planilha();",
            "if (Lives.planilha) return Lives.planilha().then(c => avisar(`Planilha salva em ${c}`, Lives.abrirBaixados, 'Abrir pasta'), e => avisar(e.message));")]
 AOVIVO = [("h('h1', null, 'Ao vivo'), nums, tam)",
