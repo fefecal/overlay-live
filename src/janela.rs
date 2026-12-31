@@ -18,11 +18,11 @@ use tao::event::{
 };
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
-use tao::window::{Icon as IconeDaJanela, ResizeDirection, Window, WindowBuilder};
+use tao::window::{Icon as IconeDaJanela, Window, WindowBuilder};
 use tokio::sync::mpsc::Sender;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use windows::Win32::Foundation::{HANDLE, HWND};
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
 };
@@ -30,9 +30,13 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, ReleaseDC, SetDIBitsToDevice,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, ReleaseCapture, VK_LBUTTON, VK_RBUTTON,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IsIconic, MB_ICONERROR, MB_OK, MessageBoxW, SW_RESTORE, SetForegroundWindow,
-    ShowWindow,
+    FindWindowW, GetCursorPos, GetSystemMetrics, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
+    HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsIconic, MB_ICONERROR, MB_OK, MessageBoxW,
+    PostMessageW, SM_SWAPBUTTON, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_NCLBUTTONDOWN,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 use wry::{
@@ -792,7 +796,7 @@ impl Leve {
                 (ElementState::Released, Some(i)) => return Some(self.botoes[i].toque.clone()),
                 // Pela barra de cima a janela anda.
                 (ElementState::Pressed, None) if self.mouse.1 < 42.0 => {
-                    let _ = self.janela.drag_window();
+                    levar_janela(&self.janela, HTCAPTION);
                 }
                 _ => {}
             },
@@ -903,26 +907,59 @@ fn mostrar_estado(pagina: &wry::WebView, janela: &Window) {
     let _ = pagina.evaluate_script(&format!("window.janelaCheia?.({cheia})"));
 }
 
+/// O botão do mouse que clica está apertado agora? Conta quem trocou os botões.
+fn clique_apertado() -> bool {
+    // SAFETY: só leem o estado do mouse.
+    unsafe {
+        let trocado = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+        let botao = if trocado { VK_RBUTTON } else { VK_LBUTTON };
+        GetAsyncKeyState(i32::from(botao.0)) < 0
+    }
+}
+
+/// Entrega ao Windows o arrasto da janela, ou de uma borda dela.
+/// O tao tem isto pronto, mas marca "arrastando" e só desmarca no fim de um
+/// arrasto: um clique rápido, que não chega a começar um, prendia a janela no
+/// lugar até o app reabrir. Aqui não fica nada marcado.
+fn levar_janela(janela: &Window, onde: u32) {
+    if !clique_apertado() {
+        return;
+    }
+    let mut p = POINT::default();
+    // SAFETY: a janela é desta thread e `p` vive até o fim das chamadas.
+    unsafe {
+        let _ = GetCursorPos(&mut p);
+        let _ = ReleaseCapture();
+        // Cada metade leva 16 bits; à esquerda do monitor principal é negativo.
+        let ponto = (p.y as u16 as isize) << 16 | p.x as u16 as isize;
+        let _ = PostMessageW(
+            Some(HWND(janela.hwnd() as *mut _)),
+            WM_NCLBUTTONDOWN,
+            WPARAM(onde as usize),
+            LPARAM(ponto),
+        );
+    }
+}
+
 /// Pedido da barra que não fecha o painel.
 fn mexer_na_janela(janela: &Window, pedido: &str) {
-    let borda = match pedido {
-        "arrastar" => {
-            let _ = janela.drag_window();
-            return;
-        }
+    let onde = match pedido {
+        "arrastar" => HTCAPTION,
         "minimizar" => return janela.set_minimized(true),
         "maximizar" => return janela.set_maximized(!janela.is_maximized()),
-        "borda:n" => ResizeDirection::North,
-        "borda:s" => ResizeDirection::South,
-        "borda:e" => ResizeDirection::East,
-        "borda:w" => ResizeDirection::West,
-        "borda:ne" => ResizeDirection::NorthEast,
-        "borda:nw" => ResizeDirection::NorthWest,
-        "borda:se" => ResizeDirection::SouthEast,
-        "borda:sw" => ResizeDirection::SouthWest,
+        // Maximizada, a janela não tem borda para puxar.
+        _ if janela.is_maximized() => return,
+        "borda:n" => HTTOP,
+        "borda:s" => HTBOTTOM,
+        "borda:e" => HTRIGHT,
+        "borda:w" => HTLEFT,
+        "borda:ne" => HTTOPRIGHT,
+        "borda:nw" => HTTOPLEFT,
+        "borda:se" => HTBOTTOMRIGHT,
+        "borda:sw" => HTBOTTOMLEFT,
         _ => return,
     };
-    let _ = janela.drag_resize_window(borda);
+    levar_janela(janela, onde);
 }
 
 /// Processo do painel: uma janela com a página que o motor serve.
