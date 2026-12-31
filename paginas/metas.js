@@ -13,7 +13,7 @@ export function calcular(v, alvo, passo, modo = passo > 0 ? 'somar' : 'parar') {
 export const feita = m => { const v = m.valor || 0, fim = Math.max(1, m.alvo_agora ?? m.alvo), de = m.de || 0; return { v, vezes: m.vezes || 0, alvo: fim, de, bateu: !!m.batida, q: Math.min(1, v / fim), trecho: m.batida ? 1 : Math.min(1, Math.max(0, (v - de) / (fim - de || 1))) }; };
 /* A meta que o overlay mostra: uma da página Metas, quando escolhida, ou a que está nas opções dele. i = 2 ou 3 no rodízio. */
 export function metaDe(o, estado, i = '') {
-  const m = o['meta' + i] && estado.metas?.find(x => x.id === o['meta' + i]); if (m) return { chave: m.id, titulo: m.nome, valor: m.valor || 0, alvo: m.alvo, passo: m.passo, modo: m.modo, festa: m.festa, premios: m.premios || [], pronta: feita(m) };
+  const m = o['meta' + i] && estado.metas?.find(x => x.id === o['meta' + i]); if (m) return { chave: m.id, titulo: m.nome, valor: m.valor || 0, alvo: m.alvo, passo: m.passo, modo: m.modo, festa: m.festa, premios: m.premios || [], antes: m.antes, pronta: feita(m) };
   const conta = o['conta' + i]; if (!conta) return null; const alvo = o['alvo' + i]; return { chave: conta + i, titulo: i ? 'Meta de ' + nomeConta(conta).toLowerCase() : o.titulo, valor: estado.numeros?.[conta] || 0, alvo, passo: i ? Math.max(1, Math.round(alvo / 5)) : o.passo, modo: i || !o.modo || o.modo === 'somar' ? undefined : o.modo, festa: o.festa };
 }
 /* Guarda o valor anterior e diz o que mudou desde a última pintura */

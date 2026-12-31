@@ -191,6 +191,9 @@ impl Motor {
             v["de"] = json!(p.de);
             v["vezes"] = json!(p.vezes);
             v["batida"] = json!(p.vezes > 0);
+            if m.conta == crate::config::Conta::Pix && self.config.livepix.mostra_simbolo {
+                v["antes"] = json!("R$ ");
+            }
             v
         };
         self.config.metas.iter().map(uma).collect()

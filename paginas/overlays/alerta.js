@@ -32,7 +32,7 @@ export default {
     if (som) { Som.saida.volume = c.toca * (a.volume ?? 70) / 7000; Som.subida(bate / 1000, nv); } buscar(a.imagem).then(im => { e._c = (im && paleta(im)) || [o.cor, o.cor2]; });
     setTimeout(() => {
       if (!e.isConnected || e.matches('.sai')) return; const C = e._c || [o.cor, o.cor2], T = n._t, [x, y] = e.matches('.sem-mimo') ? [M + 450, M + 300] : mimoEm(e); if (som) a.som ? Som.arquivo(a.som, c.fonteDoSom) : Som.impacto(nv);
-      T.cx = x; T.cy = y; T.corClarao = C[0]; T.clarao = [0, .1, .3, .5, .8][nv - 1]; T.estouro(x, y, 10 + nv * 18, [...C, '#ffffff'], 300 + nv * 130); for (let i = 0; i < nv; i++) T.anel(x, y, 130 + nv * 40 + i * 50, C[i % 2], 4 + nv * 3, .55, i * .09); if (nv > 2) T.moedas(x, y, nv * 7, 700 + nv * 60); if (nv > 3) T.papeis(x, y, 50, [...C, '#ffffff'], 1000); T.rodar();
+      if (daMensagem) return; /* a faixa fica limpa, para a mensagem ser lida */ T.cx = x; T.cy = y; T.corClarao = C[0]; T.clarao = [0, .1, .3, .5, .8][nv - 1]; T.estouro(x, y, 10 + nv * 18, [...C, '#ffffff'], 300 + nv * 130); for (let i = 0; i < nv; i++) T.anel(x, y, 130 + nv * 40 + i * 50, C[i % 2], 4 + nv * 3, .55, i * .09); if (nv > 2) T.moedas(x, y, nv * 7, 700 + nv * 60); if (nv > 3) T.papeis(x, y, 50, [...C, '#ffffff'], 1000); T.rodar();
     }, bate);
   },
   combo(n, c, v, a) { // o presente pula, solta faíscas e a nota sobe; nos marcos, tudo mais forte

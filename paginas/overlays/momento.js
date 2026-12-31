@@ -86,8 +86,14 @@ export const CENAS = {
 };
 const caraRedonda = im => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.beginPath(); g.arc(120, 120, 118, 0, 7); g.clip(); const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); g.beginPath(); g.arc(120, 120, 114, 0, 7); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); return c; };
 export const frase = (t, a) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => ({ presente: nomePresente(a.presente), nome: a.nome, quantidade: num(a.quantidade), moedas: num(a.moedas), valor: a.valor || '', curtidas: num(a.curtidas) })[k] ?? '');
-/* Pix com a mensagem em destaque: imagem em cima, a frase, e o que a pessoa escreveu. Serve aos dois overlays de alerta */
-export const cartaDe = a => { const partes = frase(a.texto, a), im = a.imagem_propria || a.imagem; return [im && h('img.carta-im', { src: im, alt: '' }), h('p.carta-frase', null, h('b', null, a.nome), ' ' + partes, a.valor && [' de ', h('b', null, a.valor)]), a.mensagem && h('p.carta-msg' + (a.mensagem.length > 110 ? '.longa' : ''), null, a.mensagem)].filter(Boolean); };
+/* Pix em faixa clara: um bloco de cor com o desenho, a frase numa linha e o que a pessoa escreveu embaixo. Serve aos dois overlays de alerta */
+const SELO_PIX = '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="6.5" stroke-linejoin="round"><path d="M32 7 57 32 32 57 7 32Z"/><path d="M32 24 40 32 32 40 24 32Z" fill="#fff" stroke-width="3"/></svg>';
+export const cartaDe = a => {
+  const frasear = frase(a.texto, a), im = a.imagem_propria, bloco = h('span.fx-bloco', null, im && h('img', { src: im, alt: '' })); if (!im) bloco.innerHTML = SELO_PIX;
+  const letras = [...`${a.nome} ${frasear} ${a.valor || ''}`].length, f = h('div.fx', { style: `--fx:${/^#[0-9a-f]{6}$/i.test(a.opcoes?.cor) ? a.opcoes.cor : '#1b2c56'};--tl:${Math.min(1, Math.max(.52, 21 / letras))}` }, bloco,
+    h('div.fx-dizer', null, h('p.fx-frase', null, h('b', null, a.nome), ' ', h('span', null, frasear), a.valor && [' ', h('em', null, a.valor)]), a.mensagem && h('p.fx-msg' + (a.mensagem.length > 110 ? '.longa' : ''), null, a.mensagem)));
+  return [f];
+};
 export default {
   nome: 'Palco de alertas', grupo: 'Alertas', tamanho: [1080, 1080], usa: ['alerta', 'toca'], somProprio: true, resumo: 'A animação de cada presente, do toque rápido à coroação, conforme os seus alertas.',
   estilos: estilos(),
@@ -165,7 +171,7 @@ function bate(n, c, s, a) {
 function quadro(n, c, dt) { preparo.baixo = !!n._s.baixo; try { return umQuadro(n, c, dt); } finally { preparo.baixo = false; } }
 function umQuadro(n, c, dt) {
   const s = n._s, T = n._t, { g } = T; const passou = T.passou || dt; s.r = s.som ? s.som.relogio(s.r || 0, passou) : (s.r ?? s.t) + passou; s.t = Math.max(0, s.r); s.k++; s.pulso *= Math.exp(-dt * 7); if (s.t >= s.fim) { if (!s.x) { s.feito.delete('suga'); n.querySelector('.dizer').classList.add('sai'); n.querySelector('.recado').classList.add('sai'); n.querySelector('.carta').classList.add('sai'); n.querySelector('.combo').hidden = true; s.mudo || Som.saindo(s.n); } s.x = lim((s.t - s.fim) / SAI, .0001); }
-  if (s.n > 2 && c.o.escurece) { const v = c.o.escurece / 100 * vai(s.t, 0, s.Ti) * (1 - s.x) * (s.n > 3 ? 1 : .7); g.globalAlpha = v; const L = luzEscura(); g.drawImage(L, 0, 0, 1080, 1080); g.globalAlpha = 1; }
+  if (s.n > 2 && c.o.escurece && !s.carta) { const v = c.o.escurece / 100 * vai(s.t, 0, s.Ti) * (1 - s.x) * (s.n > 3 ? 1 : .7); g.globalAlpha = v; const L = luzEscura(); g.drawImage(L, 0, 0, 1080, 1080); g.globalAlpha = 1; }
   s.uma('climax', s.Ti, () => { s.cena.suave || estoura(T, s, X, s.cena.centro || Y); const d = n.querySelector('.dizer'); d.hidden = !!s.carta; n.querySelector('.carta').hidden = !s.carta; const rec = n.querySelector('.recado'); if (rec.textContent) { rec.hidden = false; rec.style.top = d.offsetTop + d.offsetHeight * 1.08 + 18 + 'px'; } if (!s.mudo) s.a.som ? Som.arquivo(s.a.som, c.fonteDoSom) : s.cena.trilha || Som.impacto(s.n); if (s.a.tipo === 'presente' && (s.a.quantidade || 1) > 1) { const b = n.querySelector('.combo'); b.hidden = false; txt(b, 'b', '×' + num(s.a.quantidade)); } });
   if (s.n > 4 && !s.x && !s.cena.suave && !s.cena.umGolpe) s.uma('segundo', s.Ti + 1.5, () => { T.clarao = .7 * s.clarao; T.treme = 22 * s.tremor; for (let i = 0; i < 4; i++) T.anel(X, Y, 480 + i * 90, i % 2 ? '#fff' : s.C[1], 34, .8, i * .12); T.chuva(60 * s.q); T.chuva(16 * s.q, s.im); s.mudo || Som.impacto(4); });
   if (s.n > 2 && s.t > s.Ti && !s.x && s.k % (9 - s.n) === 0) T.brasas(X, Y + s.tam * .5, 380, 1, cores(s));

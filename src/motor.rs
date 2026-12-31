@@ -1050,6 +1050,7 @@ impl Motor {
         let (mensagem, leitura) = self.recado_do_pix(e, &tela.texto);
         if e.tipo == Tipo::Pix && self.config.livepix.visual == "mensagem" {
             opcoes["visual"] = json!("mensagem");
+            opcoes["cor"] = json!(self.config.livepix.cor);
         }
         let alerta = Alerta {
             id: id.to_owned(),
@@ -1999,6 +2000,10 @@ impl Motor {
         }
         self.soltar_overlays(&antes);
         self.config_mudou(secao, agora);
+        // O R$ das metas de Pix segue a escolha feita na página do LivePix.
+        if secao == "livepix" {
+            self.sujar(Parte::Metas);
+        }
         Ok(())
     }
 

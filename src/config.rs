@@ -949,6 +949,8 @@ pub struct Livepix {
     /// "tema" usa a animação e o tema da pessoa; "mensagem" põe a imagem em
     /// cima e a mensagem de quem mandou em destaque.
     pub visual: String,
+    /// A cor do bloco, da borda e do valor na faixa com a mensagem.
+    pub cor: String,
     /// Zero é a 4.64, que nascia com a mensagem desligada.
     #[serde(default)]
     pub versao: u8,
@@ -979,6 +981,7 @@ impl Default for Livepix {
             nos_rankings: true,
             na_maratona: true,
             visual: "tema".into(),
+            cor: "#1b2c56".into(),
             versao: 1,
             nome: "Pix".into(),
             renovou: "completou {meses} meses de assinatura".into(),

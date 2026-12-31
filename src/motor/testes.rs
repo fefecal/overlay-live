@@ -3251,3 +3251,14 @@ fn quem_vem_da_4_64_passa_a_ver_a_mensagem_do_pix_uma_vez() {
     c = c.atualizar();
     assert!(!c.livepix.mostra_mensagem, "a escolha da pessoa fica");
 }
+
+#[test]
+fn a_meta_de_pix_so_leva_o_simbolo_quando_ele_esta_ligado() {
+    let mut m = Motor::novo(Config::default());
+    let metas = json!([{"id": "p", "conta": "pix", "alvo": 200}, {"id": "m", "conta": "moedas", "alvo": 200}]);
+    m.trocar_config("metas", metas, 0).unwrap();
+    assert!(m.metas()[0].get("antes").is_none());
+    m.trocar_config("livepix", json!({"mostra_simbolo": true}), 0).unwrap();
+    assert_eq!(m.metas()[0]["antes"], "R$ ");
+    assert!(m.metas()[1].get("antes").is_none());
+}

@@ -1,5 +1,5 @@
 import { h, textoDoPix, falaDoPix } from './peca.js';
-import { Dinamicas, Exemplo, LivePix, Voz } from './fonte.js';
+import { Dinamicas, Exemplo, LivePix, Metas, Voz } from './fonte.js';
 import { nivel } from './emocao.js';
 import { catalogoVozes, nomeVoz, origemVoz } from './eleven.js';
 import { utensilios } from './metas-tela.js';
@@ -10,7 +10,7 @@ import { EFEITOS } from './voz.js';
 const SELO = { ligado: 'Conectado', conectando: 'Conectando', erro: 'Não conectou' }, RECADO = 'Boa live! Adoro o canal, não para nunca.', DESENHO = new URL('pix.svg', location.href).pathname;
 const comRecado = (t, r) => LivePix.ler().mostra_mensagem && !t.includes('{comentario}') ? r : '';
 /* um Pix de mentira, com o valor e a mensagem como a pessoa escolheu */
-export const pixDeTeste = (reais = 10, mais = {}) => { const c = LivePix.ler(), recado = mais.recado ?? RECADO; return Exemplo.disparar('pix', { presente: (c.nome || '').trim() || 'Pix', bruto: String(reais).replace('.', ','), valor: LivePix.valor(reais), imagem: DESENHO, foto: undefined, texto: recado, recado: c.mostra_mensagem ? recado : '', visual: c.visual, monta: t => textoDoPix(t, c, { reais, mensagem: recado }), ...mais }); };
+export const pixDeTeste = (reais = 10, mais = {}) => { const c = LivePix.ler(), recado = mais.recado ?? RECADO; return Exemplo.disparar('pix', { presente: (c.nome || '').trim() || 'Pix', bruto: String(reais).replace('.', ','), valor: LivePix.valor(reais), imagem: DESENHO, foto: undefined, texto: recado, recado: c.mostra_mensagem ? recado : '', visual: c.visual, cor_faixa: c.cor, monta: t => textoDoPix(t, c, { reais, mensagem: recado }), ...mais }); };
 const criarTenta = avisar => async (f, bom) => { try { await f(); if (bom) avisar(bom); return true; } catch (e) { avisar(e?.message || 'Não deu certo. Tente de novo.'); } };
 /* os alertas do próprio LivePix: servem para quem usa o widget de lá no OBS */
 const controles = (botao, tenta) => { const m = LivePix.agora, parado = m.automatico === false; return [
@@ -29,7 +29,7 @@ let aba = '';
 const ABAS = [['tela', 'Na tela'], ['voz', 'Na voz'], ['anima', 'Animação e som'], ['conta', 'Metas e ações'], ['ligar', 'Conta']];
 const CASOS = [['pix', 'Pix', 10], ['pix_maior', 'Pix maior', 50], ['pix_assinatura', 'Assinatura', 20], ['renovou', 'Renovação', 20]];
 export function criarLivePixTela(k, { chave, janela, acoesTela, palcoDeProva, linhasDe, controleSom, cfg, salvar, escolheuPagina }) {
-  const { ic, botao, soIcone, avisar, cabeca } = k, { ligar } = utensilios(k), tenta = criarTenta(avisar);
+  const { ic, botao, soIcone, avisar, cabeca } = k, { ligar, novoId, estilo, naTela } = utensilios(k), tenta = criarTenta(avisar);
   const c = () => LivePix.ler(), grava = v => LivePix.gravar({ ...c(), ...v }), cartao = (t, ...x) => h('section.cartao.form', null, t && h('h2', null, t), ...x.filter(Boolean));
   function pagina() {
     escolheuPagina(); if (!aba) aba = LivePix.agora.tem_conta ? 'tela' : 'ligar';
@@ -38,17 +38,25 @@ export function criarLivePixTela(k, { chave, janela, acoesTela, palcoDeProva, li
     const regraDe = t => t === 'renovou' ? { ...cfg().eventos.pix_assinatura, texto: c().renovou } : cfg().eventos[t], quanto = (t, padrao) => t === 'pix_maior' ? +cfg().eventos.pix_maior.de || padrao : padrao;
     const montar = (t, r = regraDe(t)) => { const x = c(), caso = CASOS.find(y => y[0] === t), reais = quanto(t, caso[2]), modelo = r.texto || '', pix = t.startsWith('pix') && t !== 'pix_assinatura', recado = pix ? RECADO : '';
       const texto = textoDoPix(modelo, x, { reais, mensagem: recado, meses: 3 }), mensagem = comRecado(modelo, recado);
-      return [{ ...r, texto, dura: Math.max(r.dura, mensagem ? 3 + mensagem.length / 15 : 0) }, { tipo: 'pix', presente: pix ? (x.nome || '').trim() || 'Pix' : 'Assinatura', imagem: DESENHO, foto: undefined, valor: modelo.includes('{valor}') ? '' : LivePix.valor(reais), mensagem, nivel: Math.max(3, nivel(reais * 10)), opcoes: { marcos: [], ...(x.visual === 'mensagem' && { visual: 'mensagem' }) } }]; }, testar = t => prova.tocar(...montar(t));
+      return [{ ...r, texto, dura: Math.max(r.dura, mensagem ? 3 + mensagem.length / 15 : 0) }, { tipo: 'pix', presente: pix ? (x.nome || '').trim() || 'Pix' : 'Assinatura', imagem: DESENHO, foto: undefined, valor: modelo.includes('{valor}') ? '' : LivePix.valor(reais), mensagem, nivel: Math.max(3, nivel(reais * 10)), opcoes: { marcos: [], ...(x.visual === 'mensagem' && { visual: 'mensagem', cor: x.cor }) } }]; }, testar = t => prova.tocar(...montar(t));
     /* as fichas entram no campo em que a pessoa estava escrevendo */
     const comFichas = (campos, fichas) => { let u = campos[0]; campos.forEach(i => i.addEventListener('focus', () => { u = i; })); return h('div.fichas', null, h('small', null, 'Pôr no texto'), fichas.map(([t, n]) => h('button', { type: 'button', title: t, onclick() { const i = u.selectionStart ?? u.value.length; u.setRangeText((i && u.value[i - 1] !== ' ' ? ' ' : '') + t, i, u.selectionEnd ?? i, 'end'); u.dispatchEvent(new Event('input')); u.dispatchEvent(new Event('change')); u.focus(); } }, n))); };
     const texto = (id, nome, valor, gravar, provar, max = 90) => { const i = h('input', { type: 'text', id: 'lp-' + id, value: valor || '', maxLength: max, onchange: () => gravar(i.value.trim()) }); return [h('div.campo.larga.lp-texto', null, h('label', { htmlFor: 'lp-' + id }, nome), h('div.linha.cola', null, i, provar && soIcone('Testar ' + nome, 'tocar', provar))), i]; };
+
+    /* a meta em reais: cria e põe na tela de uma vez, na faixa clara; o resto se muda em Metas */
+    const metaDePix = () => {
+      const l = Metas.ler().filter(m => m.conta === 'pix'), usos = k.meus().filter(o => ['meta', 'meta2', 'meta3'].some(x => l.some(m => m.id === o.opcoes?.[x])));
+      const criar = () => { const m = l[0] || { id: novoId('g'), nome: 'Meta da live', ligada: true, conta: 'pix', presente: '', periodo: 'live', alvo: 200, modo: 'parar', passo: 100, premios: [], festa: 'Meta batida!' }; if (!l[0]) Metas.gravar([...Metas.ler(), m]); k.adicionar({ tipo: 'meta', estilo: estilo(), opcoes: { formato: 'faixa', meta: m.id } }); pintar(); avisar('A meta está na sua tela.'); };
+      return [h('p.dica', null, 'Soma em reais e não mistura com os presentes. O R$ aparece se estiver ligado em Na tela.'), usos.length > 0 && naTela(usos), h('div.linha.cola', null, !usos.length && botao('Pôr a meta na tela', 'mais', criar), h('a.bt', { href: '#/metas' }, ic('metas'), h('span', null, l.length ? 'Mudar nome e valor' : 'Abrir Metas')))];
+    };
 
     const partes = {
       tela() {
         const nome = h('input', { type: 'text', id: 'lp-nome', maxLength: 30, value: c().nome, placeholder: 'Pix', onchange: () => { nome.value = nome.value.trim() || 'Pix'; grava({ nome: nome.value }); } });
         const campos = CASOS.map(([t, n]) => texto(t, n, t === 'renovou' ? c().renovou : cfg().eventos[t].texto, v => { if (t === 'renovou') return grava({ renovou: v }); cfg().eventos[t].texto = v; salvar(); }, () => testar(t)));
-        const visuais = h('div.lp-visuais', { role: 'group', 'aria-label': 'Visual' }, [['tema', 'No seu tema', 'A animação escolhida, com o cartão do seu tema.'], ['mensagem', 'Mensagem em destaque', 'A imagem em cima, a frase e a mensagem da pessoa embaixo, sem cartão.']].map(([v, n, s]) => h('button', { type: 'button', 'aria-pressed': c().visual === v, onclick: () => { grava({ visual: v }); pintar(); testar('pix'); } }, h('span.lp-mini.v-' + v, { ariaHidden: 'true' }, h('i'), h('i'), h('i')), h('b', null, n), h('small', null, s))));
-        return [cartao('Visual', visuais),
+        const visuais = h('div.lp-visuais', { role: 'group', 'aria-label': 'Visual' }, [['tema', 'No seu tema', 'A animação escolhida, com o cartão do seu tema.'], ['mensagem', 'Faixa com mensagem', 'Uma faixa clara com o desenho, a frase e a mensagem embaixo.']].map(([v, n, s]) => h('button', { type: 'button', 'aria-pressed': c().visual === v, onclick: () => { grava({ visual: v }); pintar(); testar('pix'); } }, h('span.lp-mini.v-' + v, { ariaHidden: 'true' }, h('i'), h('i'), h('i')), h('b', null, n), h('small', null, s))));
+        const cor = h('input', { type: 'color', id: 'lp-cor', value: c().cor, onchange: () => { grava({ cor: cor.value }); testar('pix'); } });
+        return [cartao('Visual', visuais, c().visual === 'mensagem' && h('div.campo', null, h('label', { htmlFor: 'lp-cor' }, 'Cor da faixa', h('small', null, 'O desenho dentro dela você troca em Animação e som.')), cor)),
           cartao('O que aparece', liga('mostra_mensagem', 'A mensagem da pessoa', 'Não aparece se tiver palavra bloqueada, link ou o nome do site.'), liga('mostra_valor', 'O valor'), liga('mostra_simbolo', 'O R$ junto do valor', 'Desligado, aparece só o número, e a voz não diz "reais".', 'mostra_valor')),
           cartao('Texto depois do nome', ...campos.map(x => x[0]), comFichas(campos.map(x => x[1]), [['{pix}', 'Pix'], ['{valor}', 'Valor'], ['{comentario}', 'Mensagem'], ['{meses}', 'Meses de assinatura']]), h('p.dica', null, 'Sem a ficha Valor ou Mensagem no texto, elas aparecem no lugar de sempre.')),
           cartao('Como chamar o Pix na live', h('div.campo.larga', null, h('label', { htmlFor: 'lp-nome' }, 'Palavra usada', h('small', null, 'Entra onde o texto tem a ficha Pix, e nos outros overlays. Troque se preferir não usar essa palavra no TikTok.')), nome))];
@@ -69,14 +77,14 @@ export function criarLivePixTela(k, { chave, janela, acoesTela, palcoDeProva, li
       },
       anima() {
         const linha = linhasDe(prova, pintar);
-        const pe = c().visual === 'mensagem' && h('p.dica', null, 'No visual Mensagem em destaque, valem a imagem, o som e o tempo. A animação só aparece no visual do seu tema.');
+        const pe = c().visual === 'mensagem' && h('p.dica', null, 'Na Faixa com mensagem, valem a imagem, o som e o tempo. A animação só aparece no visual do seu tema.');
         return [h('p.dica', null, 'Cada tipo tem a sua animação, o seu som, o tempo na tela e a imagem. Mensagem comprida ganha mais tempo sozinha.'), pe, ...CASOS.slice(0, 3).map(([t, n]) => { const r = cfg().eventos[t], de = t !== 'pix_assinatura' && h('input.de', { type: 'number', min: 0, step: 'any', value: r.de, 'aria-label': n + ': a partir de quantos reais', onchange: () => { r.de = Math.max(t === 'pix' ? 0 : 1, +de.value || 0); de.value = r.de; salvar(); } });
           return linha('e' + t, n, r.ligado ? 'Ligado' : 'Desligado', r, () => testar(t), [de && h('label.cada', null, 'de', de, h('small', null, 'reais')), chave(r.ligado, v => { r.ligado = v; salvar(); pintar(); }, 'Mostrar ' + n)], 'pix'); })].filter(Boolean);
       },
       conta() {
         const i = h('input', { type: 'number', id: 'lp-real', min: 0, max: 100000, step: 'any', value: c().por_real, onchange: () => { const v = Math.min(1e5, Math.max(0, +i.value || 0)); i.value = v; grava({ por_real: v }); } });
         return [cartao('O Pix soma em', liga('nas_metas', 'Metas de moedas'), liga('nos_rankings', 'Rankings de moedas'), liga('na_maratona', 'Tempo da maratona'), h('div.campo', null, h('label', { htmlFor: 'lp-real' }, '1 real vale', h('small', null, 'Em moedas, para somar junto com os presentes.')), h('label.mini-campo', null, i, h('small', null, 'moedas')))),
-          cartao('Meta só de Pix', h('p.dica', null, 'Crie uma meta e escolha contar Pix. Ela soma em reais e não mistura com os presentes.'), h('div.linha.cola', null, h('a.bt', { href: '#/metas' }, ic('metas'), h('span', null, 'Abrir Metas')))),
+          cartao('Meta de Pix', ...metaDePix()),
           cartao('Ações', h('p.dica', null, 'Um Pix, uma assinatura ou uma recompensa pode mudar a cena do OBS, tocar um som ou apertar uma tecla no jogo.'), h('div.linha.cola', null, botao('Criar ação', 'mais', () => acoesTela.nova({ nome: 'Pix chega', gatilho: { tipo: 'pix', de: 'pix', min: 0 }, acoes: [] }))))];
       },
       ligar() {
