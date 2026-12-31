@@ -7,7 +7,7 @@ export const enqueteParada = (q, meus) => { const o = meus.find(x => x.tipo === 
    Aqui só entra o que se usa durante a live. Regras, preços e testes ficam na página de cada coisa. */
 export function criarControles(k) {
   const { ic, botao, avisar, meus, trocarMeus } = k, D = Dinamicas;
-  const naTela = (tipo, nome) => { if (!meus().some(o => o.tipo === tipo && !o.solto)) avisar(`${nome} começou, mas a live não vê: falta pôr esse overlay pela Galeria.`); };
+  const naTela = (tipo, nome) => { if (!meus().some(o => (o.tipo === tipo || tipo === 'batalha' && o.tipo === 'confronto') && !o.solto)) avisar(`${nome} começou, mas a live não vê: falta pôr esse overlay pela Galeria.`); };
   const seMudou = (e, c, f) => { if (e._k !== c) { e._k = c; e.replaceChildren(...f().flat().filter(Boolean)); } }, seg = f => relogio(Math.max(0, (f - Date.now()) / 1e3));
   /* repinta quando a parte muda e, se houver relógio, duas vezes por segundo */
   const vivo = (escutar, no, f, ritmo) => { let foi, t, sai; const g = () => { if (no.isConnected) { foi = 1; f(); } else if (foi) { sai(); clearInterval(t); } }; sai = escutar(g); if (ritmo) t = setInterval(g, ritmo); f(); return no; };

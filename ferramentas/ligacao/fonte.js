@@ -145,7 +145,7 @@ export const Voz = {
     gravar({ chave, ...v }) { const { tem_chave, ...c } = { ...config.elevenlabs, ...v }; config.elevenlabs = { ...c, tem_chave: chave === undefined ? tem_chave : !!chave }; return pedir('config/elevenlabs', { ...c, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
   },
   abrirSite: site => pedir('abrir', { site }),
-  escutar: f => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs'].includes(m.n))) f(Voz.falas); }),
+  escutar: f => comBaixa(f, () => Voz.falas, Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs'].includes(m.n))) f(Voz.falas); })),
   acao: (nome, dados) => acao(nome, dados),
   /* quem apareceu há pouco, do mais recente para o mais antigo */
   gente() { const m = new Map(); for (const e of [...Live.historico].reverse()) if (e.usuario && !m.has(e.usuario)) m.set(e.usuario, { usuario: e.usuario, nome: e.nome, foto: e.foto }); return [...m.values()]; },
@@ -159,11 +159,15 @@ export const Mesa = {
   get modo() { return config.local.modo_sons; }, get corta() { return config.local.corta; },
   mudarModo: v => gravar('local', { ...config.local, ...v }),
   get falharam() { return Live.estado.atalhos?.falharam || []; },
-  escutar: f => Live.ouvir(m => { if (m.t === 'mesa') f({ tocou: m.v }); else if (m.t === 'config' || (m.t === 'parte' && m.n === 'atalhos')) f({}); }),
+  escutar: f => comBaixa(f, () => ({}), Live.ouvir(m => { if (m.t === 'mesa') f({ tocou: m.v }); else if (m.t === 'config' || (m.t === 'parte' && m.n === 'atalhos')) f({}); })),
 };
 
 /* ---------- Ações, perfis, OBS e atalhos ---------- */
-const partes = (nomes, f) => Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && nomes.includes(m.n))) f({}); });
+/* quem escuta por uma tela só se despede quando é chamado; assunto que quase não muda seguraria a tela antiga pela live inteira.
+   Ao trocar de tela, todos são chamados uma vez e os que ficaram sem página saem */
+const deTela = new Set(), comBaixa = (f, dados, larga) => { const x = () => f(dados()); deTela.add(x); return () => { deTela.delete(x); larga(); }; };
+addEventListener('hashchange', () => setTimeout(() => { for (const x of [...deTela]) try { x(); } catch (e) { console.error(e); } }, 600));
+const partes = (nomes, f) => comBaixa(f, () => ({}), Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && nomes.includes(m.n))) f({}); }));
 /* As regras da versão 1.0 que só mostram alerta, tocam e falam já são das páginas Alertas e Voz, e ficam guardadas como estavam.
    O resto delas (comentário, relógio, tecla, tempo) aparece em Ações como regra nova. */
 const DAS_PAGINAS = ['presente', 'seguir', 'compartilhar', 'assinar', 'curtidas'], daPagina = a => ['alerta', 'som', 'voz'].includes(a.tipo);
@@ -173,7 +177,7 @@ export const Acoes = {
   ler: () => structuredClone([...config.regras.filter(r => r.nova), ...convertidas()]),
   gravar: regras => gravar('regras', [...antigas(), ...regras]),
   testar: regra => acao('testar_regra', { regra }).catch(falhou),
-  escutar: f => Live.ouvir(m => { if (m.t === 'disparou') f({ disparou: m.v.id, nome: m.v.nome, quem: m.v.quem, teste: m.v.teste }); if (m.t === 'fez') f({ disparou: m.v.id, passo: m.v.passo, fez: m.v.fez }); }),
+  escutar: f => comBaixa(f, () => null, Live.ouvir(m => { if (m.t === 'disparou') f({ disparou: m.v.id, nome: m.v.nome, quem: m.v.quem, teste: m.v.teste }); if (m.t === 'fez') f({ disparou: m.v.id, passo: m.v.passo, fez: m.v.fez }); })),
 };
 const doPerfil = () => JSON.stringify([config.perfis, config.perfil]);
 export const Perfis = {
@@ -291,7 +295,7 @@ export const Vivo = {
 
 /* ---------- Galeria ---------- */
 export const link = id => `${location.origin}/${id ? 'o/' + id : 'tela'}`;
-export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'melhorpresente', 'melhorsequencia', 'presentescombinados', 'metapresente', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'tops', 'curtidores', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'enquete', 'leilao', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
+export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'melhorpresente', 'melhorsequencia', 'presentescombinados', 'metapresente', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'tops', 'curtidores', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'confronto', 'enquete', 'leilao', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
 export const INICIAIS = [
   { id: 'meta-1', tipo: 'meta', nome: 'Meta de moedas', estilo: 'estadio', na_tela: true, v: [160, 250], h: [60, 50], tam: 1, opcoes: {} },
   { id: 'momento-1', tipo: 'momento', nome: 'Palco de alertas', estilo: 'estadio', na_tela: true, v: [0, 330], h: [420, 0], tam: 1, opcoes: {} },

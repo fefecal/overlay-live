@@ -110,12 +110,13 @@ export default {
     if ((c.o.quais === 'presente' && a.tipo !== 'presente') || (c.o.quais === 'outros' && a.tipo === 'presente')) return;
     if (k >= 0) { fila[k].a = { ...fila[k].a, ...a }; return; }
     if (s && !(s.x >= 1) && (!firme(s) || mesmo(s.a, a))) Som.calar(.05, a.id); /* um alerta que toma o lugar de outro leva o som dele embora */
-    for (let i = fila.length; i--;) if (fila[i].a.tipo !== 'presente' || fila[i].a.teste || mesmo(fila[i].a, a)) fila.splice(i, 1);
+    for (let i = fila.length; i--;) if (fila[i].a.tipo !== 'presente' || fila[i].a.teste || preparo.painel || mesmo(fila[i].a, a)) fila.splice(i, 1);
     fila.push({ a, chegou: Date.now() }); n._andando ||= andar(n, c).catch(console.error).finally(() => { n._andando = null; });
   },
   largar(n) { n._t.largar(); },
 };
-const firme = s => s.a.tipo === 'presente' && !s.a.teste && !s.pulou && !(s.x >= 1);
+/* no painel tudo é prévia: a nova toma o lugar da anterior na hora, junto com o OBS */
+const firme = s => s.a.tipo === 'presente' && !s.a.teste && !preparo.painel && !s.pulou && !(s.x >= 1);
 /* o combo que subiu para uma animação maior troca a cena na hora: é o mesmo presente */
 const mesmo = (a, b) => !!a.combo && a.combo === b.combo;
 async function andar(n, c) {

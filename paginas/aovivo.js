@@ -57,7 +57,7 @@ export function criarAoVivo(k, { campoNumeros, dinamicas }) {
     const tudo = h('div.av-tudo', null, h('div.av-feed', null, abas, cols), lado), sala = h('div.av-sala', null, topo, teclas, tudo);
     const medir = () => { if (!sala.isConnected) return sala._foi && removeEventListener('resize', medir); sala._foi = 1; tudo.style.height = innerWidth > 700 && !pequena ? Math.max(360, innerHeight - tudo.getBoundingClientRect().top - scrollY - 16) + 'px' : ''; sala.style.height = pequena ? Math.max(430, innerHeight - sala.getBoundingClientRect().top - scrollY - 8) + 'px' : ''; };
     if (!pequena && quais === 'mais') escolher('tudo'); sala.dataset.so = quais;
-    addEventListener('resize', medir); requestAnimationFrame(medir); setTimeout(medir, 300); tam.addEventListener('click', () => setTimeout(medir, 60));
+    addEventListener('hashchange', () => setTimeout(medir, 500), { once: true }); addEventListener('hashchange', () => setTimeout(medir, 500), { once: true }); addEventListener('resize', medir); requestAnimationFrame(medir); setTimeout(medir, 300); tam.addEventListener('click', () => setTimeout(medir, 60));
     return [sala];
   }
   return { pagina };

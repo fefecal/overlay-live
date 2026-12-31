@@ -341,10 +341,15 @@ const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjus
       const cabe = new ResizeObserver(() => { sup.style.transform = `scale(${el.clientWidth / 1080})`; }); cabe.observe(el); addEventListener('hashchange', () => { cabe.disconnect(); peca.tirar(); }, { once: true }); return { el, peca }; },
     tocar(par, quais, cena) { const p = Exemplo.PRESENTES.find(x => x.nome === 'Lion') || Exemplo.PRESENTES[0]; for (const i of quais) par[i].peca.receber({ t: 'alerta', v: { ...Exemplo.PESSOAS[0], id: 'cf' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade: 1, moedas: p.moedas, nivel: 5, estilo: cena, som: 'nenhum', volume: 0, texto: 'mandou ' + nomePresente(p.nome), opcoes: {}, teste: true, fim: Date.now() + 8000 } }); } } });
 let rolagem = {}, atual = '';
+/* imagem de rolagem que nunca chegou a carregar segura na memória a tela inteira de onde saiu: quem sai sem carregar perde o endereço */
+const orfas = new Set(), preguicosas = no => no.nodeType === 1 ? [...(no.matches('img[loading=lazy]') ? [no] : no.querySelectorAll('img[loading=lazy]'))].filter(i => !i.complete) : [];
+new MutationObserver(l => { for (const m of l) for (const no of m.removedNodes) for (const i of preguicosas(no)) orfas.add(i); }).observe(document.body, { childList: true, subtree: true });
+/* o navegador só larga a imagem que perde o endereço ainda dentro da página, por isso ela passa por um canto escondido */
+const soltarOrfas = () => { const l = [...orfas].filter(i => !i.isConnected); orfas.clear(); if (!l.length) return; const canto = h('div', { hidden: true }); document.body.append(canto); canto.append(...l); for (const i of l) i.removeAttribute('src'); canto.remove(); };
 function ir() {
   const [, area = 'inicio', x] = location.hash.split('/'); pararSom(); document.querySelectorAll('dialog.janela[open]').forEach(d => d.close()); rolagem[atual] = pagina.scrollTop; atual = location.hash; [...vivas].forEach(v => v !== vivo && v.largar()); vivas = new Set(vivo ? [vivo] : []); document.body.classList.remove('lado-aberto'); let itens;
   if (area === 'criar' && MOD[x]) { if (rascunho?.tipo !== x) { rascunho = { tipo: x, estilo: Object.keys(MOD[x].estilos)[0], opcoes: { ...MOD[x].novo } }; if (MOD[x].aparte) vestirAparte(MOD[x], rascunho); } itens = editor({ id: 'novo', ...rascunho }, true); rascunho = null; } else if (area === 'editar') { const o = meus.find(y => y.id === x); if (!o) return void (location.hash = '#/meus'); itens = editor(o); } else itens = (PAGINAS[area] || (FUTURO[area] ? () => futuro(area) : inicio))();
-  pagina.className = 'p-' + area; pagina.replaceChildren(...itens); pagina.scrollTop = rolagem[atual] || 0; lado.pintar(); refazerAtividade();
+  setTimeout(soltarOrfas, 400); pagina.className = 'p-' + area; pagina.replaceChildren(...itens); pagina.scrollTop = rolagem[atual] || 0; lado.pintar(); refazerAtividade();
 }
 (async () => {
   Exemplo.estado.painel = true; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); lado(); topo(); vestir(); if (!location.hash && ajustes.abre !== 'inicio') history.replaceState(null, '', '#/' + ajustes.abre); addEventListener('hashchange', ir); ir(); Exemplo.ligar();

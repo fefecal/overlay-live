@@ -906,6 +906,9 @@ impl Motor {
             if self.esperas.get(&quem).is_some_and(|&ate| agora < ate) {
                 return;
             }
+            if self.esperas.len() > 5_000 {
+                self.esperas.retain(|_, ate| *ate > agora);
+            }
             self.esperas.insert(quem, agora + REPETIR_EVENTO_MS);
         }
         self.por_tela(&tela, e, &e.id, &chave, agora);
