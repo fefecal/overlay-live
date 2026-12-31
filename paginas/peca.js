@@ -85,7 +85,7 @@ export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).m
 const contando = new Set(); let batida;
 const bater = () => { batida = contando.size && setTimeout(() => { contando.forEach(f => f()); bater(); }, 1000 - Date.now() % 1000); };
 
-const PARADA = new CSSStyleSheet(); PARADA.replaceSync(':host([data-parada]) *,:host([data-parada]) *::before,:host([data-parada]) *::after{animation-play-state:paused!important}');
+const PARADA = new CSSStyleSheet(); PARADA.replaceSync(':host([data-parada]) *,:host([data-parada]) *::before,:host([data-parada]) *::after{animation-play-state:paused!important}:host([data-foto]) *,:host([data-foto]) *::before,:host([data-foto]) *::after{will-change:auto!important;transition:none!important}:host([data-foto]) *{animation:none!important}');
 /* título comprido encolhe até caber na caixa e na peça; só depois disso corta com reticências */
 function cabeTitulos(no) {
   for (const e of no.querySelectorAll('.tit')) {
@@ -128,6 +128,15 @@ export function montar(overlay, mod, estado, conversa = []) {
     testar(i, sorteia) { mod.testar?.(no, c, i, sorteia); },
     /* só nas prévias do painel: congela o desenho, as animações e a contagem */
     parar(v) { el.toggleAttribute('data-parada', v); raiz.querySelectorAll('canvas').forEach(t => t._tela?.parar(v)); mod.parar?.(no, c, v); raiz.getAnimations().forEach(a => { if (window.CSSAnimation && a instanceof CSSAnimation) return; try { v ? a.playState === 'running' && (a._dorme = 1, a.pause()) : a._dorme && (a._dorme = 0, a.play()); } catch { /* acabou no caminho */ } }); if (mod.segundo) { v ? contando.delete(segundo) : contando.add(segundo); if (!v && !batida) bater(); } },
+    /* só nas prévias do painel, depois de parar: vira foto. O que as animações desenharam fica escrito em cada parte, e cada canvas encolhe
+       para o tamanho em que aparece. Sem isso, uma dúzia de overlays parados segura centenas de MB, e qualquer mudança na página repassa por todos.
+       Daqui não anda mais: para animar de novo, monta outra */
+    foto() {
+      if (!el.isConnected) return; const k = Math.min(1, el.getBoundingClientRect().width / (el.offsetWidth || 1) * devicePixelRatio * 1.3 || 1), anda = raiz.getAnimations({ subtree: true }).filter(a => a.effect?.target && !a.effect.pseudoElement);
+      for (const a of anda) if (!(window.CSSTransition && a instanceof CSSTransition)) try { a.commitStyles(); } catch { /* parte escondida */ }
+      el.toggleAttribute('data-foto', true); for (const a of anda) try { a.cancel(); } catch { /* acabou no caminho */ }
+      for (const t of raiz.querySelectorAll('canvas')) { const w = t.offsetWidth, h = t.offsetHeight, q = Math.min(1, k * w / t.width); if (!w || !h || !t.width || !t.getContext('2d')) continue; const m = t.cloneNode(false); m.width = Math.max(1, t.width * q); m.height = Math.max(1, t.height * q); m.style.width = w + 'px'; m.style.height = h + 'px'; const g = m.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, m.width, m.height); t.replaceWith(m); t.width = t.height = 0; }
+    },
     tirar() { semExtra(); mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }
