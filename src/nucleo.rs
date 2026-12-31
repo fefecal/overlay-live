@@ -152,6 +152,8 @@ struct Nucleo {
     /// As vozes de IA descendo.
     baixando: Option<AbortHandle>,
     live: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
+    /// A voz de IA já foi aquecida para a live.
+    aquecida: bool,
 }
 
 /// Uma tecla de atalho e o que ela pede ao motor.
@@ -232,6 +234,7 @@ pub async fn rodar(
         minecraft,
         baixando: None,
         live: None,
+        aquecida: false,
     };
     #[cfg(windows)]
     n.registrar_atalhos();
@@ -446,7 +449,15 @@ impl Nucleo {
 
     fn noticia(&mut self, noticia: Noticia, hora: u64) {
         match noticia {
-            Noticia::Estado(estado, texto) => self.motor.conexao(estado, &texto, hora),
+            Noticia::Estado(estado, texto) => {
+                let voz = &self.motor.config.voz;
+                let de_ia = voz.sortear || self.voz.fora.ia.tem(&voz.voz);
+                if estado == Estado::AoVivo && !self.aquecida && voz.ligada && de_ia {
+                    self.aquecida = true;
+                    self.voz.aquecer();
+                }
+                self.motor.conexao(estado, &texto, hora);
+            }
             Noticia::Sala(sala) => self.motor.sala(&sala, hora),
             Noticia::Publico(quantos) => {
                 self.motor.publico(quantos, hora);

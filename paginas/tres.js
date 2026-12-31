@@ -1,6 +1,6 @@
 /* Motor das cenas em 3D (WebGL2): malhas prontas, luz, sombra e câmera. Cada cena traz as malhas, a pintura (pinta) e o movimento (move) em GLSL.
    Só carrega quando a cena vai tocar e devolve a memória 90 s depois. Sem WebGL2 devolve null e a cena usa o desenho antigo. */
-import { programas, assentar } from './placa.js';
+import { programas, assentar, preparo } from './placa.js';
 export const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], pto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 export const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + i] * b[j * 4 + k]; o[j * 4 + i] = s; } return o; };
 export const lugar = (x = 0, y = 0, z = 0, k = 1) => { const e = Array.isArray(k) ? k : [k, k, k]; return new Float32Array([e[0], 0, 0, 0, 0, e[1], 0, 0, 0, 0, e[2], 0, x, y, z, 1]); };
@@ -35,12 +35,16 @@ void main(){ vec3 n = normalize(vN), v = normalize(olho - vP); if (dot(n, v) < 0
   float costas = pow(1. - nv, 2.4) * smoothstep(-.25, .75, dot(n, normalize(vec3(-olho.x, 1.2 , -olho.z)))); c += contra * costas * mix(ao, 1., .5); /* contraluz */
   c = c * claro + em; c = c / (1. + max(max(c.r, max(c.g, c.b)) - .85, 0.) * .75); cor = vec4(pow(clamp(c, 0., 1.), vec3(.92)) * opaco, opaco); }`;
 const abre = async b => new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-const semPlaca = () => { if (globalThis.CHEIO_3D) return false; const g = document.createElement('canvas').getContext('webgl2'); if (!g) return true; const i = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|basic render|software/i.test(n); };
+let sabe; const semPlaca = () => sabe ??= olharPlaca(), olharPlaca = () => { if (globalThis.CHEIO_3D) return false; const g = document.createElement('canvas').getContext('webgl2'); if (!g) return true; const i = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|basic render|software/i.test(n); };
 const PADRAO = { L: norm([-.42, .74, .53]), sol: [1, .95, .88], ambC: [.52, .56, .68], ambB: [.40, .24, .20], fundo: [.45, .6, .9], contra: [1, .5, .18], claro: 1 };
 
+const ABERTAS = new Set();
 /* c: { nome, dados(): malhas prontas, gera(): malhas feitas na hora { v, n, x, t, uv }, pinta, unis, move, unisV } */
 export function cenario(c) {
-  let vivo = null, vem = null, solta, uso = 0; const arma = () => { solta = setTimeout(() => { if (performance.now() - uso < 20e3) return arma(); vivo?.fim(); vivo = vem = null; }, 90e3); }; /* em uso: não solta no meio da cena */ const eu = { pronto: () => { uso = performance.now(); return vivo; }, carregar() { clearTimeout(solta); arma(); return vem ||= montar(c).then(v => vivo = v).catch(e => { console.warn(c.nome + ' em 3D indisponível:', e.message); return null; }); } }; return eu;
+  let vivo = null, vem = null, solta, uso = 0; const larga = () => { clearTimeout(solta); clearTimeout(cochila); vivo?.fim(); vivo = vem = null; ABERTAS.delete(eu); }, parado = () => performance.now() - uso;
+  /* em uso: não solta no meio da cena. No painel a placa é devolvida logo, porque ali a cena só toca quando a pessoa pede */
+  let cochila; const arma = () => { const q = preparo.painel ? 12e3 : 90e3; solta = setTimeout(() => parado() < Math.min(q, 20e3) ? arma() : larga(), q); }, dorme = () => { cochila = setTimeout(() => { if (!vivo) return; if (parado() < 4e3) return dorme(); vivo.cochilar(); cochila = 0; }, 5e3); };
+  const eu = { larga, parado, pronto: () => { uso = performance.now(); if (vivo && !cochila) dorme(); return vivo; }, carregar() { clearTimeout(solta); arma(); uso = performance.now(); ABERTAS.delete(eu); ABERTAS.add(eu); /* muitas cenas diferentes em seguida: as mais antigas, já paradas, saem da placa */ if (ABERTAS.size > (preparo.painel ? 2 : 4)) for (const x of [...ABERTAS].slice(0, -(preparo.painel ? 2 : 4))) if (x.parado() > 20e3) x.larga(); return vem ||= montar(c).then(v => vivo = v).catch(e => { console.warn(c.nome + ' em 3D indisponível:', e.message); return null; }); } }; return eu;
 }
 async function montar(c) {
   const el = document.createElement('canvas'); el.width = el.height = 8; const op = { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' }; let leve = semPlaca(), g = leve ? null : el.getContext('webgl2', { ...op, failIfMajorPerformanceCaveat: !globalThis.CHEIO_3D }); if (!g) { leve = true; g = el.getContext('webgl2', { ...op, antialias: false }); } if (!g) throw Error('sem WebGL2');
@@ -63,6 +67,8 @@ async function montar(c) {
       g.useProgram(P.p); g.uniform1i(P.u('som'), 0); g.uniform1i(P.u('foto'), 1); g.bindTexture(g.TEXTURE_2D, st); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, ft); g.uniformMatrix4fv(P.u('V'), false, cam.M); g.uniform3fv(P.u('olho'), cam.olho); poeU(P, LZ); g.uniform3fv(P.u('L'), l); g.uniform1f(P.u('some'), leve ? 0 : 1);
       for (const [so, f] of typeof camadas === 'function' ? [[null, camadas]] : camadas) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); tudo(P, so); g.bindVertexArray(null); f(el); }
     },
+    /* sem uso há alguns segundos: solta só o desenho, e os programas continuam prontos */
+    cochilar() { el.width = el.height = 8; },
     fim() { g.getExtension('WEBGL_lose_context')?.loseContext(); } };
   /* um desenho escondido com todas as peças: a placa monta aqui o que montaria no meio do alerta */
   { const M = lugar(), ps = Object.keys(partes); if (ps.length) { eu.desenhar(16, { cam: camera([0, 0, 9], [0, 0, 0], 500), objetos: [...ps.map(p => ({ p, M })), { p: ps[0], M, vidro: true }] }, () => {}); await assentar(g); } }

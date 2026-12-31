@@ -49,12 +49,15 @@ async function comEfeito(v, acaba) {
   const s = c.createBufferSource(), g = c.createGain(); s.buffer = som; s.playbackRate.value = RITMO[v.efeito] || 1; g.gain.value = v.volume / 100; g.connect(c.destination);
   const extra = EFEITOS[v.efeito] ? EFEITOS[v.efeito](c, s, g) : void s.connect(g), resto = { eco: 700, caverna: 1200 }[v.efeito] || 0;
   v.parar = () => { g.disconnect(); extra?.stop(); try { s.stop(); } catch {} }; s.onended = () => setTimeout(acaba, resto); s.start();
+  /* o som pode parar de andar (saída de áudio trocada, página dormindo): sem este prazo a fala nunca acabaria e as outras ficariam presas atrás dela */
+  prazo(v, som.duration / s.playbackRate.value * 1000 + resto + 2500, () => { if (c.state !== 'running' || c.currentTime - de < som.duration / 2) { c.close().catch(() => {}); if (audio === c) audio = null; } acaba(); }); const de = c.currentTime;
 }
+const prazo = (v, ms, f) => { clearTimeout(v.prazo); v.prazo = setTimeout(f, ms); };
 /* v: { url ou dados (ArrayBuffer), volume, efeito } */
 export function voz(v) { falas.push(v); if (falas.length > 8) falas.shift(); if (!fala) proxima(); }
 function proxima() {
-  const v = falas.shift(); fala = null; if (!v) return descansar(); fala = v; const acaba = () => { if (fala !== v) return; v.parar?.(); v.aoFim?.(); proxima(); };
-  comEfeito(v, acaba).catch(acaba);
+  const v = falas.shift(); fala = null; if (!v) return descansar(); fala = v; const acaba = () => { if (fala !== v) return; clearTimeout(v.prazo); v.parou = true; v.parar?.(); v.aoFim?.(); proxima(); };
+  prazo(v, 12000, acaba); comEfeito(v, acaba).catch(acaba);
 }
-export function calarFala() { falas.length = 0; const v = fala; fala = null; if (v) { v.parou = true; v.parar?.(); v.aoFim?.(); } descansar(); }
+export function calarFala() { falas.length = 0; const v = fala; fala = null; if (v) { clearTimeout(v.prazo); v.parou = true; v.parar?.(); v.aoFim?.(); } descansar(); }
 export function calar() { calarFala(); pararSons(); }

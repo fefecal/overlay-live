@@ -220,6 +220,11 @@ fn enquete_aceita_numero_ou_texto_e_um_voto_por_pessoa() {
     );
     m.tique(30_000);
     assert_eq!(m.parte_enquete()["vencedora"], -1);
+    assert_eq!(m.parte_enquete()["fora"], false);
+    m.acao("enquete_tirar", &Value::Null, 31_000).unwrap();
+    assert_eq!(m.parte_enquete()["fora"], true);
+    m.acao("enquete", &dados, 32_000).unwrap();
+    assert_eq!(m.parte_enquete()["fora"], false);
 }
 
 #[test]

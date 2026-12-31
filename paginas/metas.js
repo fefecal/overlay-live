@@ -14,7 +14,7 @@ export const feita = m => { const v = m.valor || 0, fim = Math.max(1, m.alvo_ago
 /* A meta que o overlay mostra: uma da página Metas, quando escolhida, ou a que está nas opções dele. i = 2 ou 3 no rodízio. */
 export function metaDe(o, estado, i = '') {
   const m = o['meta' + i] && estado.metas?.find(x => x.id === o['meta' + i]); if (m) return { chave: m.id, titulo: m.nome, valor: m.valor || 0, alvo: m.alvo, passo: m.passo, modo: m.modo, festa: m.festa, premios: m.premios || [], pronta: feita(m) };
-  const conta = o['conta' + i]; if (!conta) return null; const alvo = o['alvo' + i]; return { chave: conta + i, titulo: i ? 'Meta de ' + nomeConta(conta).toLowerCase() : o.titulo, valor: estado.numeros?.[conta] || 0, alvo, passo: i ? Math.max(1, Math.round(alvo / 5)) : o.passo, festa: o.festa };
+  const conta = o['conta' + i]; if (!conta) return null; const alvo = o['alvo' + i]; return { chave: conta + i, titulo: i ? 'Meta de ' + nomeConta(conta).toLowerCase() : o.titulo, valor: estado.numeros?.[conta] || 0, alvo, passo: i ? Math.max(1, Math.round(alvo / 5)) : o.passo, modo: i || !o.modo || o.modo === 'somar' ? undefined : o.modo, festa: o.festa };
 }
 /* Guarda o valor anterior e diz o que mudou desde a última pintura */
 export class Conta {
@@ -23,7 +23,7 @@ export class Conta {
 export const OPCOES_META = [
   { id: 'meta', nome: 'Qual meta', tipo: 'meta', padrao: '' },
   { id: 'titulo', sem: 'meta', nome: 'Título', tipo: 'texto', padrao: 'Meta de moedas' }, { id: 'conta', sem: 'meta', nome: 'Contar', tipo: 'escolha', itens: CONTAS, padrao: 'moedas' },
-  { id: 'alvo', sem: 'meta', nome: 'Chegar em', tipo: 'numero', min: 1, padrao: 5000 }, { id: 'passo', sem: 'meta', nome: 'Ao bater, somar mais (0 = parar)', tipo: 'numero', min: 0, padrao: 1000 },
+  { id: 'alvo', sem: 'meta', nome: 'Chegar em', tipo: 'numero', min: 1, padrao: 5000 }, { id: 'modo', sem: 'meta', nome: 'Ao bater a meta', tipo: 'escolha', itens: MODOS, padrao: 'somar' }, { id: 'passo', sem: 'meta', se: o => (o.modo || 'somar') === 'somar', nome: 'Somar mais (0 = parar)', tipo: 'numero', min: 0, padrao: 1000 },
   { id: 'festa', sem: 'meta', nome: 'Texto ao bater', tipo: 'texto', padrao: 'Meta batida!' }, { id: 'som', nome: 'Som ao ganhar e ao bater', tipo: 'liga', padrao: true },
 ];
 export const premio = e => e?.tipo === 'presente' && `${e.nome} mandou ${e.quantidade > 1 ? num(e.quantidade) + '× ' : ''}${nomePresente(e.presente)}`;

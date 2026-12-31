@@ -136,6 +136,8 @@ struct EnqueteAberta {
     inicio: u64,
     fim: u64,
     vencedora: Option<i32>,
+    /// Tirada da tela antes de sumir sozinha.
+    fora: bool,
 }
 
 #[derive(Default)]
@@ -284,6 +286,13 @@ impl Motor {
                 if self.dinamicas.enquete.ativa {
                     self.terminar_enquete(agora);
                 }
+            }
+            "enquete_tirar" => {
+                if self.dinamicas.enquete.ativa {
+                    self.terminar_enquete(agora);
+                }
+                self.dinamicas.enquete.fora = true;
+                self.sujar(Parte::Enquete);
             }
             "leilao" => {
                 let mut config = self.config.leilao.clone();
@@ -951,6 +960,18 @@ impl Motor {
         }
     }
 
+    /// Encerrada e ainda na tela: o overlay a tira sozinho depois de um tempo.
+    pub(super) fn enquete_parada(&self, agora: u64) -> bool {
+        let e = &self.dinamicas.enquete;
+        let mut overlays = self.config.overlays.iter();
+        let dela = overlays.find(|o| o.tipo == "enquete" && !o.solto);
+        let fica = dela.map(|o| o.opcoes.get("fica").and_then(Value::as_u64).unwrap_or(20));
+        !e.ativa
+            && !e.fora
+            && !e.votos.is_empty()
+            && fica.is_some_and(|s| agora < e.fim + s * 1_000)
+    }
+
     pub(super) fn parte_enquete(&self) -> Value {
         let e = &self.dinamicas.enquete;
         let opcoes = e.config.opcoes.iter().zip(&e.votos);
@@ -959,7 +980,7 @@ impl Motor {
         json!({
             "id": e.config.id, "ativa": e.ativa, "pergunta": e.config.pergunta,
             "voto": e.config.voto, "inicio": e.inicio, "fim": e.fim,
-            "total": e.votos.iter().sum::<u64>(), "vencedora": e.vencedora,
+            "total": e.votos.iter().sum::<u64>(), "vencedora": e.vencedora, "fora": e.fora,
             "opcoes": opcoes.collect::<Vec<_>>(),
         })
     }

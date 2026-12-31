@@ -333,7 +333,10 @@ impl Motor {
 
         let q = self.parte_enquete();
         let no_ar = relogio(q["ativa"] == true, &q["fim"]);
+        let parada = no_ar.is_none() && self.enquete_parada(agora);
+        let no_ar = no_ar.or(parada.then(|| "Encerrada".to_owned()));
         let escolhas = match no_ar {
+            Some(_) if parada => vec![so("Tirar da tela", "enquete_tirar")],
             Some(_) => vec![so("Encerrar", "enquete_fim")],
             None => {
                 let salvas = self.config.enquetes.iter();

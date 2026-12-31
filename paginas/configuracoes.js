@@ -2,7 +2,7 @@
 import { h } from './peca.js';
 export function criarConfiguracoes(k) {
   const { ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir } = k;
-  const PREVIAS = [['mouse', 'Só com o mouse em cima', 'Cada prévia fica parada e anima quando você passa o mouse. Mais leve.'], ['sempre', 'Sempre animando', 'Todas as prévias visíveis se mexem o tempo todo. Pesa mais.'], ['paradas', 'Sempre paradas', 'Nenhuma prévia anima. O mais leve de todos.']];
+  const PREVIAS = [['mouse', 'Só com o mouse em cima', 'Cada prévia fica parada e anima quando você passa o mouse. Minha tela e Início só animam no botão Ver animado.'], ['sempre', 'Sempre animando', 'As prévias dos overlays se mexem o tempo todo. Pesa bem mais no processador e na memória.'], ['paradas', 'Sempre paradas', 'Nenhuma prévia anima. O mais leve de todos.']];
   const troca = (nome, itens, valor, ao) => { const g = h('div.troca', { role: 'group', 'aria-label': nome }, itens.map(([v, n]) => h('button', { type: 'button', 'aria-pressed': v === valor, onclick() { g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); ao(v); } }, n))); return g; };
   const campo = (nome, dica, e) => h('div.campo.quebra', null, h('span', null, nome, dica && h('small', null, dica)), e);
   return function pagina() {

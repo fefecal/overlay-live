@@ -284,6 +284,8 @@ pub struct Motor {
     ultimo_compartilhou: Option<Pessoa>,
     /// Último comentário lido de cada pessoa e quando.
     ultima_fala: HashMap<String, (String, u64)>,
+    /// Quem seguiu com o app aberto: o comentário seguinte pode chegar sem isso.
+    seguiram: HashSet<String>,
     dinamicas: dinamicas::Dinamicas,
     comunidade: comunidade::Comunidade,
     jogos: jogos::Jogos,
@@ -707,6 +709,10 @@ impl Motor {
             self.sessao.ultima_vez = agora;
             self.salvar_sessao = true;
         }
+        if e.tipo == Tipo::Seguir && !e.teste && self.seguiram.len() < 20_000 {
+            self.seguiram.insert(e.usuario.clone());
+        }
+        e.origem.seguidor |= self.seguiram.contains(&e.usuario);
         self.ultima_hora = agora;
         self.virar_periodos(agora);
         self.ver_clube(&e, agora);

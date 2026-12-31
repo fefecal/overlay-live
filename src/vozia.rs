@@ -22,6 +22,8 @@ use crate::voz::Instalada;
 
 /// Um pouco menos do que a fila espera por uma fala.
 const DEMORA: Duration = Duration::from_secs(12);
+/// A fala de aquecimento, que ninguém espera.
+const AQUECER: Duration = Duration::from_secs(60);
 /// Sem chegar nada por este tempo, a internet caiu.
 const SEM_INTERNET: Duration = Duration::from_secs(30);
 const PROGRAMA: &str = "sherpa-onnx-offline-tts.exe";
@@ -152,6 +154,10 @@ impl Ia {
         })
     }
 
+    pub fn tem(&self, voz: &str) -> bool {
+        VOZES.iter().any(|v| v.0 == voz)
+    }
+
     pub fn vozes(&self) -> Vec<Instalada> {
         if !self.pronta().is_dir() {
             return Vec::new();
@@ -250,6 +256,30 @@ impl Ia {
     // ---- falar ----
 
     pub fn falar(&self, texto: &str, voz: &str, jeito: &Jeito) -> Result<Vec<u8>, String> {
+        self.falar_em(texto, voz, jeito, DEMORA)
+    }
+
+    /// A primeira fala do dia lê o modelo inteiro do disco e, num PC ocupado,
+    /// passa do prazo e se perde. Uma fala que ninguém ouve resolve antes.
+    pub fn aquecer(&self) {
+        if !self.pronta().is_dir() {
+            return;
+        }
+        let jeito = Jeito {
+            velocidade: 1.0,
+            tom: 1.0,
+            ..Default::default()
+        };
+        let _ = self.falar_em("Oi", VOZES[0].0, &jeito, AQUECER);
+    }
+
+    fn falar_em(
+        &self,
+        texto: &str,
+        voz: &str,
+        jeito: &Jeito,
+        demora: Duration,
+    ) -> Result<Vec<u8>, String> {
         static VEZ: AtomicU64 = AtomicU64::new(0);
         let voz = VOZES.iter().find(|v| v.0 == voz).map_or(0, |v| v.2);
         let texto = seguro(texto);
@@ -287,7 +317,7 @@ impl Ia {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         discreto(&mut comando);
-        let rodou = rodar(&mut comando);
+        let rodou = rodar(&mut comando, demora);
         let caminho = pasta.join(saida);
         let audio = fs::read(&caminho);
         let _ = fs::remove_file(caminho);
@@ -302,7 +332,7 @@ impl Ia {
     }
 }
 
-fn rodar(comando: &mut Command) -> Result<(), String> {
+fn rodar(comando: &mut Command, demora: Duration) -> Result<(), String> {
     let falhou = |_| "a voz de IA não abriu".to_owned();
     let mut filho = comando.spawn().map_err(falhou)?;
     let comeco = Instant::now();
@@ -310,7 +340,7 @@ fn rodar(comando: &mut Command) -> Result<(), String> {
         match filho.try_wait().map_err(falhou)? {
             Some(fim) if fim.success() => return Ok(()),
             Some(_) => return Err("a voz de IA falhou".into()),
-            None if comeco.elapsed() > DEMORA => {
+            None if comeco.elapsed() > demora => {
                 let _ = filho.kill();
                 let _ = filho.wait();
                 return Err("a voz de IA demorou demais".into());

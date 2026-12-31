@@ -115,7 +115,9 @@ export const NoObs = {
     const a = prova.m?.t === 'alerta' ? prova.m.v : null, q = a ? await pronta(a.estilo) : 0;
     return acao('prova', { prova: q > 60 && a.fim ? { ...prova, m: { t: 'alerta', v: { ...a, fim: a.fim + q } } } : prova });
   }).catch(falhou); }, // em ordem, para o combo não voltar atrás
-  noAr: id => !!Live.estado.fontes?.no_ar?.includes(id), escutar: f => partes(['fontes'], f),
+  noAr: id => !!Live.estado.fontes?.no_ar?.includes(id), escutar: f => partes(['fontes', 'conexao'], f),
+  /* com a live no ar, o som do teste sai da página do OBS, na hora em que a imagem aparece lá; sair do painel deixava os dois fora de hora para quem assiste */
+  soAqui: false, somLa: (ids, prova) => NoObs.ligado && !(prova && NoObs.soAqui) && Live.estado.conexao?.estado === 'ao_vivo' && ids.some(NoObs.noAr),
   /* exemplos para o overlay que ainda não tem dados da live, como ranking vazio ou nenhuma enquete */
   partes: usa => Object.fromEntries(['top', 'pontos', ...usa].filter(n => !['toca', 'evento', 'catalogo', 'numeros', 'metas', 'contadores', 'roletas', 'maratona', 'fila', 'jogo'].includes(n) && Demo.estado[n] && typeof Demo.estado[n] === 'object').map(n => [n, Demo.estado[n]])),
 };

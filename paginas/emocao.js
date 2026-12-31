@@ -74,5 +74,5 @@ export class Tela {
     if (!im || al < .01 || tam < 1) return; const { g } = this, k = tam / Math.max(im.width, im.height), w = im.width * k, a = im.height * k; g.save(); g.globalAlpha = lim(al); g.translate(x, y); g.rotate(ang); g.scale(sx, sy); g.drawImage(im, -w / 2, -a / 2, w, a);
     if (branco > .02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = lim(al * branco); g.drawImage(im, -w / 2, -a / 2, w, a); g.drawImage(im, -w / 2, -a / 2, w, a); } g.restore();
   }
-  largar() { this.fim = 1; cancelAnimationFrame(this.r); this.p = []; }
+  largar() { this.fim = 1; cancelAnimationFrame(this.r); this.p = []; this.el.width = this.el.height = 0; /* a memória do desenho volta na hora, sem esperar o navegador */ }
 }

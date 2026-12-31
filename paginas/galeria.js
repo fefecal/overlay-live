@@ -136,7 +136,7 @@ function provarPeca(id, p, v) {
   }
 }
 /* A meta sobe até o ponto pedido; se já passou dele, desce antes. */
-const metaDaProva = q => { const m = q.id ? (estado.metas || []).find(m => m.id === q.id) : null, n = estado.numeros?.[q.conta] || 0; return m ? { valor: m.valor, de: m.de || 0, alvo: m.alvo_agora || m.alvo } : (c => ({ valor: c.v, de: c.de, alvo: c.alvo }))(calcular(n, q.alvo, q.passo)); };
+const metaDaProva = q => { const m = q.id ? (estado.metas || []).find(m => m.id === q.id) : null, n = estado.numeros?.[q.conta] || 0; return m ? { valor: m.valor, de: m.de || 0, alvo: m.alvo_agora || m.alvo } : (c => ({ valor: c.v, de: c.de, alvo: c.alvo }))(calcular(n, q.alvo, q.passo, q.modo || undefined)); };
 const passosDaMeta = q => { const m = metaDaProva(q), ponto = m.de + (m.alvo - m.de) * q.q; return m.valor >= ponto ? [[0, .35], [700, q.q]] : [[0, q.q]]; };
 function metaEm(q, onde) {
   const m = metaDaProva(q), valor = Math.round(m.de + (m.alvo - m.de) * onde);
