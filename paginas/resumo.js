@@ -7,7 +7,7 @@ import { utensilios } from './metas-tela.js';
 /* O resumo de cada live: números, a curva de quem assistiu, quem apoiou e o cartão para postar. */
 const DIA = { weekday: 'long', day: 'numeric', month: 'long' }, dia = t => { const s = new Date(t).toLocaleDateString('pt-BR', DIA); return s[0].toUpperCase() + s.slice(1); }, hora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), tempo = ms => { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? `${m} min` : `${m / 60 | 0} h ${String(m % 60).padStart(2, '0')}`; };
 const FATOS = [['moedas', 'Moedas'], ['pico', 'Pico assistindo'], ['seguidores', 'Novos seguidores'], ['curtidas', 'Curtidas'], ['comentarios', 'Comentários'], ['pessoas', 'Pessoas diferentes'], ['compartilhamentos', 'Compartilharam'], ['presentes', 'Presentes']];
-const FAZ = { pix: e => e.presente === 'Assinatura' ? 'assinou pelo LivePix' : 'mandou um Pix', presente: e => `${e.quantidade > 1 ? num(e.quantidade) + '× ' : ''}${nomePresente(e.presente)}`, seguir: () => 'seguiu', assinar: () => 'assinou o canal' };
+const FAZ = { pix: e => e.presente === 'Assinatura' ? 'virou assinante' : 'mandou ' + (e.presente || 'Pix'), presente: e => `${e.quantidade > 1 ? num(e.quantidade) + '× ' : ''}${nomePresente(e.presente)}`, seguir: () => 'seguiu', assinar: () => 'assinou o canal' };
 
 /* ---------- a curva: uma linha só, com o que aconteceu marcado em cima ---------- */
 export function curva(l) {

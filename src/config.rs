@@ -119,6 +119,11 @@ fn antiga_na_nova(nova: &Roleta, antiga: &Value) -> Value {
 impl Config {
     /// Traz para o formato de hoje o que uma versão anterior guardou.
     pub fn atualizar(mut self) -> Self {
+        self.textos_do_pix();
+        if self.livepix.versao == 0 {
+            self.livepix.versao = 1;
+            self.livepix.mostra_mensagem = true;
+        }
         if let Some(antiga) = self.roleta.take() {
             // Uma roleta que não dá para ler deixa a de fábrica no lugar.
             let _ = self.trocar("roleta", antiga);
@@ -140,6 +145,25 @@ impl Config {
         };
         self.overlays.retain(|o| !o.solto || usado(&o.id));
         self
+    }
+
+    /// Os textos de fábrica da 4.64 diziam o nome do site, que o TikTok não
+    /// aceita. Quem escreveu o próprio texto fica com ele.
+    fn textos_do_pix(&mut self) {
+        let t = &mut self.alertas.eventos;
+        for tela in [&mut t.pix, &mut t.pix_maior] {
+            if tela.texto == "mandou um Pix" {
+                tela.texto = "mandou um {pix}".into();
+            }
+        }
+        if t.pix_assinatura.texto == "assinou pelo LivePix" {
+            t.pix_assinatura.texto = "virou assinante".into();
+        }
+        for frase in &mut self.voz.agradecer.pix.frases {
+            if frase == "Obrigado {nome} pelo Pix" {
+                *frase = "Obrigado {nome} pelo {pix}".into();
+            }
+        }
     }
 
     /// Troca uma seção inteira; recusa o que não couber no formato.
@@ -166,9 +190,17 @@ impl Config {
             "usuario" => ler(&mut self.usuario, valor),
             "cena" => ler(&mut self.cena, valor),
             "regras" => ler(&mut self.regras, valor),
-            "alertas" => ler(&mut self.alertas, valor),
+            "alertas" => {
+                ler(&mut self.alertas, valor)?;
+                self.textos_do_pix();
+                Ok(())
+            }
             "local" => ler(&mut self.local, valor),
-            "voz" => ler(&mut self.voz, valor),
+            "voz" => {
+                ler(&mut self.voz, valor)?;
+                self.textos_do_pix();
+                Ok(())
+            }
             "meta" => ler(&mut self.meta, valor),
             "roleta" => {
                 let mut antiga = Roleta::primeira();
@@ -914,6 +946,24 @@ pub struct Livepix {
     pub nas_metas: bool,
     pub nos_rankings: bool,
     pub na_maratona: bool,
+    /// "tema" usa a animação e o tema da pessoa; "mensagem" põe a imagem em
+    /// cima e a mensagem de quem mandou em destaque.
+    pub visual: String,
+    /// Zero é a 4.64, que nascia com a mensagem desligada.
+    #[serde(default)]
+    pub versao: u8,
+    /// Como o Pix se chama na live, onde o texto tem `{pix}`. O TikTok não
+    /// aceita qualquer palavra.
+    pub nome: String,
+    /// Texto da tela de quem renova; `{meses}` é há quanto tempo assina.
+    pub renovou: String,
+    /// A frase da voz para assinatura. A do Pix é `voz.agradecer.pix`.
+    pub fala_assinatura: String,
+    /// A voz só dos agradecimentos do Pix. Vazio e zero usam a do chat.
+    pub voz: String,
+    pub velocidade: f64,
+    pub tom: f64,
+    pub efeito: String,
 }
 
 impl Default for Livepix {
@@ -922,12 +972,21 @@ impl Default for Livepix {
             mostra_valor: true,
             mostra_simbolo: false,
             fala_valor: false,
-            mostra_mensagem: false,
+            mostra_mensagem: true,
             fala_mensagem: false,
             por_real: 10.0,
             nas_metas: true,
             nos_rankings: true,
             na_maratona: true,
+            visual: "tema".into(),
+            versao: 1,
+            nome: "Pix".into(),
+            renovou: "completou {meses} meses de assinatura".into(),
+            fala_assinatura: "Obrigado {nome} pela assinatura".into(),
+            voz: String::new(),
+            velocidade: 0.0,
+            tom: 0.0,
+            efeito: String::new(),
         }
     }
 }
@@ -1121,7 +1180,7 @@ fn tela_do_pix() -> Tela {
     Tela {
         cena: "bau".into(),
         dura: 4.8,
-        texto: "mandou um Pix".into(),
+        texto: "mandou um {pix}".into(),
         ..Default::default()
     }
 }
@@ -1132,7 +1191,7 @@ fn tela_do_pix_maior() -> Tela {
         cena: "cometa".into(),
         volume: 80.0,
         dura: 6.4,
-        texto: "mandou um Pix".into(),
+        texto: "mandou um {pix}".into(),
         ..Default::default()
     }
 }
@@ -1142,7 +1201,7 @@ fn tela_da_assinatura() -> Tela {
         cena: "palco".into(),
         volume: 75.0,
         dura: 5.5,
-        texto: "assinou pelo LivePix".into(),
+        texto: "virou assinante".into(),
         ..Default::default()
     }
 }
@@ -1443,7 +1502,7 @@ impl Default for Agradecer {
             seguir: com(false, 0, "{nome} agora segue a live"),
             compartilhar: com(false, 0, "{nome} compartilhou a live"),
             assinar: com(true, 0, "{nome} assinou o canal"),
-            pix: com(true, 0, "Obrigado {nome} pelo Pix"),
+            pix: com(true, 0, "Obrigado {nome} pelo {pix}"),
         }
     }
 }

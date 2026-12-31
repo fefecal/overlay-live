@@ -3185,3 +3185,69 @@ fn acao_do_pix_respeita_o_valor_e_o_que_chegou() {
     m.tique(3_100);
     assert!(pedidos(&mut m) == [Pedido::Repetir]);
 }
+
+#[test]
+fn a_tela_e_a_voz_do_pix_dizem_o_que_a_pessoa_escreveu() {
+    let mut m = com_livepix();
+    let c = json!({"nome": "carinho", "mostra_mensagem": true, "fala_valor": true, "voz": "Voz B",
+        "renovou": "faz {meses} meses com {pix}"});
+    m.config.trocar("livepix", c).unwrap();
+    let mut e = pix("1", "Bia", 1_050, "boa live");
+    m.arrumar_pix(&mut e);
+    assert_eq!(e.presente, "carinho");
+    let (_, tela) = m.tela_do_pix(&e).unwrap();
+    assert_eq!(m.preencher(&tela.texto, &e), "mandou um carinho");
+    m.config.trocar("alertas", json!({"ativo": true})).unwrap();
+    assert_eq!(m.recado_do_pix(&e, &tela.texto).0, "boa live");
+    assert_eq!(m.recado_do_pix(&e, "{comentario}").0, "");
+    assert_eq!(
+        m.fala_do_pix("Obrigado {nome} pelo {pix}", e.clone()),
+        "Obrigado Bia pelo carinho de 10 e 50"
+    );
+    e.origem.pix = crate::livepix::De::Renovou;
+    e.quantidade = 4;
+    e.texto.clear();
+    let (_, tela) = m.tela_do_pix(&e).unwrap();
+    assert_eq!(m.preencher(&tela.texto, &e), "faz 4 meses com carinho");
+    assert!(m.fala_do_pix("x", e).starts_with("Obrigado Bia pela assinatura"));
+    // A voz escolhida para o Pix vale só para ele.
+    m.config.voz.ativo = true;
+    m.evento(pix("2", "Bia", 1_000, ""), 1_000);
+    let vozes: Vec<_> = m
+        .saidas()
+        .into_iter()
+        .filter_map(|s| match s {
+            Saida::Falar(f) => Some(f.jeito.voz),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(vozes, ["Voz B"]);
+}
+
+#[test]
+fn o_nome_do_site_nao_vai_para_a_live() {
+    let mut m = com_livepix();
+    let mut e = pix("1", "live.pix da Bia", 1_000, "peguei no Live Pix");
+    m.arrumar_pix(&mut e);
+    assert_eq!((&*e.nome, &*e.texto), ("Alguém", ""));
+    // Quem ficou com os textos de fábrica da 4.64 recebe os novos.
+    let mut alertas = json!(m.config.alertas);
+    alertas["eventos"]["pix_assinatura"]["texto"] = json!("assinou pelo LivePix");
+    alertas["eventos"]["pix"]["texto"] = json!("deu um presente");
+    m.config.trocar("alertas", alertas).unwrap();
+    let t = &m.config.alertas.eventos;
+    assert_eq!((&*t.pix_assinatura.texto, &*t.pix.texto), ("virou assinante", "deu um presente"));
+}
+
+#[test]
+fn quem_vem_da_4_64_passa_a_ver_a_mensagem_do_pix_uma_vez() {
+    let mut c = crate::config::Config::default();
+    c.livepix = serde_json::from_value(json!({"mostra_mensagem": false, "por_real": 7.0})).unwrap();
+    c.livepix.versao = 0;
+    c = c.atualizar();
+    assert!(c.livepix.mostra_mensagem);
+    assert_eq!(c.livepix.por_real, 7.0);
+    c.livepix.mostra_mensagem = false;
+    c = c.atualizar();
+    assert!(!c.livepix.mostra_mensagem, "a escolha da pessoa fica");
+}

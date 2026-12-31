@@ -151,3 +151,7 @@ export function encaixa(el) {
   if (!el._ro) { el._ro = new ResizeObserver(() => requestAnimationFrame(el._f)); el._ro.observe(el.parentElement); }
   el._f = f; requestAnimationFrame(f); document.fonts?.ready.then(f);
 }
+/* o texto do Pix como o motor monta: {pix} é o nome que a pessoa escolheu, e o valor e a mensagem somem quando desligados */
+const semPix = t => t.replace(/[:.] \{comentario\}/g, '').replaceAll('{comentario}', '').trim(), nomePix = c => (c.nome || '').trim() || 'Pix';
+export const textoDoPix = (t, c, { reais = 10, mensagem = '', meses = 3 } = {}) => { t = String(t || '').replaceAll('{meses}', meses); const v = valorPix(c, reais); if (!v) t = t.replaceAll(' de {valor}', ''); if (!c.mostra_mensagem || !mensagem) t = semPix(t); return t.replaceAll('{valor}', v).replaceAll('{pix}', nomePix(c)).replaceAll('{comentario}', mensagem); };
+export const falaDoPix = (t, c, { nome = 'Marina', reais = 10, mensagem = '' } = {}) => { const v = !c.fala_valor || !(reais > 0) ? '' : String(reais).replace('.', ' e ') + (c.mostra_simbolo ? reais === 1 ? ' real' : ' reais' : ''); t = String(t || ''); if (!v) t = t.replaceAll(' de {valor}', ''); else if (!t.includes('{valor}')) t += ' de {valor}'; if (!c.fala_mensagem || !mensagem) t = semPix(t); else if (!t.includes('{comentario}')) t += '. {comentario}'; return t.replaceAll('{nome}', nome).replaceAll('{valor}', v).replaceAll('{pix}', nomePix(c)).replaceAll('{comentario}', mensagem); };

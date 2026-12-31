@@ -57,6 +57,9 @@ pub struct Alerta {
     /// O valor de um Pix, como a pessoa quer que apareça.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub valor: String,
+    /// O que a pessoa escreveu junto do Pix, já filtrado.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub mensagem: String,
     pub texto: String,
     pub saindo: bool,
     /// A pessoa tirou da tela. Sem isto, a página deixa o presente terminar.

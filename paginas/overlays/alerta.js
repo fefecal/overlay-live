@@ -3,7 +3,7 @@ import { h, num, txt, foto, imagem, nomePresente, encaixa } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, nivel, paleta, buscar } from '../emocao.js';
 import * as Som from '../som-cena.js';
-import { frase } from './momento.js';
+import { frase, cartaDe } from './momento.js';
 const M = 170; // o canvas passa da borda da peça para a explosão não ser cortada
 const mimoEm = v => { const m = v.querySelector('.mimo'), p = v.querySelector('.placa'); return [M + p.offsetLeft + m.offsetLeft + m.offsetWidth / 2, M + p.offsetTop + m.offsetTop + m.offsetHeight / 2]; };
 const FAZ = { seguir: 'agora segue você', compartilhar: 'compartilhou a live', assinar: 'assinou o canal', pix: 'mandou um Pix' };
@@ -26,8 +26,8 @@ export default {
   alerta(n, c, a) { const { o } = c; // mesmo id: o combo cresce no lugar
     const v = n.querySelector('.alerta:not(.sai)'); if (a && !a.saindo && v?.dataset.id === String(a.id)) return this.combo(n, c, v, a);
     if (a && !a.saindo && v && c.toca) Som.calar(.05, a.id); sair(n); if (!a || a.saindo || (o.quais === 'presente' && a.tipo !== 'presente') || (o.quais === 'outros' && a.tipo === 'presente')) return;
-    const e = h('div.alerta' + (o.moedas || a.valor ? '' : '.sem-moedas') + (o.fotos ? '' : '.sem-foto') + (a.imagem && o.mimo ? '' : '.sem-mimo'), null,
-      h('i.enfeite'), h('div.placa.caixa', null, h('span.cara', null, foto(a.nome, a.foto)), h('div.dados', null, h('b.nome.corta', null, h('span', null, a.nome)), h('span.acao.corta'), h('span.moedas')), h('span.mimo', null, a.imagem && o.mimo && imagem(a.imagem, 'img'), h('b.vezes'))));
+    const daMensagem = a.opcoes?.visual === 'mensagem', e = h('div.alerta' + (daMensagem ? '.so-carta' : a.mensagem ? '.com-recado' : '') + (o.moedas || a.valor ? '' : '.sem-moedas') + (o.fotos ? '' : '.sem-foto') + (a.imagem && o.mimo ? '' : '.sem-mimo'), null,
+      h('i.enfeite'), h('div.placa.caixa', null, h('span.cara', null, foto(a.nome, a.foto)), h('div.dados', null, h('b.nome.corta', null, h('span', null, a.nome)), h('span.acao.corta'), h('span.moedas')), h('span.mimo', null, a.imagem && o.mimo && imagem(a.imagem, 'img'), h('b.vezes'))), daMensagem && h('div.carta', null, cartaDe(a)), !daMensagem && a.mensagem && h('div.recado', null, a.mensagem));
     e.dataset.id = a.id; e._q = a.quantidade; const nv = a.nivel || (a.tipo === 'presente' ? nivel(a.moedas) : 2), som = c.toca && a.som !== 'nenhum', bate = parseFloat(o.ritmo) * 760; e.style.setProperty('--niv', 1 + (nv - 1) * .09); escrever(e, a); n.append(e); encaixa(e.querySelector('.nome'));
     if (som) { Som.saida.volume = c.toca * (a.volume ?? 70) / 7000; Som.subida(bate / 1000, nv); } buscar(a.imagem).then(im => { e._c = (im && paleta(im)) || [o.cor, o.cor2]; });
     setTimeout(() => {

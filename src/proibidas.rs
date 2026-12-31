@@ -114,6 +114,9 @@ const LISTA: &[&str] = &[
     "heroina",
     "lsd",
     "ecstasy",
+    // site de doação, que o TikTok não aceita
+    "livepix",
+    "live pix",
     // golpe e aposta
     "pix premiado",
     "renda extra garantida",

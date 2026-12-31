@@ -5,10 +5,11 @@ use serde_json::{Value, json};
 use super::{Motor, Parte, Saida, Tipo};
 use crate::config::{Acao, DePix, Gatilho, NoLivepix, Tela, TipoMeta};
 use crate::evento::Evento;
-use crate::falas::improprio;
+use crate::falas::{improprio, limpar_texto};
 use crate::livepix::{De, Estado, Pedido, Situacao};
 
 const IMAGEM: &str = "/pix.svg";
+const MAX_RECADO: usize = 240;
 /// Um Pix de valor absurdo não estoura as contas nem para a fila.
 const MAX_PONTOS: f64 = 100_000_000.0;
 
@@ -47,7 +48,31 @@ fn sem_simbolo(texto: &str) -> String {
     limpo.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// O nome do site no texto de quem doa, mesmo com espaço ou ponto no meio.
+fn cita_o_site(texto: &str) -> bool {
+    let letras = texto.chars().filter(|c| c.is_alphanumeric());
+    let junto: String = letras.flat_map(char::to_lowercase).collect();
+    junto.contains("livepix")
+}
+
+fn tem_link(texto: &str) -> bool {
+    let texto = texto.to_lowercase();
+    texto.contains("http") || texto.contains("www.")
+}
+
+fn sem_a_mensagem(texto: &str) -> String {
+    let texto = texto.replace(": {comentario}", "").replace(". {comentario}", "");
+    texto.replace("{comentario}", "").trim().to_owned()
+}
+
 impl Motor {
+    pub(super) fn nome_do_pix(&self) -> String {
+        match self.config.livepix.nome.trim() {
+            "" => "Pix".into(),
+            nome => nome.to_owned(),
+        }
+    }
+
     pub fn livepix_mudou(&mut self, situacao: Situacao) {
         self.livepix = situacao;
         self.sujar(Parte::Livepix);
@@ -108,16 +133,38 @@ impl Motor {
         }
     }
 
+    /// A mensagem que vai à tela, e quantos segundos ela pede para ser lida.
+    pub(super) fn recado_do_pix(&self, e: &Evento, texto: &str) -> (String, f64) {
+        let mostra = e.tipo == Tipo::Pix && self.config.livepix.mostra_mensagem;
+        if !mostra || e.texto.is_empty() {
+            return (String::new(), 0.0);
+        }
+        let recado: String = e.texto.chars().take(MAX_RECADO).collect();
+        let leitura = (3.0 + recado.chars().count() as f64 / 15.0).min(15.0);
+        // Quem pôs a mensagem no meio do texto não a quer duas vezes.
+        match texto.contains("{comentario}") {
+            true => (String::new(), leitura),
+            false => (recado, leitura),
+        }
+    }
+
     pub(super) fn fala_do_pix(&self, frase: &str, mut e: Evento) -> String {
         e.valor = self.valor_falado(&e);
-        let mut frase = frase.to_owned();
+        e.texto = limpar_texto(&e.texto, &self.config.voz).unwrap_or_default();
+        let assinatura = self.config.livepix.fala_assinatura.trim();
+        let mut frase = match e.origem.pix {
+            De::Assinou | De::Renovou if !assinatura.is_empty() => assinatura.to_owned(),
+            _ => frase.to_owned(),
+        };
         if e.valor.is_empty() {
             // A frase da pessoa pode citar o valor: some junto com o "de".
             frase = frase.replace(" de {valor}", "").replace("{valor}", "");
         } else if !frase.contains("{valor}") {
             frase.push_str(" de {valor}");
         }
-        if self.config.livepix.fala_mensagem && !e.texto.is_empty() && !frase.contains("{comentario}") {
+        if !self.config.livepix.fala_mensagem || e.texto.is_empty() {
+            frase = sem_a_mensagem(&frase);
+        } else if !frase.contains("{comentario}") {
             frase.push_str(". {comentario}");
         }
         self.preencher(&frase, &e)
@@ -142,10 +189,14 @@ impl Motor {
         };
         let mut tela = tela.clone();
         if e.origem.pix == De::Renovou {
-            tela.texto = format!("completou {} meses de assinatura", e.quantidade);
+            tela.texto.clone_from(&self.config.livepix.renovou);
         }
-        if self.config.livepix.mostra_mensagem && !e.texto.is_empty() {
-            tela.texto = format!("{}: {{comentario}}", tela.texto);
+        tela.texto = tela.texto.replace("{meses}", &e.quantidade.to_string());
+        if e.valor.is_empty() {
+            tela.texto = tela.texto.replace(" de {valor}", "").replace("{valor}", "");
+        }
+        if !self.config.livepix.mostra_mensagem || e.texto.is_empty() {
+            tela.texto = sem_a_mensagem(&tela.texto);
         }
         tela.ligado.then_some((nome.to_owned(), tela))
     }
@@ -161,11 +212,12 @@ impl Motor {
             };
         }
         // No LivePix qualquer um escreve o nome que quiser.
-        if improprio(&e.nome, &self.config.voz) {
+        if improprio(&e.nome, &self.config.voz) || cita_o_site(&e.nome) {
             e.nome = "Alguém".into();
         }
         if e.origem.pix != De::Recompensa {
-            if improprio(&e.texto, &self.config.voz) {
+            if improprio(&e.texto, &self.config.voz) || cita_o_site(&e.texto) || tem_link(&e.texto)
+            {
                 e.texto.clear();
             }
             if !c.mostra_simbolo {
@@ -179,11 +231,10 @@ impl Motor {
         e.valor = self.valor_na_tela(e);
         e.moedas = 0;
         e.presente = match e.origem.pix {
-            De::Pix => "Pix",
-            De::Assinou | De::Renovou => "Assinatura",
-            De::Recompensa => "Recompensa",
-        }
-        .into();
+            De::Pix => self.nome_do_pix(),
+            De::Assinou | De::Renovou => "Assinatura".into(),
+            De::Recompensa => "Recompensa".into(),
+        };
         e.imagem = Some(IMAGEM.into());
     }
 

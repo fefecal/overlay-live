@@ -1047,6 +1047,10 @@ impl Motor {
         if presente && !meta && self.dragao_perto() {
             opcoes["aquece"] = json!("dragao");
         }
+        let (mensagem, leitura) = self.recado_do_pix(e, &tela.texto);
+        if e.tipo == Tipo::Pix && self.config.livepix.visual == "mensagem" {
+            opcoes["visual"] = json!("mensagem");
+        }
         let alerta = Alerta {
             id: id.to_owned(),
             combo: e.id.clone(),
@@ -1068,9 +1072,14 @@ impl Motor {
             imagem: e.imagem.clone(),
             quantidade,
             moedas: e.moedas,
-            valor: e.valor.clone(),
+            // Quem escreveu o valor no texto não o quer duas vezes.
+            valor: match tela.texto.contains("{valor}") {
+                true => String::new(),
+                false => e.valor.clone(),
+            },
             texto: self.preencher(&tela.texto, e),
-            duracao: (tela.dura.clamp(1.0, 60.0) * 1_000.0) as u64,
+            duracao: (tela.dura.clamp(1.0, 60.0).max(leitura) * 1_000.0) as u64,
+            mensagem,
             volume: self.volume_do_som(&tela.som, tela.volume.clamp(0.0, 100.0) as u8),
             // Vazio diz à página para fazer o som da própria animação.
             som: if tela.som == "cena" {
@@ -1763,6 +1772,15 @@ impl Motor {
         }
         let pessoa = voz.pessoas.iter().find(|p| p.usuario == e.usuario);
         let pessoa = pessoa.filter(|_| e.tipo == Tipo::Comentario);
+        let do_pix = &self.config.livepix;
+        let do_pix = VozDePessoa {
+            voz: do_pix.voz.clone(),
+            velocidade: do_pix.velocidade,
+            tom: do_pix.tom,
+            efeito: do_pix.efeito.clone(),
+            ..Default::default()
+        };
+        let pessoa = pessoa.or((e.tipo == Tipo::Pix).then_some(&do_pix));
         let numero = |f: fn(&VozDePessoa) -> f64, geral: f64| {
             let dela = pessoa.map(f).filter(|n| *n > 0.0);
             dela.unwrap_or(geral)
@@ -1902,6 +1920,7 @@ impl Motor {
                 "quantidade" | "curtidas" => e.quantidade.to_string(),
                 "moedas" => e.moedas.to_string(),
                 "valor" => e.valor.clone(),
+                "pix" => self.nome_do_pix(),
                 "meta" => e.meta.as_ref().map_or(String::new(), |m| m.nome.clone()),
                 "alvo" => e
                     .meta

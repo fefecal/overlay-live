@@ -10,7 +10,7 @@ export const PADRAO = {
     seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
     /* do LivePix: o de é em reais */
-    pix: { ligado: true, de: 0, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou um Pix' }, pix_maior: { ligado: true, de: 50, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou um Pix' }, pix_assinatura: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou pelo LivePix' },
+    pix: { ligado: true, de: 0, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou um {pix}' }, pix_maior: { ligado: true, de: 50, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou um {pix}' }, pix_assinatura: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'virou assinante' },
   },
   /* marcos de seguidores e curtidas, separados do combo: quais números ligados, contando só esta live ou a conta toda. Curtida conta só a live */
   marcos: { volume: 80, seguidores: { live: [10000, 100000, 1000000], conta: [10000, 100000, 1000000] }, curtidas: { live: [10000, 100000, 1000000] } },
