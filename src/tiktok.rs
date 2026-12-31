@@ -187,7 +187,7 @@ fn nivel_do_clube(u: &UserIdentity) -> u32 {
 }
 
 fn preencher_presente(e: &mut Evento, m: &WebcastGiftMessage) {
-    if m.is_combo_gift() && m.group_id != 0 {
+    if m.is_combo_gift() {
         e.id = format!("{}:{}:{}", e.usuario, m.gift_id, m.group_id);
     }
     e.quantidade = m.repeat_count.max(1) as u32;

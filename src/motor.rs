@@ -32,6 +32,9 @@ const TELA: &str = "tela-";
 const REPETIR_EVENTO_MS: u64 = 300_000;
 /// Combo sem notícia por este tempo é dado como terminado.
 const COMBO_MS: u64 = 8_000;
+/// Por quanto tempo e quantos combos terminados ficam na memória, para o aviso atrasado.
+const LEMBRAR_COMBO_MS: u64 = 120_000;
+const COMBOS_LEMBRADOS: usize = 400;
 /// Curtidas da mesma pessoa neste intervalo ficam numa linha só.
 const CURTIDAS_MS: u64 = 5_000;
 /// Quantos alertas à espera vão nos dados do painel, que mostra só o começo.
@@ -274,6 +277,8 @@ pub struct Motor {
     estado: Estado,
     mensagem: String,
     combos: HashMap<String, Combo>,
+    /// Combos que já acabaram: a mesma mensagem atrasada ou repetida não conta de novo.
+    encerrados: HashMap<String, Combo>,
     /// Mensagens já tratadas; ao reconectar, o TikTok repete as últimas.
     vistos: HashSet<String>,
     vistos_ordem: VecDeque<String>,
@@ -738,7 +743,16 @@ impl Motor {
 
     fn presente(&mut self, mut e: Evento, agora: u64) {
         e.quantidade = e.quantidade.max(1);
-        let anterior = self.combos.remove(&e.id);
+        let mut anterior = self.combos.remove(&e.id);
+        if anterior.is_none() {
+            // O combo que voltou segue de onde parou; o que não cresceu já foi contado.
+            if let Some(c) = self.encerrados.get(&e.id) {
+                if e.quantidade <= c.evento.quantidade {
+                    return;
+                }
+                anterior = self.encerrados.remove(&e.id);
+            }
+        }
         let ja = anterior.as_ref().map_or(0, |c| c.evento.quantidade);
         // O TikTok manda o total do combo e às vezes repete ou atrasa.
         if e.quantidade < ja {
@@ -761,15 +775,36 @@ impl Motor {
             self.fim_do_presente(&e, &disparadas, agora);
         }
         self.publicar(&e);
-        if !e.r#final {
-            let id = e.id.clone();
-            let combo = Combo {
-                evento: e,
-                visto: agora,
-                disparadas,
-            };
+        let id = e.id.clone();
+        let acabou = e.r#final;
+        let combo = Combo {
+            evento: e,
+            visto: agora,
+            disparadas,
+        };
+        if acabou {
+            self.encerrar_combo(id, combo, agora);
+        } else {
             self.combos.insert(id, combo);
         }
+    }
+
+    fn encerrar_combo(&mut self, id: String, combo: Combo, agora: u64) {
+        // Sem o número do grupo, o próximo combo da pessoa vem com o mesmo nome.
+        if id.is_empty() || id.ends_with(":0") {
+            return;
+        }
+        if self.encerrados.len() >= COMBOS_LEMBRADOS {
+            self.encerrados
+                .retain(|_, c| c.visto.saturating_add(LEMBRAR_COMBO_MS) > agora);
+        }
+        if self.encerrados.len() >= COMBOS_LEMBRADOS {
+            let velho = self.encerrados.iter().min_by_key(|(_, c)| c.visto);
+            if let Some(velho) = velho.map(|(id, _)| id.clone()) {
+                self.encerrados.remove(&velho);
+            }
+        }
+        self.encerrados.insert(id, combo);
     }
 
     fn contar_presente(&mut self, e: &Evento, agora: u64) {
@@ -1169,6 +1204,8 @@ impl Motor {
                 combo.evento.soma = 0;
                 self.fim_do_presente(&combo.evento, &combo.disparadas, agora);
                 self.publicar(&combo.evento);
+                combo.visto = agora;
+                self.encerrar_combo(id, combo, agora);
             }
         }
     }

@@ -81,7 +81,8 @@ function receber(m) {
 let provas = [], volta; const reais = {}, custo = e => e.soma * e.moedas / Math.max(1, e.quantidade), somar = (l = [], e, v) => { const x = l.find(y => y.nome === e.nome); x ? x.valor += v : l.push({ nome: e.nome, foto: e.foto, valor: v }); return l.sort((a, b) => b.valor - a.valor); };
 const PROVA = {
   numeros(n, l) { const mais = (k, q) => { n[k] = (n[k] || 0) + q; }; for (const e of l) if (e.tipo === 'presente') { mais('presentes', e.soma); mais('moedas', custo(e)); } else if (e.tipo === 'curtidas') mais('curtidas', e.soma); else if (e.tipo === 'seguir') mais('seguidores', 1); else if (e.tipo === 'compartilhar') mais('compartilhamentos', 1); else if (e.tipo === 'assinar') mais('assinantes', 1); return n; },
-  por_presente(v, l) { for (const e of l) if (e.tipo === 'presente') { const p = v[e.presente] ||= { quantidade: 0 }; p.quantidade += e.soma; p.imagem ||= e.imagem; } return v; },
+  /* 'prova' diz quanto daqui é teste: quem conta de verdade, como o pote, desconta */
+  por_presente(v, l) { const q = {}, ids = new Set(); for (const e of l) if (e.tipo === 'presente') { const p = v[e.presente] ||= { quantidade: 0 }; p.quantidade += e.soma; p.imagem ||= e.imagem; q[e.presente] = (q[e.presente] || 0) + e.soma; ids.add(e.id); } return Object.defineProperty(v, 'prova', { value: { q, ids } }); },
   top(v, l) { for (const e of l) if (e.tipo === 'presente') v.moedas = somar(v.moedas, e, custo(e)); else if (e.tipo === 'curtidas') v.curtidas = somar(v.curtidas, e, e.soma); return v; },
   tops(v, l) { for (const k in v) v[k] = PROVA.top(v[k], l); return v; },
   metas(v, l) {
@@ -130,7 +131,7 @@ function provarPeca(id, p, v) {
   }
   if (v.i !== undefined) {
     // Meta de presente testa a partir do número de verdade: a amostra punha 45 de 50 na tela do OBS e disparava a festa.
-    const daLive = ['metapresente', 'presentescombinados'].includes(tipoDe(id)) ? ['por_presente', 'metas'] : [];
+    const daLive = ['metapresente', 'presentescombinados', 'pote'].includes(tipoDe(id)) ? ['por_presente', 'metas'] : [];
     for (const n in v.partes) if (!daLive.includes(n)) por(n, completa(estado[n], v.partes[n]));
     p.testar(v.i, () => v.amostras[Math.random() * v.amostras.length | 0]); volta(DURA[tipoDe(id)]);
   }

@@ -4,6 +4,7 @@
 - [wry](https://github.com/tauri-apps/wry), [tao](https://github.com/tauri-apps/tao), [tray-icon](https://github.com/tauri-apps/tray-icon) e [global-hotkey](https://github.com/tauri-apps/global-hotkey): janela, bandeja e atalhos do projeto Tauri (MIT ou Apache-2.0).
 - [axum](https://github.com/tokio-rs/axum) e [tokio](https://github.com/tokio-rs/tokio): servidor local (MIT).
 - [tokio-tungstenite](https://github.com/snapview/tokio-tungstenite) (MIT), [sha2](https://github.com/RustCrypto/hashes) e [base64](https://github.com/marshallpierce/rust-base64) (MIT ou Apache-2.0): conversa com o OBS.
+- [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, de Ali Shakiba, versão em JavaScript do Box2D de Erin Catto (MIT): física do Pote de presentes, em `paginas/fisica.js`.
 - Sons em `paginas/sons/`: [SFX Kit by Wyzowl](https://github.com/wyzowl/sfx-kit) 1.0.0 (CC0-1.0), convertidos para Ogg Opus.
 - Risadas em `src/risadas/`: trechos de gravações do Freesound em domínio público (CC0), tirados do conjunto [ESC-50](https://github.com/karolpiczak/ESC-50), que diz a licença de cada uma: [73123](https://freesound.org/people/sagetyrtle/sounds/73123/) e [33658](https://freesound.org/people/sagetyrtle/sounds/33658/) de sagetyrtle, [118487](https://freesound.org/people/morningfrost/sounds/118487/) de morningfrost, [119459](https://freesound.org/people/Eneasz/sounds/119459/) de Eneasz e [244526](https://freesound.org/people/smartxxd/sounds/244526/) de smartxxd.
 - Letras em `paginas/fontes/`: licença OFL.
@@ -24,6 +25,31 @@ Nenhum código, texto ou arte deles foi copiado.
 Nomes, ids, preços em moedas e endereços das imagens em `src/presentes.json` vêm do catálogo do Hype (KelboLive/hype, licença MIT, commit 0af6fd2), que cita `antiops/tiktok-trending-data` como origem. As imagens não vão no app: são carregadas do endereço do próprio TikTok.
 
 ## Textos das licenças
+
+### Planck.js e Box2D
+
+```
+The MIT License
+Copyright (c) Erin Catto, Ali Shakiba
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ### Catálogo do Hype
 

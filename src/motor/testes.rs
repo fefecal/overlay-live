@@ -93,6 +93,38 @@ fn combo_que_passa_do_minimo_vira_alerta_grande_no_lugar() {
 }
 
 #[test]
+fn combo_terminado_nao_conta_de_novo_quando_a_mensagem_atrasa() {
+    let mut m = motor();
+    m.evento(presente("c", "Rose", 20, 1, false), 0);
+    m.tique(COMBO_MS);
+    m.evento(presente("c", "Rose", 21, 1, true), COMBO_MS + 1_000);
+    m.evento(presente("c", "Rose", 21, 1, true), COMBO_MS + 1_100);
+    m.evento(presente("c", "Rose", 5, 1, false), COMBO_MS + 1_200);
+    assert_eq!(m.sessao.numeros.presentes, 21);
+    assert_eq!(m.sessao.numeros.moedas, 21);
+    assert_eq!(m.sessao.por_presente["Rose"].quantidade, 21);
+    assert!(m.combos.is_empty());
+}
+
+#[test]
+fn combo_sem_numero_de_grupo_recomeca_depois_do_fim() {
+    let mut m = motor();
+    for (n, fim) in [(1, false), (2, false), (3, true), (1, false), (2, true)] {
+        m.evento(presente("ana:1:0", "Rose", n, 1, fim), 0);
+    }
+    assert_eq!(m.sessao.numeros.presentes, 5);
+}
+
+#[test]
+fn combos_terminados_nao_enchem_a_memoria() {
+    let mut m = motor();
+    for i in 0..COMBOS_LEMBRADOS as u64 + 50 {
+        m.evento(presente(&format!("c{i}"), "Rose", 1, 1, true), i);
+    }
+    assert_eq!(m.encerrados.len(), COMBOS_LEMBRADOS);
+}
+
+#[test]
 fn combo_abandonado_termina_sozinho() {
     let mut m = motor();
     m.evento(presente("c", "Lion", 1, 29_999, false), 0);

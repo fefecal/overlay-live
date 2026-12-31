@@ -31,6 +31,8 @@ export function encher(e, q, op = {}) {
   if (!e) return; const m = op.liso ? {} : moldeDaBarra(e, op), c = recorte(m, q, op.pe); if (e._r === c) return;
   /* ainda fora da página: não dá para medir os blocos; acerta sozinha quando aparecer */
   if (m.espera) { e._q = [q, op]; if (!e._ro) { e._ro = new ResizeObserver(() => { if (e.parentElement?.clientWidth) { e._ro.disconnect(); e._ro = null; e._seco = 1; encher(e, ...e._q); } }); e._ro.observe(e.parentElement); } }
+  /* já deu para medir: a espera antiga acabou, senão ela voltaria a barra para o valor velho */
+  else if (e._ro) { e._ro.disconnect(); e._ro = null; e._seco = 1; }
   if (e._seco && !m.espera) { e._seco = 0; e.style.transitionDuration = '0s'; e.style.transitionDelay = '0s'; e._r = c; e.style.clipPath = c; e.offsetWidth; requestAnimationFrame(() => { e.style.transitionDuration = e.style.transitionDelay = ''; }); return; }
   if (m.n && e._r) { const ja = (m.t - parseFloat(getComputedStyle(e).clipPath.replace(/^inset\(/, '').split(' ')[op.pe ? 0 : 1])) / m.b, k = Math.max(1, Math.round(Math.abs(emBlocos(Math.min(1, q || 0), m.n) - ja))); e.style.transitionTimingFunction = `steps(${k},start)`; e.style.transitionDuration = Math.max(160, Math.min(1000, k * 70)) + 'ms'; }
   e._r = c; e.style.clipPath = c;
