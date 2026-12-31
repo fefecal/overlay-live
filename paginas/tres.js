@@ -40,7 +40,7 @@ let sabe; const semPlaca = () => sabe ??= olharPlaca(), olharPlaca = () => { if 
 const PADRAO = { L: norm([-.42, .74, .53]), sol: [1, .95, .88], ambC: [.52, .56, .68], ambB: [.40, .24, .20], fundo: [.45, .6, .9], contra: [1, .5, .18], claro: 1 };
 
 /* a placa: uma para todas as cenas. Sai depois de muito tempo sem nenhuma */
-const FECHA = 20 * 60e3; let placa = null, fecha; const ABERTAS = new Set();
+const FECHA = 5 * 60e3; let placa = null, fecha; const ABERTAS = new Set();
 const soltaTudo = () => { for (const x of [...ABERTAS]) x.larga(); };
 const vigiaPlaca = () => { clearTimeout(fecha); fecha = setTimeout(() => { if (!placa) return; const falta = FECHA - (performance.now() - placa.uso); if (falta > 0) return vigiaPlaca(); const g = placa.g; soltaTudo(); placa = null; g.getExtension('WEBGL_lose_context')?.loseContext(); }, placa ? Math.max(1e3, FECHA - (performance.now() - placa.uso)) : FECHA); };
 function abrirPlaca() {
