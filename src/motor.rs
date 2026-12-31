@@ -573,6 +573,7 @@ impl Motor {
             self.relogios.clear();
             self.esperas.clear();
             self.do_clube.sem.clear();
+            self.dinamicas.fila_da_batalha.clear();
             self.comunidade_de_outra_live();
         }
         self.sessao.ultima_vez = agora;
@@ -1349,6 +1350,7 @@ impl Motor {
         if self.jogo_comentario(e, agora)
             || self.votar(&e.usuario, &baixo)
             || self.escolher_time(&e.usuario, &baixo)
+            || self.entrar_na_fila(e, &baixo)
         {
             return;
         }

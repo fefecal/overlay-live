@@ -241,6 +241,67 @@ fn batalha_por_curtidas_conta_so_curtidas() {
 }
 
 #[test]
+fn batalha_por_fila_quem_ganha_fica_e_o_proximo_desafia() {
+    let mut m = motor();
+    m.config.batalha.modo = ModoBatalha::Fila;
+    m.config.batalha.desempate = 0;
+    let quer = |m: &mut Motor, quem: &str| m.evento(de(Tipo::Comentario, quem, "!Lutar"), 1);
+    quer(&mut m, "a");
+    quer(&mut m, "a");
+    assert!(m.acao("batalha", &Value::Null, 1).is_err());
+    for quem in ["b", "c", "d"] {
+        quer(&mut m, quem);
+    }
+    let nomes = |v: &Value| -> Vec<String> {
+        v.as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().to_owned()).collect()
+    };
+    m.acao("batalha", &Value::Null, 10).unwrap();
+    let mandou = |quem: &str, id: &str, moedas| Evento { usuario: quem.into(), nome: quem.into(), ..presente(id, "Hat", 1, moedas, true) };
+    m.evento(mandou("c", "1", 900), 20);
+    m.evento(mandou("b", "2", 50), 20);
+    let v = m.parte_batalha(20);
+    assert_eq!((nomes(&v["times"]), nomes(&v["fila"])), (vec!["a".into(), "b".into()], vec!["c".into(), "d".into()]));
+    assert_eq!((v["times"][0]["pontos"].clone(), v["times"][1]["pontos"].clone()), (json!(0), json!(50)));
+    let vira = |m: &mut Motor| {
+        let fim = m.dinamicas.batalha.fim;
+        m.tique(fim);
+        if let Some(volta) = m.dinamicas.batalha.proxima {
+            m.tique(volta);
+        }
+        nomes(&m.parte_batalha(fim)["times"])
+    };
+    // "b" ganhou e ficou no lado dele; quem perdeu pode voltar para o fim da fila.
+    assert_eq!(vira(&mut m), ["c", "b"]);
+    quer(&mut m, "a");
+    quer(&mut m, "b");
+    // No empate fica quem já vinha ganhando.
+    assert_eq!(vira(&mut m), ["d", "b"]);
+    let agora = m.dinamicas.batalha.fim - 1;
+    m.evento(mandou("d", "3", 10), agora);
+    assert_eq!(vira(&mut m), ["d", "a"]);
+    vira(&mut m);
+    let v = m.parte_batalha(agora);
+    assert_eq!((v["ativa"].clone(), v["campeao"].clone()), (json!(false), json!(0)));
+    assert_eq!(nomes(&v["fila"]), ["d"]);
+
+    // O desafiante aparece já na pausa. Encerrando ali, ele não perde a vez.
+    quer(&mut m, "e");
+    quer(&mut m, "f");
+    m.acao("batalha", &Value::Null, agora + 10).unwrap();
+    m.evento(mandou("d", "4", 10), agora + 11);
+    let fim = m.dinamicas.batalha.fim;
+    m.tique(fim);
+    let v = m.parte_batalha(fim);
+    assert_eq!((nomes(&v["times"]), v["vencedor"].clone()), (vec!["d".into(), "f".into()], json!(0)));
+    assert_eq!((v["times"][1]["pontos"].clone(), v["ativa"].clone()), (json!(0), json!(false)));
+    quer(&mut m, "f");
+    quer(&mut m, "e");
+    m.acao("batalha_fim", &Value::Null, fim + 1).unwrap();
+    let v = m.parte_batalha(fim + 1);
+    assert_eq!((nomes(&v["fila"]), v["campeao"].clone()), (vec!["d".into(), "f".into(), "e".into()], json!(0)));
+}
+
+#[test]
 fn maratona_finalizada_sai_da_tela_e_da_para_voltar() {
     let mut m = motor();
     m.config.cena["pecas"]["maratona"]["ligada"] = json!(true);

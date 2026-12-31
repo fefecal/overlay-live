@@ -1557,6 +1557,8 @@ pub struct Batalha {
     /// O que vale ponto.
     pub conta: ContaDaBatalha,
     pub times: Vec<Time>,
+    /// O que comentar para entrar na fila de quem luta.
+    pub entra: String,
     pub rodadas: u32,
     /// Segundos a mais quando a rodada empata; zero aceita o empate.
     pub desempate: u32,
@@ -1581,6 +1583,8 @@ pub enum ModoBatalha {
     /// Presentes escolhidos para cada lado.
     #[serde(alias = "presentes")]
     Times,
+    /// Quem comenta entra na fila; quem ganha fica e o próximo desafia.
+    Fila,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1635,6 +1639,7 @@ impl Default for Batalha {
                 time("Rosa", "#d92c40", "Rose"),
                 time("Coração", "#2f80ff", "Finger Heart"),
             ],
+            entra: "!lutar".into(),
             rodadas: 1,
             desempate: 0,
             dobro: 0,

@@ -4617,7 +4617,7 @@ dependencies = [
 
 [[package]]
 name = "overlay-live"
-version = "4.56.0"
+version = "4.57.0"
 dependencies = [
  "ab_glyph",
  "axum",

@@ -112,6 +112,19 @@ impl Batalha {
         }
     }
 
+    /// Pontos de quem luta por si. `false` se a pessoa não está lutando.
+    fn somar_da_pessoa(&mut self, modo: ModoBatalha, e: &Evento, pontos: u64) -> bool {
+        if modo != ModoBatalha::Fila {
+            self.apoiar(e, pontos);
+            return true;
+        }
+        let lado = self.lados.iter_mut().find(|l| l.usuario == e.usuario);
+        lado.is_some_and(|l| {
+            l.valor += pontos;
+            true
+        })
+    }
+
     /// Quem mais apoia fica na tela, em dois lados.
     fn apoiar(&mut self, e: &Evento, pontos: u64) {
         self.rodada_atual.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
@@ -137,6 +150,9 @@ impl Batalha {
         self.vitorias.get(&self.chave(lado)).map_or(0, |v| v.1)
     }
 }
+
+/// Quanta gente cabe na fila da batalha.
+const FILA_DA_BATALHA: usize = 50;
 
 /// Quem somou tempo na maratona por último.
 struct Somou {
@@ -179,6 +195,8 @@ pub struct Dinamicas {
     roletas: HashMap<String, Girando>,
     contador: u64,
     pub(super) batalha: Batalha,
+    /// Quem espera a vez de lutar.
+    pub(super) fila_da_batalha: VecDeque<Colocado>,
     enquete: EnqueteAberta,
     leilao: LeilaoAberto,
     dobro_ate: u64,
@@ -240,6 +258,12 @@ impl Motor {
                 if self.dinamicas.batalha.ativa {
                     self.terminar_rodada(true, agora);
                 } else if self.dinamicas.batalha.proxima.take().is_some() {
+                    // Quem ia desafiar não lutou e volta para a frente da fila.
+                    let b = &self.dinamicas.batalha;
+                    let espera = b.lados.get(usize::from(b.vencedor != Some(1))).cloned();
+                    if let (ModoBatalha::Fila, Some(p)) = (self.config.batalha.modo, espera) {
+                        self.dinamicas.fila_da_batalha.push_front(p);
+                    }
                     self.terminar_batalha(agora);
                 }
             }
@@ -252,6 +276,14 @@ impl Motor {
                 let lado = b.lados.get_mut(lado).ok_or("esse lado não existe")?;
                 let quanto = dados["quanto"].as_i64().unwrap_or(0);
                 lado.valor = lado.valor.saturating_add_signed(quanto);
+                self.sujar(Parte::Batalha);
+            }
+            "batalha_fila_tirar" => {
+                self.dinamicas.fila_da_batalha.retain(|p| p.usuario != texto("id"));
+                self.sujar(Parte::Batalha);
+            }
+            "batalha_fila_limpar" => {
+                self.dinamicas.fila_da_batalha.clear();
                 self.sujar(Parte::Batalha);
             }
             "batalha_tempo" => {
@@ -622,6 +654,10 @@ impl Motor {
         let config = &self.config.batalha;
         let lados = match config.modo {
             ModoBatalha::Apoiadores => Vec::new(),
+            ModoBatalha::Fila if self.dinamicas.fila_da_batalha.len() < 2 => {
+                return Err(format!("a fila precisa de duas pessoas; peça para comentarem {}", config.entra));
+            }
+            ModoBatalha::Fila => self.dinamicas.fila_da_batalha.drain(..2).collect(),
             ModoBatalha::Times if config.times.len() < 2 => {
                 return Err("a batalha precisa de dois times".into());
             }
@@ -644,6 +680,7 @@ impl Motor {
     fn comecar_rodada(&mut self, agora: u64) {
         let segundos = self.config.batalha.segundos.clamp(10, 86_400);
         let b = &mut self.dinamicas.batalha;
+        b.proxima = None;
         for lado in &mut b.lados {
             lado.valor = 0;
         }
@@ -652,7 +689,6 @@ impl Motor {
         b.inicio = agora;
         b.fim = agora + u64::from(segundos) * 1_000;
         b.rodada_atual = Ranking::default();
-        b.proxima = None;
         b.desempatando = false;
         b.dobrou = false;
         b.vencedor = None;
@@ -682,8 +718,8 @@ impl Motor {
                 return;
             };
             lado.valor += pontos;
-        } else {
-            b.apoiar(e, pontos);
+        } else if !b.somar_da_pessoa(config.modo, e, pontos) {
+            return;
         }
         b.geral.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
         self.sujar(Parte::Batalha);
@@ -703,8 +739,8 @@ impl Motor {
                 return;
             };
             lado.valor += pontos;
-        } else {
-            b.apoiar(e, pontos);
+        } else if !b.somar_da_pessoa(config.modo, e, pontos) {
+            return;
         }
         b.geral.somar(&e.usuario, &e.nome, e.foto.as_ref(), pontos);
         self.sujar(Parte::Batalha);
@@ -730,6 +766,29 @@ impl Motor {
         true
     }
 
+    /// `true` se o comentário pedia para entrar na fila de quem luta.
+    pub(super) fn entrar_na_fila(&mut self, e: &Evento, texto: &str) -> bool {
+        let config = &self.config.batalha;
+        let entra = config.entra.trim().to_lowercase();
+        if config.modo != ModoBatalha::Fila || entra.is_empty() || texto != entra {
+            return false;
+        }
+        let d = &mut self.dinamicas;
+        let lutando = d.batalha.ativa || d.batalha.proxima.is_some();
+        let ja = d.fila_da_batalha.iter().any(|p| p.usuario == e.usuario)
+            || lutando && d.batalha.lados.iter().any(|l| l.usuario == e.usuario);
+        if !ja && d.fila_da_batalha.len() < FILA_DA_BATALHA {
+            d.fila_da_batalha.push_back(Colocado {
+                usuario: e.usuario.clone(),
+                nome: e.nome.clone(),
+                foto: e.foto.clone(),
+                valor: 0,
+            });
+            self.sujar(Parte::Batalha);
+        }
+        true
+    }
+
     fn terminar_rodada(&mut self, acabar: bool, agora: u64) {
         let config = &self.config.batalha;
         let (rodadas, desempate) = (config.rodadas.max(1), config.desempate);
@@ -742,6 +801,12 @@ impl Motor {
             b.fim = agora + u64::from(desempate) * 1_000;
             return;
         }
+        // Na fila sempre há quem fique: no empate, quem já vinha ganhando.
+        let fila = config.modo == ModoBatalha::Fila;
+        let vencedor = match vencedor {
+            EMPATE if fila => i32::from(b.vitorias(1) > b.vitorias(0)),
+            v => v,
+        };
         b.vencedor = Some(vencedor);
         b.ativa = false;
         // Encerrada antes da hora, a tela conta o tempo de sumir a partir daqui.
@@ -755,10 +820,22 @@ impl Motor {
             v.1 += 1;
             tem_maioria = v.1 > rodadas / 2;
         }
-        if acabar || tem_maioria || b.rodada >= rodadas {
+        let acabou = match fila {
+            true => self.dinamicas.fila_da_batalha.is_empty(),
+            false => tem_maioria || b.rodada >= rodadas,
+        };
+        if acabar || acabou {
             self.terminar_batalha(agora);
         } else {
             b.proxima = Some(agora + ENTRE_RODADAS_MS);
+            // Quem ganhou fica no lado dele. O próximo entra no outro já na pausa,
+            // para a tela ter tempo de mostrar a chegada.
+            let sai = usize::from(vencedor != 1);
+            if let (true, Some(lado)) = (fila, b.lados.get_mut(sai))
+                && let Some(p) = self.dinamicas.fila_da_batalha.pop_front()
+            {
+                *lado = p;
+            }
         }
     }
 
@@ -766,7 +843,16 @@ impl Motor {
         let b = &mut self.dinamicas.batalha;
         let vitorias: Vec<_> = b.vitorias.values().cloned().collect();
         let campeao = usize::try_from(maior(vitorias.iter().map(|v| v.1.into())));
-        let campeao = campeao.ok().map(|i| vitorias[i].0.clone());
+        let mut campeao = campeao.ok().map(|i| vitorias[i].0.clone());
+        if self.config.batalha.modo == ModoBatalha::Fila {
+            // Vale quem ficou de pé, que espera na frente da fila a próxima batalha.
+            campeao = b.vencedor.and_then(|v| b.lados.get(v as usize)).cloned();
+            if let Some(c) = &campeao {
+                let fila = &mut self.dinamicas.fila_da_batalha;
+                fila.retain(|p| p.usuario != c.usuario);
+                fila.push_front(Colocado { valor: 0, ..c.clone() });
+            }
+        }
         let mut indice = EMPATE;
         if let Some(c) = &campeao {
             let mesmo = |l: &Colocado| match c.usuario.is_empty() {
@@ -828,14 +914,21 @@ impl Motor {
         let quantos = if times { config.times.len() } else { 2 };
         // Quem está logo atrás dos dois na tela, e pode tomar o lugar de um deles.
         let espera = |c: &&Colocado| !times && b.lados.iter().all(|l| l.usuario != c.usuario);
-        let fila = b.rodada_atual.top.iter().filter(espera).take(2).map(|c| {
+        let da_fila = config.modo == ModoBatalha::Fila;
+        let atras = b.rodada_atual.top.iter().filter(espera).take(2);
+        let fila: Vec<_> = match da_fila {
+            true => self.dinamicas.fila_da_batalha.iter().collect(),
+            false => atras.collect(),
+        };
+        let fila = fila.into_iter().map(|c| {
             json!({"id": c.usuario, "nome": c.nome, "foto": c.foto, "pontos": c.valor})
         });
         let destaque = b.geral.top.first();
         json!({
             "modo": config.modo, "conta": config.conta, "segundos": config.segundos, "ativa": b.ativa,
             "inicio": b.inicio, "fim": b.fim, "vencedor": b.vencedor, "campeao": b.campeao,
-            "rodada": b.rodada, "rodadas": config.rodadas.max(1), "proxima": b.proxima,
+            "rodada": b.rodada, "rodadas": if da_fila { 1 } else { config.rodadas.max(1) },
+            "entra": da_fila.then_some(&config.entra), "proxima": b.proxima,
             "em_dobro": self.em_dobro(agora), "desempatando": b.desempatando,
             "times": (0..quantos).map(lado).collect::<Vec<_>>(),
             "fila": fila.collect::<Vec<_>>(),
