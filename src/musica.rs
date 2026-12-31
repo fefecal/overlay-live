@@ -120,10 +120,15 @@ fn olhar(comandos: &tokio::sync::mpsc::Sender<Comando>, chegando: &Receiver<Pedi
     use std::sync::mpsc::RecvTimeoutError::Disconnected;
     let mut antes: Option<Situacao> = None;
     let mut espera: Option<Espera> = None;
+    let mut ouvido = sistema::Ouvido::default();
     loop {
         // Sem programa de música aberto o Windows responde com erro: é o mesmo
         // que não estar tocando nada.
-        let agora = sistema::ler(antes.as_ref()).unwrap_or(None);
+        let agora = if espera.is_some() || ouvido.precisa(antes.as_ref()) {
+            ouvido.ler(antes.as_ref()).unwrap_or(None)
+        } else {
+            antes.clone()
+        };
         let velha = espera
             .take_if(|e| e.chegou(agora.as_ref()) || Instant::now() > e.ate)
             .is_none()
@@ -138,7 +143,7 @@ fn olhar(comandos: &tokio::sync::mpsc::Sender<Comando>, chegando: &Receiver<Pedi
         match chegando.recv_timeout(quanto) {
             Ok(pedido) => {
                 let Some(era) = antes.clone() else { continue };
-                if !sistema::mandar(pedido, &era).unwrap_or(false) {
+                if !ouvido.mandar(pedido, &era).unwrap_or(false) {
                     continue;
                 }
                 if pedido == Pedido::Pausar {
@@ -162,8 +167,16 @@ fn olhar(comandos: &tokio::sync::mpsc::Sender<Comando>, chegando: &Receiver<Pedi
     }
 }
 
+/// O Windows avisa quando algo muda. Até a 4.59 o app pedia o controle de mídia de
+/// novo a cada segundo; o que o Windows guarda de cada pedido somava com as horas.
+/// Agora o controle é um só, e sem aviso a leitura é de tempos em tempos.
 #[cfg(windows)]
 mod sistema {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::time::{Duration, Instant};
+
+    use windows::Foundation::TypedEventHandler;
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Sessao,
         GlobalSystemMediaTransportControlsSessionManager as Gerente,
@@ -175,79 +188,279 @@ mod sistema {
     use super::{Pedido, Situacao, guardar_capa};
 
     const MAX_CAPA: u64 = 3_000_000;
+    /// Para o caso de um programa não avisar.
+    const SEM_AVISO: Duration = Duration::from_secs(5);
+    const SEM_AVISO_PARADA: Duration = Duration::from_secs(15);
+    const MIDIA_SEM_AVISO: Duration = Duration::from_secs(30);
+    const RELIGAR: Duration = Duration::from_secs(10);
+    /// Erros seguidos até largar o controle de mídia e pedir outro.
+    const FALHAS: u32 = 3;
+    /// Alguns programas mandam a capa um pouco depois do nome.
+    const VEZES_DA_CAPA: u32 = 8;
 
-    fn tocando(sessao: &Sessao) -> bool {
-        sessao
-            .GetPlaybackInfo()
-            .and_then(|t| t.PlaybackStatus())
-            .is_ok_and(|e| e == Estado::Playing)
+    #[derive(Default)]
+    struct Avisos {
+        /// Abriu ou fechou um programa, ou outro virou o principal.
+        lista: AtomicBool,
+        /// Mudou a música, a posição ou se está tocando.
+        algo: AtomicBool,
+        /// Mudou o nome, o artista ou a capa.
+        midia: AtomicBool,
     }
 
-    /// O Windows escolhe o último programa em que a pessoa mexeu, que pode ser um
-    /// vídeo parado. Quem está tocando vem antes, e depois o que já se mostrava.
-    fn sessao(antes: Option<&Situacao>) -> Result<Sessao> {
-        let gerente = Gerente::RequestAsync()?.join()?;
-        let atual = gerente.GetCurrentSession();
-        let todas = gerente.GetSessions()?;
-        let mut mostrada = None;
-        let mut soando = None;
-        for i in 0..todas.Size()? {
-            let Ok(sessao) = todas.GetAt(i) else { continue };
-            let nome = sessao
-                .SourceAppUserModelId()
-                .map(|n| programa(&n.to_string()));
-            let mesma = antes.is_some_and(|a| nome.as_deref() == Ok(a.programa.as_str()));
-            if tocando(&sessao) && (mesma || soando.is_none()) {
-                soando = Some(sessao.clone());
-            }
-            if mesma {
-                mostrada = Some(sessao);
-            }
-        }
-        soando.or(mostrada).map_or(atual, Ok)
+    /// Um programa com som, e os avisos que ele dá.
+    struct Programa {
+        sessao: Sessao,
+        nome: String,
+        fichas: [Option<i64>; 3],
     }
 
-    pub fn ler(antes: Option<&Situacao>) -> Result<Option<Situacao>> {
-        let sessao = sessao(antes)?;
-        let midia = sessao.TryGetMediaPropertiesAsync()?.join()?;
-        let toque = sessao.GetPlaybackInfo()?;
-        let controles = toque.Controls()?;
-        let mut s = Situacao {
-            titulo: midia.Title()?.to_string(),
-            artista: midia.Artist()?.to_string(),
-            programa: programa(&sessao.SourceAppUserModelId()?.to_string()),
-            tocando: toque.PlaybackStatus()? == Estado::Playing,
-            pausa: controles.IsPlayPauseToggleEnabled()?,
-            proxima: controles.IsNextEnabled()?,
-            ..Default::default()
-        };
-        if s.titulo.is_empty() {
-            return Ok(None);
+    impl Programa {
+        fn novo(sessao: Sessao, avisos: &Arc<Avisos>) -> Result<Self> {
+            let nome = programa(&sessao.SourceAppUserModelId()?.to_string());
+            let (a, b, c) = (avisos.clone(), avisos.clone(), avisos.clone());
+            let midia = sessao.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
+                a.midia.store(true, Relaxed);
+                a.algo.store(true, Relaxed);
+                Ok(())
+            }));
+            let toque = sessao.PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| {
+                b.algo.store(true, Relaxed);
+                Ok(())
+            }));
+            let tempo = sessao.TimelinePropertiesChanged(&TypedEventHandler::new(move |_, _| {
+                c.algo.store(true, Relaxed);
+                Ok(())
+            }));
+            let fichas = [midia.ok(), toque.ok(), tempo.ok()];
+            Ok(Self {
+                sessao,
+                nome,
+                fichas,
+            })
         }
-        if let Ok(tempo) = sessao.GetTimelineProperties() {
-            s.duracao = segundos(tempo.EndTime()?);
-            s.posicao = segundos(tempo.Position()?);
-            // De 100 em 100 ns, desde 1601.
-            let lida = tempo.LastUpdatedTime()?.UniversalTime / 10_000 - 11_644_473_600_000;
-            s.lida = u64::try_from(lida).unwrap_or(0);
+
+        fn tocando(&self) -> bool {
+            self.sessao
+                .GetPlaybackInfo()
+                .and_then(|t| t.PlaybackStatus())
+                .is_ok_and(|e| e == Estado::Playing)
         }
-        // O programa repete a posição toda hora: só importa se a música pulou.
-        if let Some(a) = antes.filter(|a| a.titulo == s.titulo && !s.pulou(a)) {
-            (s.posicao, s.lida) = (a.posicao, a.lida);
+    }
+
+    impl Drop for Programa {
+        fn drop(&mut self) {
+            let [midia, toque, tempo] = self.fichas;
+            let _ = midia.map(|f| self.sessao.RemoveMediaPropertiesChanged(f));
+            let _ = toque.map(|f| self.sessao.RemovePlaybackInfoChanged(f));
+            let _ = tempo.map(|f| self.sessao.RemoveTimelinePropertiesChanged(f));
         }
-        // Ler a imagem custa mais que o resto: só quando a música muda. Alguns
-        // programas mandam a capa um pouco depois do nome.
-        let mesma = antes.filter(|a| a.titulo == s.titulo && a.artista == s.artista && a.capa > 0);
-        s.capa = match mesma {
-            Some(a) => a.capa,
-            None => guardar_capa(
-                midia
-                    .Thumbnail()
-                    .and_then(|c| imagem(&c))
-                    .unwrap_or_default(),
-            ),
-        };
-        Ok(Some(s))
+    }
+
+    struct Ligado {
+        gerente: Gerente,
+        fichas: [Option<i64>; 2],
+        programas: Vec<Programa>,
+        /// O último em que a pessoa mexeu, na conta do Windows.
+        principal: Option<usize>,
+    }
+
+    impl Ligado {
+        fn novo(avisos: &Arc<Avisos>) -> Result<Self> {
+            let gerente = Gerente::RequestAsync()?.join()?;
+            let (a, b) = (avisos.clone(), avisos.clone());
+            let lista = gerente.SessionsChanged(&TypedEventHandler::new(move |_, _| {
+                a.lista.store(true, Relaxed);
+                Ok(())
+            }));
+            let principal = gerente.CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
+                b.lista.store(true, Relaxed);
+                Ok(())
+            }));
+            Ok(Self {
+                gerente,
+                fichas: [lista.ok(), principal.ok()],
+                programas: Vec::new(),
+                principal: None,
+            })
+        }
+
+        fn listar(&mut self, avisos: &Arc<Avisos>) -> Result<()> {
+            let todas = self.gerente.GetSessions()?;
+            self.programas.clear();
+            // Um por um: o iterador do crate derruba o app quando a chamada falha.
+            for i in 0..todas.Size()? {
+                let novo = todas.GetAt(i).and_then(|s| Programa::novo(s, avisos));
+                self.programas.extend(novo);
+            }
+            // Sem programa nenhum, o Windows responde com erro.
+            let principal = self.gerente.GetCurrentSession();
+            let principal = principal.and_then(|s| s.SourceAppUserModelId());
+            let nome = principal.map(|n| programa(&n.to_string())).ok();
+            self.principal = nome.and_then(|n| self.programas.iter().position(|p| p.nome == n));
+            Ok(())
+        }
+
+        /// O principal pode ser um vídeo parado. Quem está tocando vem antes, e
+        /// depois o que já se mostrava.
+        fn escolher(&self, antes: Option<&Situacao>) -> Option<&Programa> {
+            let mesma = |p: &&Programa| antes.is_some_and(|a| a.programa == p.nome);
+            let soando = || self.programas.iter().filter(|p| p.tocando());
+            soando()
+                .find(mesma)
+                .or_else(|| soando().next())
+                .or_else(|| self.programas.iter().find(mesma))
+                .or_else(|| self.programas.get(self.principal?))
+        }
+    }
+
+    impl Drop for Ligado {
+        fn drop(&mut self) {
+            let [lista, principal] = self.fichas;
+            let _ = lista.map(|f| self.gerente.RemoveSessionsChanged(f));
+            let _ = principal.map(|f| self.gerente.RemoveCurrentSessionChanged(f));
+        }
+    }
+
+    /// Fica com a mesma ligação ao Windows enquanto os pedidos de música estão ligados.
+    #[derive(Default)]
+    pub struct Ouvido {
+        avisos: Arc<Avisos>,
+        ligado: Option<Ligado>,
+        religar: Option<Instant>,
+        lida: Option<Instant>,
+        midia_lida: Option<Instant>,
+        falhas: u32,
+        /// Quantas vezes já se procurou a capa desta música.
+        vezes: u32,
+    }
+
+    impl Ouvido {
+        /// Nada mudou desde a última leitura: vale a de antes.
+        pub fn precisa(&self, antes: Option<&Situacao>) -> bool {
+            let folga = if self.falhas > 0 || antes.is_some_and(|a| a.tocando) {
+                SEM_AVISO
+            } else {
+                SEM_AVISO_PARADA
+            };
+            self.avisos.lista.load(Relaxed)
+                || self.avisos.algo.load(Relaxed)
+                || self.lida.is_none_or(|l| l.elapsed() >= folga)
+                || antes.is_some_and(|a| a.capa == 0) && self.vezes < VEZES_DA_CAPA
+        }
+
+        pub fn ler(&mut self, antes: Option<&Situacao>) -> Result<Option<Situacao>> {
+            self.lida = Some(Instant::now());
+            self.avisos.algo.store(false, Relaxed);
+            let lida = self.conferir(antes);
+            if lida.is_ok() {
+                self.falhas = 0;
+                return lida;
+            }
+            // O programa fechou no meio, ou o serviço do Windows caiu.
+            self.falhas += 1;
+            if self.falhas >= FALHAS {
+                self.falhas = 0;
+                self.ligado = None;
+            }
+            lida
+        }
+
+        fn conferir(&mut self, antes: Option<&Situacao>) -> Result<Option<Situacao>> {
+            if self.ligado.is_none() {
+                if self.religar.is_some_and(|r| r > Instant::now()) {
+                    return Ok(None);
+                }
+                self.religar = Some(Instant::now() + RELIGAR);
+                self.ligado = Some(Ligado::novo(&self.avisos)?);
+                self.avisos.lista.store(true, Relaxed);
+            }
+            let Some(ligado) = &mut self.ligado else {
+                return Ok(None);
+            };
+            // Sem programa nenhum ou com erro, confere a lista mesmo sem aviso.
+            let duvida = self.falhas > 0 || ligado.programas.is_empty();
+            if self.avisos.lista.swap(false, Relaxed) || duvida {
+                self.avisos.midia.store(true, Relaxed);
+                if let Err(erro) = ligado.listar(&self.avisos) {
+                    self.ligado = None;
+                    return Err(erro);
+                }
+            }
+            let Some(p) = ligado.escolher(antes) else {
+                return Ok(None);
+            };
+            let toque = p.sessao.GetPlaybackInfo()?;
+            let controles = toque.Controls()?;
+            let mut s = Situacao {
+                programa: p.nome.clone(),
+                tocando: toque.PlaybackStatus()? == Estado::Playing,
+                pausa: controles.IsPlayPauseToggleEnabled()?,
+                proxima: controles.IsNextEnabled()?,
+                ..Default::default()
+            };
+            if let Ok(tempo) = p.sessao.GetTimelineProperties() {
+                s.duracao = segundos(tempo.EndTime()?);
+                s.posicao = segundos(tempo.Position()?);
+                // De 100 em 100 ns, desde 1601.
+                let lida = tempo.LastUpdatedTime()?.UniversalTime / 10_000 - 11_644_473_600_000;
+                s.lida = u64::try_from(lida).unwrap_or(0);
+            }
+            // O nome e a capa custam mais que o resto: só quando podem ter mudado.
+            let falta_capa = antes.is_some_and(|a| a.capa == 0) && self.vezes < VEZES_DA_CAPA;
+            let igual = antes.filter(|a| a.programa == s.programa && a.duracao == s.duracao);
+            let velha = self
+                .midia_lida
+                .is_none_or(|l| l.elapsed() >= MIDIA_SEM_AVISO);
+            match igual.filter(|_| !velha && !falta_capa) {
+                Some(a) if !self.avisos.midia.swap(false, Relaxed) => {
+                    s.titulo.clone_from(&a.titulo);
+                    s.artista.clone_from(&a.artista);
+                    s.capa = a.capa;
+                }
+                _ => {
+                    self.avisos.midia.store(false, Relaxed);
+                    self.midia_lida = Some(Instant::now());
+                    let midia = p.sessao.TryGetMediaPropertiesAsync()?.join()?;
+                    s.titulo = midia.Title()?.to_string();
+                    s.artista = midia.Artist()?.to_string();
+                    if s.titulo.is_empty() {
+                        return Ok(None);
+                    }
+                    let mesma = antes.filter(|a| a.titulo == s.titulo && a.artista == s.artista);
+                    if mesma.is_none() {
+                        self.vezes = 0;
+                    }
+                    s.capa = match mesma.filter(|a| a.capa > 0 || self.vezes >= VEZES_DA_CAPA) {
+                        Some(a) => a.capa,
+                        None => {
+                            self.vezes += 1;
+                            let capa = midia.Thumbnail().and_then(|c| imagem(&c));
+                            guardar_capa(capa.unwrap_or_default())
+                        }
+                    };
+                }
+            }
+            // O programa repete a posição toda hora: só importa se a música pulou.
+            if let Some(a) = antes.filter(|a| a.titulo == s.titulo && !s.pulou(a)) {
+                (s.posicao, s.lida) = (a.posicao, a.lida);
+            }
+            Ok(Some(s))
+        }
+
+        /// Pausa ou volta conforme o que a pessoa está vendo: dois cliques seguidos
+        /// não se desfazem sem querer.
+        pub fn mandar(&self, pedido: Pedido, vista: &Situacao) -> Result<bool> {
+            let ligado = self.ligado.as_ref();
+            let Some(p) = ligado.and_then(|l| l.escolher(Some(vista))) else {
+                return Ok(false);
+            };
+            match pedido {
+                Pedido::Pausar if vista.tocando => p.sessao.TryPauseAsync()?.join(),
+                Pedido::Pausar => p.sessao.TryPlayAsync()?.join(),
+                Pedido::Proxima => p.sessao.TrySkipNextAsync()?.join(),
+            }
+        }
     }
 
     fn segundos(tempo: windows::Foundation::TimeSpan) -> u32 {
@@ -272,17 +485,6 @@ mod sistema {
         let nome = id.rsplit(['!', '\\']).next().unwrap_or(id);
         nome.trim_end_matches(".exe").to_owned()
     }
-
-    /// Pausa ou volta conforme o que a pessoa está vendo: dois cliques seguidos não
-    /// se desfazem sem querer.
-    pub fn mandar(pedido: Pedido, vista: &Situacao) -> Result<bool> {
-        let sessao = sessao(Some(vista))?;
-        match pedido {
-            Pedido::Pausar if vista.tocando => sessao.TryPauseAsync()?.join(),
-            Pedido::Pausar => sessao.TryPlayAsync()?.join(),
-            Pedido::Proxima => sessao.TrySkipNextAsync()?.join(),
-        }
-    }
 }
 
 /// Fora do Windows só os testes usam: `OVERLAY_LIVE_MUSICA_FALSA` é um arquivo
@@ -292,7 +494,24 @@ mod sistema {
 mod sistema {
     use super::{Pedido, Situacao};
 
-    pub fn ler(_: Option<&Situacao>) -> std::io::Result<Option<Situacao>> {
+    #[derive(Default)]
+    pub struct Ouvido;
+
+    impl Ouvido {
+        pub fn precisa(&self, _: Option<&Situacao>) -> bool {
+            true
+        }
+
+        pub fn ler(&mut self, _: Option<&Situacao>) -> std::io::Result<Option<Situacao>> {
+            ler()
+        }
+
+        pub fn mandar(&self, pedido: Pedido, vista: &Situacao) -> std::io::Result<bool> {
+            mandar(pedido, vista)
+        }
+    }
+
+    fn ler() -> std::io::Result<Option<Situacao>> {
         let Some(arquivo) = std::env::var_os("OVERLAY_LIVE_MUSICA_FALSA") else {
             return Ok(None);
         };
@@ -309,7 +528,7 @@ mod sistema {
         }))
     }
 
-    pub fn mandar(pedido: Pedido, vista: &Situacao) -> std::io::Result<bool> {
+    fn mandar(pedido: Pedido, vista: &Situacao) -> std::io::Result<bool> {
         let _ = super::guardar_capa;
         let Some(arquivo) = std::env::var_os("OVERLAY_LIVE_MUSICA_FALSA") else {
             return Ok(false);

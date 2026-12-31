@@ -106,6 +106,22 @@ impl Disco {
         config.atualizar()
     }
 
+    /// Uma linha por hora. Sem ela só se perde a pista, por isso erro não importa.
+    pub fn anotar_memoria(&self, linha: &str) {
+        use std::io::Write;
+        let onde = self.pasta.join("motor-memoria.txt");
+        let cheio = std::fs::metadata(&onde).is_ok_and(|m| m.len() > 32 * 1024);
+        let arquivo = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(!cheio)
+            .truncate(cheio)
+            .open(onde);
+        if let Ok(mut arquivo) = arquivo {
+            let _ = writeln!(arquivo, "{linha}");
+        }
+    }
+
     pub fn salvar_config(&self, config: &Config) -> Result<(), String> {
         gravar(&self.pasta.join("config.json"), config)
             .map_err(|e| format!("não consegui salvar: {e}"))

@@ -34,6 +34,8 @@ use crate::vozia;
 const JUNTAR: Duration = Duration::from_millis(100);
 const SALVAR: Duration = Duration::from_secs(20);
 const MEDIR: Duration = Duration::from_secs(3);
+/// A memória do motor fica anotada: o que cresce com as horas não aparece em teste.
+const ANOTAR: Duration = Duration::from_secs(3_600);
 /// O tempo de as páginas do OBS se ligarem ao app antes de recarregar as que faltam.
 const ESPERAR_PAGINAS: Duration = Duration::from_secs(8);
 /// O link da página que toca o YouTube.
@@ -254,6 +256,8 @@ pub async fn rodar(
     let mut salvar: Option<Instant> = None;
     let mut medidor = Medidor::novo();
     let mut medir = inicio;
+    let mut medidor_da_hora = Medidor::novo();
+    let mut anotar = inicio + Duration::from_secs(60);
     loop {
         // O relógio do motor só acorda o laço quando ele tem hora marcada.
         let proximo = n.motor.proximo();
@@ -279,6 +283,12 @@ pub async fn rodar(
                 salvar = None;
                 n.motor.fuso = crate::uso::fuso();
                 n.disco.salvar(&mut n.motor);
+            }
+            () = sleep_until(anotar) => {
+                anotar = Instant::now() + ANOTAR;
+                if let Some(uso) = medidor_da_hora.medir() {
+                    n.anotar_uso(&uso, inicio.elapsed());
+                }
             }
             () = sleep_until(medir), if com_painel => {
                 medir = Instant::now() + MEDIR;
@@ -881,6 +891,21 @@ impl Nucleo {
                 p.lista = lista;
             }
         }
+    }
+
+    fn anotar_uso(&self, uso: &crate::uso::Uso, aberto: Duration) {
+        let sim = |v: bool| if v { "sim" } else { "não" };
+        let linha = format!(
+            "{:.1} MB e {:.2}% aos {} min; música {}, OBS {}, Voicemod {}, páginas {}",
+            uso.ram_mb,
+            uso.cpu,
+            aberto.as_secs() / 60,
+            sim(self.musica.is_some()),
+            sim(self.obs.is_some()),
+            sim(self.voicemod.is_some()),
+            self.paginas.len(),
+        );
+        self.disco.anotar_memoria(&linha);
     }
 
     /// Só olha o que está tocando se a pessoa usa os pedidos de música.
