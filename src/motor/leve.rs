@@ -56,7 +56,9 @@ impl Motor {
             let linha = |e: &Evento| {
                 let (que, imagem) = match e.tipo {
                     Tipo::Comentario => (e.texto.clone(), foto(&e.foto)),
-                    Tipo::Presente => (presente(&e.presente, e.quantidade), foto(&e.imagem)),
+                    Tipo::Presente | Tipo::Pix => {
+                        (presente(&e.presente, e.quantidade_vista()), foto(&e.imagem))
+                    }
                     Tipo::Seguir => ("seguiu".to_owned(), foto(&e.foto)),
                     Tipo::Compartilhar => ("compartilhou".to_owned(), foto(&e.foto)),
                     _ => ("assinou o canal".to_owned(), foto(&e.foto)),
@@ -135,7 +137,7 @@ impl Motor {
             "fila": self.fila.espera.iter().take(4).map(alerta).collect::<Vec<_>>(),
             "na_fila": r.na_fila,
             "chat": lista(&[Tipo::Comentario]),
-            "presentes": lista(&[Tipo::Presente]),
+            "presentes": lista(&[Tipo::Presente, Tipo::Pix]),
             "chegaram": lista(&[Tipo::Seguir, Tipo::Compartilhar, Tipo::Assinar]),
             "agradecer": agradecer.collect::<Vec<_>>(),
             "pontos": self.config.pontos.ligado.then(|| self.config.pontos.nome.clone()),
@@ -245,8 +247,9 @@ impl Motor {
             fila: self.fila.espera.iter().take(4).map(alerta).collect(),
             chat: ultimos(&[Tipo::Comentario], &|e| (e.texto.clone(), String::new())),
             agradecer: agradecer.collect(),
-            presentes: ultimos(&[Tipo::Presente], &|e| {
-                (presente(&e.presente, e.quantidade), e.moedas.to_string())
+            presentes: ultimos(&[Tipo::Presente, Tipo::Pix], &|e| {
+                let lado = if e.tipo == Tipo::Pix { e.valor.clone() } else { e.moedas.to_string() };
+                (presente(&e.presente, e.quantidade_vista()), lado)
             }),
             chegaram: ultimos(&[Tipo::Seguir, Tipo::Compartilhar, Tipo::Assinar], &|e| {
                 let que = match e.tipo {

@@ -666,6 +666,7 @@ async fn abrir(Json(dados): Json<Value>) -> Response {
         Some("eleven_conta") => abrir_fora("https://elevenlabs.io/".as_ref()),
         Some("eleven_precos") => abrir_fora("https://elevenlabs.io/pricing/api".as_ref()),
         Some("eleven_chave") => abrir_fora("https://elevenlabs.io/app/settings/api-keys".as_ref()),
+        Some("livepix") => abrir_fora("https://dashboard.livepix.gg/".as_ref()),
         Some("google_console") => abrir_fora("https://console.cloud.google.com/".as_ref()),
         _ => recusar("site desconhecido"),
     }

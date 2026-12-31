@@ -28,6 +28,8 @@ pub struct Numeros {
     pub presentes: u64,
     pub assinantes: u64,
     pub comentarios: u64,
+    /// Centavos que chegaram pelo LivePix.
+    pub pix: u64,
     /// Quantas pessoas diferentes participaram.
     pub pessoas: u64,
 }
@@ -279,6 +281,7 @@ impl Sessao {
             presentes: n.presentes + a.presentes,
             assinantes: n.assinantes + a.assinantes,
             comentarios: n.comentarios + a.comentarios,
+            pix: n.pix + a.pix,
             pessoas: n.pessoas + a.pessoas,
         }
     }

@@ -54,6 +54,9 @@ pub struct Alerta {
     pub imagem: Option<String>,
     pub quantidade: u32,
     pub moedas: u64,
+    /// O valor de um Pix, como a pessoa quer que apareça.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub valor: String,
     pub texto: String,
     pub saindo: bool,
     /// A pessoa tirou da tela. Sem isto, a página deixa o presente terminar.
@@ -278,7 +281,7 @@ impl Fila {
     /// O presente que está na tela nunca é tirado por outro alerta.
     fn presente_na_tela(&self) -> bool {
         let atual = self.atual.as_ref();
-        atual.is_some_and(|a| a.tipo == Tipo::Presente && !a.teste && !a.saindo && a.escopo != META)
+        atual.is_some_and(|a| nao_corta(a) && !a.teste && !a.saindo && a.escopo != META)
     }
 
     /// O presente grande não espera a vez: troca o aviso que está na tela.
@@ -490,16 +493,26 @@ fn aviso_de_curtidas(a: &Alerta) -> bool {
     a.tipo == Tipo::Curtidas && a.escopo.is_empty() && a.regra.starts_with("tela-")
 }
 
+/// Presente e Pix ficam até o fim: outro alerta espera a vez.
+fn nao_corta(a: &Alerta) -> bool {
+    matches!(a.tipo, Tipo::Presente | Tipo::Pix)
+}
+
 /// A Meta da live só acontece uma vez, então ninguém passa na frente dela.
 fn peso(a: &Alerta) -> u64 {
-    if a.escopo == META { u64::MAX } else { a.moedas }
+    match a.tipo {
+        _ if a.escopo == META => u64::MAX,
+        // Quem mandou dinheiro não some porque a fila encheu.
+        Tipo::Pix => u64::MAX - 1,
+        _ => a.moedas,
+    }
 }
 
 fn apressar(atual: &Alerta, espera: &VecDeque<Alerta>, pausada: bool) -> bool {
     // Presente não é encurtado depois que entrou.
     let sobra_tempo = atual.duracao > APRESSADO_MS
         && atual.nivel < NIVEL_SEM_PRESSA
-        && atual.tipo != Tipo::Presente;
+        && !nao_corta(atual);
     !atual.saindo && !pausada && sobra_tempo && espera.len() >= APRESSAR_COM
 }
 

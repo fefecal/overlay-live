@@ -78,6 +78,7 @@ impl Periodos {
         numeros.presentes = numeros.presentes.max(soma(|n| n.presentes));
         numeros.assinantes = numeros.assinantes.max(soma(|n| n.assinantes));
         numeros.comentarios = numeros.comentarios.max(soma(|n| n.comentarios));
+        numeros.pix = numeros.pix.max(soma(|n| n.pix));
         let juntar = |mes: &Ranking, top: fn(&Live) -> &[Colocado]| {
             let mut velho = Ranking::default();
             for c in lives.iter().flat_map(top) {
@@ -170,6 +171,7 @@ pub fn quanto(conta: Conta, n: &Numeros, deste_presente: u64) -> u64 {
         Conta::Presentes => n.presentes,
         Conta::Assinantes => n.assinantes,
         Conta::Comentarios => n.comentarios,
+        Conta::Pix => n.pix / 100,
         Conta::Presente => deste_presente,
     }
 }

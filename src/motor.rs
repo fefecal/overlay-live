@@ -47,6 +47,8 @@ const MAX_FRASE: usize = 300;
 /// Pedidos do motor para quem fala com o mundo.
 #[derive(Debug, PartialEq)]
 pub enum Saida {
+    /// Um pedido aos alertas do LivePix.
+    Livepix(crate::livepix::Pedido),
     /// Vai só para as páginas que pediram este assunto.
     Todos(u64, String),
     /// Som e voz: só uma página do OBS recebe, para não tocar em dobro.
@@ -127,9 +129,10 @@ pub enum Parte {
     Tikfinity,
     Eleven,
     Conta,
+    Livepix,
 }
 
-pub const PARTES: [(Parte, &str); 37] = [
+pub const PARTES: [(Parte, &str); 38] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -167,6 +170,7 @@ pub const PARTES: [(Parte, &str); 37] = [
     (Parte::Tikfinity, "tikfinity"),
     (Parte::Eleven, "elevenlabs"),
     (Parte::Conta, "conta"),
+    (Parte::Livepix, "livepix"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -299,6 +303,7 @@ pub struct Motor {
     voicemod: voicemod::Situacao,
     tikfinity: tikfinity::Situacao,
     eleven: eleven::Situacao,
+    livepix: crate::livepix::Situacao,
     sujas: u64,
     saidas: Vec<Saida>,
     /// O que precisa ir para o disco.
@@ -476,6 +481,7 @@ impl Motor {
             Parte::Mimos => json!(self.config.mimos),
             Parte::Tikfinity => json!(self.tikfinity),
             Parte::Eleven => json!(self.eleven),
+            Parte::Livepix => json!(self.livepix),
             Parte::Agradecer => json!(self.sessao.agradecer),
             Parte::PorPresente => json!(self.sessao.presentes_vistos()),
             Parte::Sequencia => json!(self.sessao.sequencia_vista()),
@@ -722,6 +728,10 @@ impl Motor {
         e.origem.seguidor |= self.seguiram.contains(&e.usuario);
         self.ultima_hora = agora;
         self.virar_periodos(agora);
+        if e.tipo == Tipo::Pix {
+            // Vem de outro site: não é presença, clube nem ponto do TikTok.
+            return self.pix(e, agora);
+        }
         self.ver_clube(&e, agora);
         // Antes dos pontos, que já guardam a pessoa.
         if !e.teste && e.tipo != Tipo::Entrar && self.sessao.participou(&e.usuario) {
@@ -925,6 +935,7 @@ impl Motor {
             Tipo::Compartilhar => evento("compartilhar", &alertas.eventos.compartilhar)?,
             Tipo::Assinar => evento("assinar", &alertas.eventos.assinar)?,
             Tipo::Curtidas => evento("curtidas", &alertas.eventos.curtidas)?,
+            Tipo::Pix => self.tela_do_pix(e)?,
             _ => return None,
         };
         (!tela.desligado && tela.cena != "nada").then_some((chave, tela))
@@ -1044,6 +1055,7 @@ impl Motor {
             nivel: match e.tipo {
                 Tipo::Presente => nivel(e.moedas),
                 Tipo::Assinar => 3,
+                Tipo::Pix => nivel(e.origem.centavos / 10).max(3),
                 _ => 2,
             },
             imagem_propria: tela.imagem.clone(),
@@ -1056,6 +1068,7 @@ impl Motor {
             imagem: e.imagem.clone(),
             quantidade,
             moedas: e.moedas,
+            valor: e.valor.clone(),
             texto: self.preencher(&tela.texto, e),
             duracao: (tela.dura.clamp(1.0, 60.0) * 1_000.0) as u64,
             volume: self.volume_do_som(&tela.som, tela.volume.clamp(0.0, 100.0) as u8),
@@ -1452,6 +1465,7 @@ impl Motor {
             Tipo::Seguir => &agradecer.seguir,
             Tipo::Compartilhar => &agradecer.compartilhar,
             Tipo::Assinar => &agradecer.assinar,
+            Tipo::Pix => &agradecer.pix,
             _ => return,
         };
         // Quem escreveu uma frase só para o presente quer ouvi-la sempre.
@@ -1466,7 +1480,11 @@ impl Motor {
             nome: limpar_nome(&e.nome, voz),
             ..e.clone()
         };
-        let fala = self.preencher(frase, &limpo);
+        let fala = if e.tipo == Tipo::Pix {
+            self.fala_do_pix(frase, limpo)
+        } else {
+            self.preencher(frase, &limpo)
+        };
         self.falar(fala, e, agora);
     }
 
@@ -1544,6 +1562,10 @@ impl Motor {
     }
 
     pub(super) fn pode(&self, quem: Quem, grupos: &Grupos, e: &Evento) -> bool {
+        if e.tipo == Tipo::Pix {
+            // O LivePix não diz quem a pessoa é no TikTok.
+            return true;
+        }
         if quem != Quem::Escolhidos || e.teste {
             return self.serve_para(quem, e);
         }
@@ -1602,7 +1624,8 @@ impl Motor {
             } => Some((*tamanho, estilo, texto, *segundos, overlay, imagem, opcoes)),
             _ => None,
         });
-        if alerta.is_some() && self.config.alertas.ativo && da_pagina_alertas(e.tipo) {
+        let recompensa = e.origem.pix == crate::livepix::De::Recompensa;
+        if alerta.is_some() && self.config.alertas.ativo && da_pagina_alertas(e.tipo) && !recompensa {
             return;
         }
         let Some((tamanho, estilo, texto, segundos, overlay, imagem, opcoes)) = alerta else {
@@ -1878,6 +1901,7 @@ impl Motor {
                 "presente" => nome_do_presente(&e.presente).to_owned(),
                 "quantidade" | "curtidas" => e.quantidade.to_string(),
                 "moedas" => e.moedas.to_string(),
+                "valor" => e.valor.clone(),
                 "meta" => e.meta.as_ref().map_or(String::new(), |m| m.nome.clone()),
                 "alvo" => e
                     .meta
@@ -2199,6 +2223,7 @@ impl Motor {
             }
             "disparar" => return self.por_fora(dados, agora),
             "obs_fazer" => return self.fazer_no_obs(dados, agora),
+            "livepix_fazer" => return self.livepix_fazer(dados),
             "voicemod_fazer" => return self.testar_no_voicemod(dados, agora),
             "marcos_repetir" => self.repetir_marcos(),
             "marcos_testar" => self.testar_marco(dados, agora)?,
@@ -2332,7 +2357,7 @@ fn do_catalogo(presente: &str) -> Option<&'static str> {
 fn da_pagina_alertas(tipo: Tipo) -> bool {
     matches!(
         tipo,
-        Tipo::Presente | Tipo::Seguir | Tipo::Compartilhar | Tipo::Assinar | Tipo::Curtidas
+        Tipo::Presente | Tipo::Seguir | Tipo::Compartilhar | Tipo::Assinar | Tipo::Curtidas | Tipo::Pix
     )
 }
 
@@ -2406,6 +2431,7 @@ fn combina(gatilho: &Gatilho, e: &Evento) -> bool {
         Gatilho::Compartilhar => e.tipo == Tipo::Compartilhar,
         Gatilho::Entrar => e.tipo == Tipo::Entrar,
         Gatilho::Assinar => e.tipo == Tipo::Assinar,
+        Gatilho::Pix { de, min } => pix::serve(*de, *min, e),
         Gatilho::Comentario { como, texto } => {
             e.tipo == Tipo::Comentario && acoes::diz(&e.texto, *como, texto)
         }
@@ -2455,6 +2481,7 @@ fn depois_do_prefixo<'a>(texto: &'a str, prefixo: &str) -> Option<&'a str> {
 pub mod acoes;
 pub mod comunidade;
 pub mod contas;
+mod pix;
 pub mod dinamicas;
 mod jogos;
 mod leve;

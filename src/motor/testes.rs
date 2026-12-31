@@ -3086,3 +3086,102 @@ fn janela_do_modo_leve_conta_a_live_inteira() {
     m.acao("contador_voltar", &Value::Null, 4_000).unwrap();
     assert_eq!(m.config.contadores.len(), 2, "só volta uma vez");
 }
+
+fn pix(id: &str, nome: &str, centavos: u64, texto: &str) -> Evento {
+    let mut e = de(Tipo::Pix, nome, texto);
+    e.id = format!("pix-{id}");
+    e.origem.centavos = centavos;
+    e.origem.dinheiro = "BRL".into();
+    e
+}
+
+fn com_livepix() -> Motor {
+    let mut m = motor();
+    let mut alertas = json!(m.config.alertas);
+    alertas["ativo"] = json!(true);
+    alertas["faixas"] = json!([{"de": 1, "cena": "toque", "dura": 4, "texto": "mandou"}]);
+    m.config.trocar("alertas", alertas).unwrap();
+    m.livepix.estado = crate::livepix::Estado::Ligado;
+    m.livepix.completo = true;
+    m
+}
+
+#[test]
+fn pix_nao_corta_o_presente_da_tela() {
+    let mut m = com_livepix();
+    m.evento(presente("p", "Rose", 1, 1, true), 1_000);
+    m.evento(pix("1", "Bia", 500_000, ""), 1_200);
+    m.tique(1_300);
+    assert_eq!(m.fila.atual.as_ref().unwrap().nome, "Ana");
+    let mut agora = 1_300;
+    while m.fila.atual.as_ref().is_none_or(|a| a.nome != "Bia") {
+        agora += 100;
+        assert!(agora < 12_000, "o Pix não apareceu");
+        m.tique(agora);
+    }
+    assert!(agora > 4_000, "o presente saiu cedo: {agora}");
+}
+
+#[test]
+fn valor_simbolo_e_voz_do_pix_sao_escolhas_separadas() {
+    let mut m = com_livepix();
+    let valor = |m: &mut Motor, id: &str| {
+        let mut e = pix(id, "Bia R$", 1_050, "toma R$ 10");
+        m.arrumar_pix(&mut e);
+        (e.nome, e.valor, e.texto)
+    };
+    let (nome, v, texto) = valor(&mut m, "1");
+    assert_eq!((&*nome, &*v), ("Bia", "10,50"));
+    assert!(!texto.contains('$'));
+    m.config.livepix.mostra_simbolo = true;
+    assert_eq!(valor(&mut m, "2").1, "R$ 10,50");
+    m.config.livepix.mostra_valor = false;
+    assert_eq!(valor(&mut m, "3").1, "");
+}
+
+#[test]
+fn pix_conta_onde_a_pessoa_deixou_e_o_teste_nao_conta() {
+    let mut m = com_livepix();
+    m.evento(pix("1", "Bia", 1_000, ""), 1_000);
+    assert_eq!((m.sessao.numeros.pix, m.sessao.numeros.moedas), (1_000, 100));
+    m.config.livepix.nas_metas = false;
+    m.evento(pix("2", "Bia", 1_000, ""), 2_000);
+    assert_eq!((m.sessao.numeros.pix, m.sessao.numeros.moedas), (2_000, 100));
+    let mut teste = pix("3", "Bia", 1_000, "");
+    teste.teste = true;
+    m.evento(teste, 3_000);
+    assert_eq!(m.sessao.numeros.pix, 2_000);
+}
+
+#[test]
+fn acao_do_pix_respeita_o_valor_e_o_que_chegou() {
+    let mut m = com_livepix();
+    let regras = json!([
+        {"id": "a", "nova": true, "ligada": true, "gatilho": {"tipo": "pix", "min": 20},
+         "acoes": [{"tipo": "livepix", "fazer": "pular"}]},
+        {"id": "b", "nova": true, "ligada": true, "gatilho": {"tipo": "pix", "de": "recompensa"},
+         "acoes": [{"tipo": "livepix", "fazer": "repetir"}]},
+    ]);
+    m.config.trocar("regras", regras).unwrap();
+    let pedidos = |m: &mut Motor| {
+        m.saidas()
+            .into_iter()
+            .filter_map(|s| match s {
+                Saida::Livepix(p) => Some(p),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    use crate::livepix::Pedido;
+    m.evento(pix("1", "Bia", 1_999, ""), 1_000);
+    m.tique(1_100);
+    assert!(pedidos(&mut m).is_empty());
+    m.evento(pix("2", "Bia", 2_000, ""), 2_000);
+    m.tique(2_100);
+    assert!(pedidos(&mut m) == [Pedido::Pular]);
+    let mut r = pix("3", "Leo", 0, "VIP");
+    r.origem.pix = crate::livepix::De::Recompensa;
+    m.evento(r, 3_000);
+    m.tique(3_100);
+    assert!(pedidos(&mut m) == [Pedido::Repetir]);
+}

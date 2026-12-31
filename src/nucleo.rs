@@ -16,6 +16,7 @@ use crate::config::{self, Camada, Config, Gatilho, Overlay};
 use crate::correio::{self, De};
 use crate::disco::Disco;
 use crate::eleven;
+use crate::livepix;
 use crate::evento::Evento;
 use crate::minecraft;
 use crate::motor::acoes;
@@ -91,6 +92,9 @@ pub enum Comando {
     VozIa(vozia::Situacao),
     Voicemod(voicemod::Situacao),
     Eleven(eleven::Situacao),
+    Livepix(livepix::Situacao),
+    Pix(Box<Evento>),
+    LivepixRecusou(String),
     /// De quem fala com o app pensando que ele é o TikFinity.
     Tikfinity(tikfinity::Recado),
     /// O navegador voltou do Spotify com o estado e o código, ou sem ele.
@@ -146,6 +150,8 @@ struct Nucleo {
     voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
     /// Lendo a conta da ElevenLabs.
     eleven: Option<AbortHandle>,
+    livepix: Option<Ligacao<(), livepix::Pedido>>,
+    vigia: livepix::Vigia,
     /// Atendendo os programas feitos para o TikFinity.
     tikfinity: Option<Atendimento>,
     musica: Option<std::sync::mpsc::Sender<musica::Pedido>>,
@@ -230,6 +236,8 @@ pub async fn rodar(
         obs: None,
         voicemod: None,
         eleven: None,
+        livepix: None,
+        vigia: livepix::Vigia::default(),
         tikfinity: None,
         musica: None,
         passes: Passes::default(),
@@ -243,6 +251,7 @@ pub async fn rodar(
     n.ligar_obs(false);
     n.ligar_voicemod(false);
     n.ligar_eleven();
+    n.ligar_livepix(n.disco.conta_do_livepix());
     n.ligar_tikfinity();
     n.ligar_musica();
     n.motor.fuso = crate::uso::fuso();
@@ -411,6 +420,18 @@ impl Nucleo {
                 }
             }
             Comando::Eleven(situacao) => self.motor.eleven_mudou(situacao),
+            // Podem chegar uns últimos depois de sair da conta.
+            Comando::Livepix(situacao) => {
+                if self.livepix.is_some() {
+                    self.motor.livepix_mudou(situacao);
+                }
+            }
+            Comando::Pix(e) => {
+                if self.livepix.is_some() {
+                    self.motor.evento(*e, hora);
+                }
+            }
+            Comando::LivepixRecusou(erro) => self.motor.livepix_recusou(&erro),
             Comando::Tikfinity(recado) => self.do_tikfinity(recado, hora),
             // Pode chegar uma última depois de desligar.
             Comando::Musica(situacao) => {
@@ -506,6 +527,9 @@ impl Nucleo {
                     // Conectar de novo com os mesmos dados é um pedido para tentar já.
                     self.ligar_obs(!self.motor.obs_ligado());
                 }
+                if matches!(&*secao, "regras" | "alertas") {
+                    self.vigiar_livepix();
+                }
                 if secao == "voicemod" {
                     self.ligar_voicemod(!self.motor.voicemod_ligado());
                 }
@@ -529,6 +553,7 @@ impl Nucleo {
             }
             Pedido::Perfil(acao, indice, nome) => {
                 self.motor.perfil(&acao, indice, &nome, hora)?;
+                self.vigiar_livepix();
                 self.disco.salvar_config(&self.motor.config)?;
             }
             Pedido::Acao(nome, _) if nome == "obs_atualizar" => {
@@ -546,6 +571,22 @@ impl Nucleo {
                 }
             }
             Pedido::Acao(nome, _) if nome == "eleven_atualizar" => self.ligar_eleven(),
+            Pedido::Acao(nome, dados) if nome == "livepix_conectar" => {
+                let conta = livepix::Conta::colada(&dados)?;
+                self.disco.guardar_conta_do_livepix(&conta)?;
+                self.ligar_livepix(Some(conta));
+            }
+            Pedido::Acao(nome, _) if nome == "livepix_sair" => {
+                self.disco.esquecer_conta_do_livepix();
+                self.ligar_livepix(None);
+            }
+            Pedido::Acao(nome, _) if nome == "livepix_atualizar" => {
+                let parado = self.livepix.as_ref().is_none_or(|l| l.tarefa.is_finished());
+                match self.livepix.as_ref().filter(|_| !parado) {
+                    Some(l) => drop(l.pedidos.try_send(livepix::Pedido::Ler)),
+                    None => self.ligar_livepix(self.disco.conta_do_livepix()),
+                }
+            }
             Pedido::Acao(nome, _) if nome == "tikfinity_testar" => {
                 let ouvindo = self.alguem_ouve();
                 let atendimento = self.tikfinity.as_mut().filter(|_| ouvindo);
@@ -620,6 +661,11 @@ impl Nucleo {
                 Saida::Obs(pedido) => {
                     if let Some(obs) = &self.obs {
                         let _ = obs.pedidos.try_send(pedido);
+                    }
+                }
+                Saida::Livepix(pedido) => {
+                    if let Some(l) = &self.livepix {
+                        let _ = l.pedidos.try_send(pedido);
                     }
                 }
                 Saida::Voicemod(pedido) => {
@@ -958,6 +1004,34 @@ impl Nucleo {
             }
         });
         self.motor.voicemod_mudou(Default::default());
+    }
+
+    fn ligar_livepix(&mut self, conta: Option<livepix::Conta>) {
+        self.livepix = None;
+        let mut situacao = livepix::Situacao::default();
+        if let Some(conta) = conta {
+            situacao.tem_conta = true;
+            situacao.estado = livepix::Estado::Conectando;
+            self.vigiar_livepix();
+            let (pedidos, chegando) = mpsc::channel(16);
+            let comandos = self.comandos.clone();
+            let vigia = self.vigia.clone();
+            let tarefa = tokio::spawn(livepix::acompanhar(conta, vigia, comandos, chegando));
+            self.livepix = Some(Ligacao {
+                config: (),
+                pedidos,
+                tarefa: tarefa.abort_handle(),
+            });
+        }
+        self.motor.livepix_mudou(situacao);
+    }
+
+    /// Só lê de lá o que algum alerta ou ação da pessoa usa.
+    fn vigiar_livepix(&self) {
+        let (assinaturas, recompensas) = self.motor.livepix_vigia();
+        let ordem = std::sync::atomic::Ordering::Relaxed;
+        self.vigia.assinaturas.store(assinaturas, ordem);
+        self.vigia.recompensas.store(recompensas, ordem);
     }
 
     fn ligar_eleven(&mut self) {

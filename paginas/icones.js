@@ -72,5 +72,6 @@ export default {
   cima: "<path d=\"m18 15-6-6-6 6\" />",
   baixo: "<path d=\"m6 9 6 6 6-6\" />",
   cubo: "<path d=\"m12 3 8 4.500v9L12 21l-8-4.500v-9Z\" /> <path d=\"m4 7.500 8 4.500 8-4.500\" /> <path d=\"M12 12v9\" />",
+  pix: "<circle cx=\"12\" cy=\"12\" r=\"9.500\" /> <path d=\"m12 7 5 5-5 5-5-5z\" />",
   microfone: "<path d=\"M3 10v4\" /> <path d=\"M7.500 6v12\" /> <path d=\"M12 3v18\" /> <path d=\"M16.500 7v10\" /> <path d=\"M21 10v4\" />",
 };

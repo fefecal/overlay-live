@@ -391,6 +391,10 @@ impl Motor {
         self.batalha_presente(e, moedas, agora);
         self.enquete_presente(e);
         self.lance(e, moedas, agora);
+        self.tempo_das_moedas(e, moedas, agora);
+    }
+
+    pub(super) fn tempo_das_moedas(&mut self, e: &Evento, moedas: u64, agora: u64) {
         if self.sessao.maratona_fim.is_some() {
             let total = moedas as f64 * self.config.maratona.por_moeda.max(0.0);
             let total = total + self.dinamicas.sobra;

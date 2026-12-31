@@ -357,6 +357,7 @@ impl Motor {
                 format!("Mudou para a cena {}{}", nome.unwrap_or(cena), volta(v))
             }
             Acao::Pedido { .. } => "Mandou o pedido ao outro programa".into(),
+            Acao::Livepix { .. } => super::pix::relatar(acao).unwrap_or_default(),
             Acao::MusicaPausar => "Pausou ou voltou a música".into(),
             Acao::MusicaProxima => "Pulou a música".into(),
             Acao::Jogo { .. } => "Abriu o jogo".into(),
@@ -526,6 +527,11 @@ impl Motor {
             Acao::Voicemod { fazer, qual, volta } => {
                 if let Err(erro) = self.no_voicemod(*fazer, qual, *volta, agora) {
                     self.nao_deu(format!("Não foi ao Voicemod: {erro}"));
+                }
+            }
+            Acao::Livepix { fazer } => {
+                if let Err(erro) = self.no_livepix(*fazer) {
+                    self.nao_deu(format!("Não foi ao LivePix: {erro}"));
                 }
             }
             Acao::Minecraft { comando } => self.mandar_no_minecraft(comando, e),
@@ -1076,6 +1082,7 @@ pub fn exemplo(regra: &Regra, agora: u64) -> Evento {
         Gatilho::Compartilhar => e.tipo = Tipo::Compartilhar,
         Gatilho::Entrar => e.tipo = Tipo::Entrar,
         Gatilho::Assinar => e.tipo = Tipo::Assinar,
+        Gatilho::Pix { de, min } => super::pix::exemplo(*de, *min, &mut e),
         Gatilho::Curtidas { cada } => {
             e.tipo = Tipo::Curtidas;
             e.quantidade = (*cada).clamp(1, u64::from(u32::MAX)) as u32;

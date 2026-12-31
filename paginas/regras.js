@@ -9,6 +9,8 @@ export const PADRAO = {
   eventos: {
     seguir: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'agora segue você' }, compartilhar: { ligado: true, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'compartilhou a live' },
     assinar: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou o canal' }, curtidas: { ligado: true, cada: 1000, cena: 'toque', som: 'cena', volume: 50, dura: 3, texto: 'chegamos a {curtidas} curtidas' },
+    /* do LivePix: o de é em reais */
+    pix: { ligado: true, de: 0, cena: 'bau', som: 'cena', volume: 70, dura: 4.8, texto: 'mandou um Pix' }, pix_maior: { ligado: true, de: 50, cena: 'cometa', som: 'cena', volume: 80, dura: 6.4, texto: 'mandou um Pix' }, pix_assinatura: { ligado: true, cena: 'palco', som: 'cena', volume: 75, dura: 5.5, texto: 'assinou pelo LivePix' },
   },
   /* marcos de seguidores e curtidas, separados do combo: quais números ligados, contando só esta live ou a conta toda. Curtida conta só a live */
   marcos: { volume: 80, seguidores: { live: [10000, 100000, 1000000], conta: [10000, 100000, 1000000] }, curtidas: { live: [10000, 100000, 1000000] } },
@@ -50,6 +52,7 @@ export function marcoAtravessado(cfg, qual, live, conta) { for (const [escopo, p
 const APELIDO = { 'mini dino': 'Tiny Diny', 'mini lion': 'Leon the Kitten', 'mini leão': 'Leon the Kitten' };
 export function regra(cfg, e) {
   if (e.escopo) return { cena: 'toque', som: 'cena', volume: cfg.marcos.volume, dura: { 100: 5, 1000: 6.5, 10000: 9, 100000: 13, 1000000: e.tipo === 'seguir' ? 17 : 16.5 }[e.degrau || e.quantidade] + .4, texto: `${e.escopo === 'conta' ? 'a conta' : 'a live'} chegou a ${Number(e.quantidade).toLocaleString('pt-BR')} ${e.tipo === 'seguir' ? 'seguidores' : 'curtidas'}` }; /* marco de seguidores ou curtidas: sai mesmo com o aviso comum desligado */
+  if (e.tipo === 'pix') { const v = cfg.eventos, reais = +String(e.bruto ?? 0).replace(',', '.') || 0, r = e.presente === 'Assinatura' ? v.pix_assinatura : v.pix_maior.ligado && v.pix_maior.de > 0 && reais >= v.pix_maior.de ? v.pix_maior : reais >= (v.pix.de || 0) ? v.pix : null; return r?.ligado ? r : null; }
   if (e.tipo !== 'presente') { const r = cfg.eventos[e.tipo]; return r?.ligado ? r : null; }
   const p = cfg.presentes[e.presente] || cfg.presentes[APELIDO[String(e.presente || '').toLowerCase()]]; if (p) return p.desligado ? null : p; const l = [...cfg.faixas].sort((a, b) => a.de - b.de).filter(f => (e.moedas || 1) >= f.de); const f = l.at(-1); return !f || f.cena === 'nada' ? null : f;
 }

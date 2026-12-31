@@ -6,6 +6,7 @@ mod config;
 mod correio;
 mod disco;
 mod eleven;
+mod livepix;
 mod evento;
 mod falas;
 mod jeitos;

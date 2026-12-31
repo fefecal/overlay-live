@@ -29,6 +29,8 @@ pub enum Tipo {
     Jogo,
     /// Alguém subiu de nível nos pontos.
     Nivel,
+    /// Pix, assinatura ou recompensa do LivePix.
+    Pix,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +83,9 @@ pub struct Evento {
     pub soma: u32,
     /// Moedas do total acumulado.
     pub moedas: u64,
+    /// O valor de um Pix, já escrito como a pessoa quer que apareça.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub valor: String,
     pub r#final: bool,
     pub hora: u64,
     pub teste: bool,
@@ -107,6 +112,13 @@ pub struct Evento {
     pub origem: Origem,
 }
 
+impl Evento {
+    /// Numa assinatura a quantidade é de meses, não de assinaturas.
+    pub fn quantidade_vista(&self) -> u32 {
+        if self.tipo == Tipo::Pix { 1 } else { self.quantidade }
+    }
+}
+
 /// Dados que servem às regras e não interessam às páginas.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Origem {
@@ -125,6 +137,10 @@ pub struct Origem {
     pub seguidores_da_conta: u64,
     /// Nível do clube antes de subir.
     pub clube_antes: u32,
+    /// Do LivePix: o que foi, quanto e em que moeda (vazia é real).
+    pub pix: crate::livepix::De,
+    pub centavos: u64,
+    pub dinheiro: String,
 }
 
 /// Nome falado e escrito em português; o TikTok manda em inglês.

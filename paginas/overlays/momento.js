@@ -85,7 +85,7 @@ export const CENAS = {
   ...asReais, ...tres({ cores, raioSol, inteiro, X, Y }, () => CENAS, antigas, { ...asNovas, ...asGrandes, ...asReais }),
 };
 const caraRedonda = im => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.beginPath(); g.arc(120, 120, 118, 0, 7); g.clip(); const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); g.beginPath(); g.arc(120, 120, 114, 0, 7); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); return c; };
-export const frase = (t, a) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => ({ presente: nomePresente(a.presente), nome: a.nome, quantidade: num(a.quantidade), moedas: num(a.moedas), curtidas: num(a.curtidas) })[k] ?? '');
+export const frase = (t, a) => String(t || '').replace(/\{(\w+)\}/g, (_, k) => ({ presente: nomePresente(a.presente), nome: a.nome, quantidade: num(a.quantidade), moedas: num(a.moedas), valor: a.valor || '', curtidas: num(a.curtidas) })[k] ?? '');
 export default {
   nome: 'Palco de alertas', grupo: 'Alertas', tamanho: [1080, 1080], usa: ['alerta', 'toca'], somProprio: true, resumo: 'A animação de cada presente, do toque rápido à coroação, conforme os seus alertas.',
   estilos: estilos(),
@@ -110,13 +110,15 @@ export default {
     if ((c.o.quais === 'presente' && a.tipo !== 'presente') || (c.o.quais === 'outros' && a.tipo === 'presente')) return;
     if (k >= 0) { fila[k].a = { ...fila[k].a, ...a }; return; }
     if (s && !(s.x >= 1) && (!firme(s) || mesmo(s.a, a))) Som.calar(.05, a.id); /* um alerta que toma o lugar de outro leva o som dele embora */
-    for (let i = fila.length; i--;) if (fila[i].a.tipo !== 'presente' || fila[i].a.teste || preparo.painel || mesmo(fila[i].a, a)) fila.splice(i, 1);
+    for (let i = fila.length; i--;) if (!fica(fila[i].a) || fila[i].a.teste || preparo.painel || mesmo(fila[i].a, a)) fila.splice(i, 1);
     fila.push({ a, chegou: Date.now() }); n._andando ||= andar(n, c).catch(console.error).finally(() => { n._andando = null; });
   },
   largar(n) { n._t.largar(); },
 };
 /* no painel tudo é prévia: a nova toma o lugar da anterior na hora, junto com o OBS */
-const firme = s => s.a.tipo === 'presente' && !s.a.teste && !preparo.painel && !s.pulou && !(s.x >= 1);
+/* presente e Pix da live ficam até o fim: o próximo espera */
+const fica = a => a.tipo === 'presente' || a.tipo === 'pix';
+const firme = s => fica(s.a) && !s.a.teste && !preparo.painel && !s.pulou && !(s.x >= 1);
 /* o combo que subiu para uma animação maior troca a cena na hora: é o mesmo presente */
 const mesmo = (a, b) => !!a.combo && a.combo === b.combo;
 async function andar(n, c) {
@@ -124,14 +126,14 @@ async function andar(n, c) {
     const a = p.a, demora = preparo.painel && setTimeout(() => n.classList.add('preparando'), 350), [im, rosto] = await Promise.all([buscar(a.imagem_propria || a.imagem), buscar(a.foto), marcoSocial(a) && carregarArte(), prepararCena(c, a), c.toca && a.som !== 'nenhum' && Som.pronta()]); clearTimeout(demora); n.classList.remove('preparando'); if (n._t.fim) return;
     if (n._fila[0] !== p) continue; let esperou = false;
     for (let s; (s = n._s) && firme(s) && !mesmo(s.a, a) && n._fila[0] === p;) { esperou = true; const fim = s.fim; await Promise.race([new Promise(f => { s.acabou = f; }), new Promise(f => setTimeout(f, Math.max(0, fim - s.t + SAI) * 1000 + 400))]); if (n._s === s && s.fim === fim) break; /* página escondida: ninguém desenha, e a fila não pode parar */ }
-    if (n._t.fim) return; if (n._fila[0] !== p) continue; n._fila.shift(); if (n._s && firme(n._s) && !mesmo(n._s.a, p.a)) Som.calar(.05, p.a.id); comecarAlerta(n, c, p.a, im, rosto, p.a.tipo === 'presente' || preparo.painel || esperou ? p.chegou : Date.now());
+    if (n._t.fim) return; if (n._fila[0] !== p) continue; n._fila.shift(); if (n._s && firme(n._s) && !mesmo(n._s.a, p.a)) Som.calar(.05, p.a.id); comecarAlerta(n, c, p.a, im, rosto, fica(p.a) || preparo.painel || esperou ? p.chegou : Date.now());
   }
 }
 function comecarAlerta(n, c, a, im, rosto, chegou) {
     let s = n._s;
-    const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - chegou) / 1000 /* na prévia e nos presentes, o tempo de montar a cena não encurta a animação */ : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (a.tipo === 'presente' || !rosto ? caixaPresente : caraRedonda(rosto));
+    const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - chegou) / 1000 /* na prévia e nos presentes, o tempo de montar a cena não encurta a animação */ : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (fica(a) || !rosto ? caixaPresente : caraRedonda(rosto));
     if (s) { const T = n._t; T.p.length = T.aneis.length = 0; T.treme = T.clarao = 0; } s = n._s = { a: { ...a }, atraso: Date.now() - chegou, n: nv, cena, Ti, t: 0, x: 0, k: 0, fim: Math.max(Ti + .8, dura - SAI), im: figura, foto: rosto, C: (c.o.coresdele && im && paleta(im)) || [c.o.cor, c.o.cor2], cor: c.o.cor, letra: c.o.letra, tam: (cena === CENAS.toque ? 250 : 300) + nv * 42, q: c.o.quanto / 100, tremor: c.o.tremor / 100, clarao: c.o.clarao / 60, pulso: 0, bate: 0, feito: new Set(), uma(id, em, f) { if (s.t >= em && !s.feito.has(id)) { s.feito.add(id); s.ouvidos?.has(id) ? Som.semSom(f) : f(); } } };
-    const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando', 'desce'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); encaixa(nome); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', ''); d.querySelector('.moedas').hidden = !c.o.moedas || !a.moedas; encaixa(nome); cartao(n, c, a);
+    const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando', 'desce'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); encaixa(nome); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', a.valor || ''); d.querySelector('.moedas').classList.toggle('pix', !!a.valor); d.querySelector('.moedas').hidden = !a.valor && (!c.o.moedas || !a.moedas); encaixa(nome); cartao(n, c, a);
     s.mudo = !c.toca || a.som === 'nenhum'; Som.saida.volume = (c.toca || 0) * (a.volume ?? 70) / 7000; s.baixo = c.o.peso === 'baixo' && !!(cena.prepara || comDragao(a) > 1); s.vista = c.o.cheia ? 9 : vista(n._t.el); n._t.teto = s.baixo ? 1 / 31 : 0; n._t.escala(resolucao(s)); if (marcoSocial(a)) { /* marco de seguidores ou curtidas: a cena é outra, com ícone, número e nome próprios */ s.cena = VAZIA; s.n = 2; s.marcou = 1; s.feito.add('climax'); s.fim = durou(comecarSocial(s, a, `"${c.o.letra}",sans-serif`, s.mudo)); musicar(n._t, s, s.grande); n._t.escala(s.grande.m > 1000 ? .72 : .8); n.classList.add('marcando'); } else if (a.escopo === 'meta') { /* a Meta da live entra direto na cena grande, com quem mandou o presente que completou */ s.cena = VAZIA; s.n = 2; s.marcou = 1; s.feito.add('climax'); const m = marcoGrande(1, a.quantidade, a.opcoes?.marcos, a.opcoes) || 10000; s.fim = 0; grande(n, c, s, m); d.hidden = false; n.classList.toggle('desce', m > 10000); } else if (!s.mudo) musicarAlerta(n._t, s, c.fonteDoSom); n._t.rodar();
 }
 /* o mesmo para o alerta comum: a subida, o clímax e os sons da cena saem marcados, e a imagem segue o som */

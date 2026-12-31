@@ -1,6 +1,6 @@
 /* A conta das metas, igual para todos os formatos: alvo da vez, quanto falta e a hora exata em que bateu. */
 import { nomePresente, num } from './peca.js';
-export const CONTAS = [['moedas', 'Moedas'], ['curtidas', 'Curtidas'], ['seguidores', 'Seguidores'], ['compartilhamentos', 'Compartilhamentos'], ['presentes', 'Presentes'], ['assinantes', 'Assinantes']];
+export const CONTAS = [['moedas', 'Moedas'], ['curtidas', 'Curtidas'], ['seguidores', 'Seguidores'], ['compartilhamentos', 'Compartilhamentos'], ['presentes', 'Presentes'], ['assinantes', 'Assinantes'], ['pix', 'Pix do LivePix']];
 export const nomeConta = k => CONTAS.find(x => x[0] === k)?.[1] || k;
 export const MODOS = [['somar', 'Somar mais'], ['dobrar', 'Dobrar'], ['recomecar', 'Começar de novo'], ['parar', 'Parar']];
 /* v = quanto já tem. vezes = quantas vezes bateu; de e alvo = começo e fim do trecho da vez */

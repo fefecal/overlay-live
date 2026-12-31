@@ -122,6 +122,18 @@ impl Disco {
         }
     }
 
+    pub fn conta_do_livepix(&self) -> Option<crate::livepix::Conta> {
+        crate::livepix::Conta::ler(&self.pasta)
+    }
+
+    pub fn guardar_conta_do_livepix(&self, conta: &crate::livepix::Conta) -> Result<(), String> {
+        conta.guardar(&self.pasta)
+    }
+
+    pub fn esquecer_conta_do_livepix(&self) {
+        crate::livepix::Conta::apagar(&self.pasta);
+    }
+
     pub fn salvar_config(&self, config: &Config) -> Result<(), String> {
         gravar(&self.pasta.join("config.json"), config)
             .map_err(|e| format!("não consegui salvar: {e}"))

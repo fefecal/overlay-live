@@ -5,6 +5,7 @@ import { preparo } from './placa.js';
 import { criarDinamicas } from './dinamicas-exemplo.js';
 import { criarComunidade } from './comunidade-exemplo.js';
 import { completar } from './regras.js';
+import { valorPix } from './peca.js';
 import { som, voz, calar, calarFala, pararSons } from './audio.js';
 
 export async function pedir(caminho, dados, metodo = 'POST') {
@@ -97,8 +98,8 @@ const noMotor = (nome, dados) => { acao(nome, dados).catch(falhou); };
 export const Exemplo = {
   ...Demo,
   disparar(tipo, dados = {}) {
-    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas } = e;
-    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
+    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas, bruto } = e;
+    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(bruto && { valor: bruto }), ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
   },
   girar: id => noMotor('roleta', { roleta: id }), // a prévia gira junto com a de verdade
   pular() { Demo.pular(); noMotor('pular'); },
@@ -170,7 +171,7 @@ addEventListener('hashchange', () => setTimeout(() => { for (const x of [...deTe
 const partes = (nomes, f) => comBaixa(f, () => ({}), Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && nomes.includes(m.n))) f({}); }));
 /* As regras da versão 1.0 que só mostram alerta, tocam e falam já são das páginas Alertas e Voz, e ficam guardadas como estavam.
    O resto delas (comentário, relógio, tecla, tempo) aparece em Ações como regra nova. */
-const DAS_PAGINAS = ['presente', 'seguir', 'compartilhar', 'assinar', 'curtidas'], daPagina = a => ['alerta', 'som', 'voz'].includes(a.tipo);
+const DAS_PAGINAS = ['presente', 'seguir', 'compartilhar', 'assinar', 'curtidas', 'pix'], daPagina = a => ['alerta', 'som', 'voz'].includes(a.tipo);
 const antigas = () => config.regras.filter(r => !r.nova && DAS_PAGINAS.includes(r.gatilho.tipo)).map(r => ({ ...r, acoes: r.acoes.filter(daPagina) }));
 const convertidas = () => config.regras.filter(r => !r.nova).map(r => ({ ...r, id: 'v1-' + r.id, nova: true, reserva: false, nome: r.nome || 'Da versão 1.0', acoes: DAS_PAGINAS.includes(r.gatilho.tipo) ? r.acoes.filter(a => !daPagina(a)) : r.acoes })).filter(r => r.acoes.length);
 export const Acoes = {
@@ -215,6 +216,12 @@ export const Programas = {
   ler: () => ({ ...config.tikfinity }), gravar: v => { config.tikfinity = { ...config.tikfinity, ...v }; return gravar('tikfinity', config.tikfinity); },
   get agora() { return Live.estado.tikfinity || { estado: 'desligado', programas: 0, stream_deck: false }; }, escutar: f => partes(['tikfinity'], f),
   testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
+};
+/* LivePix: os códigos só vão. De volta vem se há conta e como está a conexão. */
+export const LivePix = {
+  ler: () => ({ ...config.livepix }), gravar: v => { config.livepix = { ...config.livepix, ...v }; return gravar('livepix', config.livepix); },
+  get agora() { return Live.estado.livepix || { estado: 'desligado', mensagem: '', tem_conta: false, completo: false, automatico: null }; }, escutar: f => partes(['livepix'], f),
+  conectar: d => acao('livepix_conectar', d), sair: () => acao('livepix_sair'), atualizar: () => acao('livepix_atualizar'), fazer: fazer => acao('livepix_fazer', { fazer }), valor: r => valorPix(config.livepix, r),
 };
 export const Lives = {
   listar: async () => (await pedir('lives', undefined, 'GET')).map(l => ({ ...l, momentos: l.momentos.map(m => ({ tipo: 'presente', ...m })) })), apagar: sala => acao('live_apagar', { sala }), planilha: async () => (await pedir('lives/planilha')).caminho, abrirBaixados: () => abrirSite('baixados'),

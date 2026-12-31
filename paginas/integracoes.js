@@ -2,12 +2,14 @@ import { h } from './peca.js';
 import { Acoes, Cenas, Dinamicas, Integra, Obs, Programas, Voicemod, link } from './fonte.js';
 import { medidas } from './cena.js';
 import { utensilios } from './metas-tela.js';
+import { criarLivePix } from './livepix.js';
 import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
 /* Integrações: OBS, Discord, Stream Deck e outros programas. O que cada nome de fonte.js faz está no LEIA-ME.md, "Etapa 7". */
 let vmTocando = '';
 export function criarConexoesTela(k, { janela, chave, acoesTela }) {
   const { ic, botao, soIcone, avisar, cabeca, meus, copiar, medida, ajustes } = k, { ligar } = utensilios(k), tenta = async (f, bom) => { try { const r = await f(); const t = typeof bom === 'function' ? bom(r) : bom; if (t) avisar(t); } catch (e) { avisar(e?.message || 'Não deu certo. Tente de novo.'); } };
   const copiarTexto = async (t, oQue) => { try { await navigator.clipboard.writeText(t); avisar(`${oQue} copiado.`); } catch { const a = h('textarea', { rows: 3, readOnly: true, value: t, 'aria-label': oQue }); janela('Copie daqui', a); a.select(); } };
+  const LP = criarLivePix(k, { chave, ligar, acoesTela });
   function pagina() {
     /* ---------- OBS ---------- */
     const quadro = h('div.in-obs'), links = h('div.in-links'), pintarObs = () => {
@@ -72,7 +74,7 @@ export function criarConexoesTela(k, { janela, chave, acoesTela }) {
     /* ---------- outros ---------- */
     const outro = (nome, texto, bt, f, i) => h('div.in-l.alto', null, h('span.ico', null, ic(i)), h('div', null, h('b', null, nome), h('small', null, texto)), botao(bt, 'mais', f));
     const outros = h('section.cartao.form', null, h('h2', null, 'Outros programas'), outro('Streamer.bot', 'O presente roda uma ação de lá. Ligue o HTTP Server nele.', 'Criar ação', () => acoesTela.nova({ nome: 'Chamar o Streamer.bot', gatilho: { tipo: 'presente', presente: '', min_moedas: 100 }, acoes: [{ tipo: 'pedido', metodo: 'POST', endereco: 'http://127.0.0.1:7474/DoAction', corpo: '{"action":{"name":"Nome da ação"},"args":{"nome":"{nome}","moedas":"{moedas}"}}' }] }), 'acoes'), outro('VTube Studio', 'O presente troca a expressão. Dê uma tecla de atalho a ela no VTube Studio.', 'Criar ação', () => acoesTela.nova({ nome: 'Expressão no VTube Studio', gatilho: { tipo: 'presente', presente: '', min_moedas: 100 }, acoes: [{ tipo: 'tecla', tecla: '', ms: 80, vezes: 1 }] }), 'usuarios'), outro('Qualquer endereço', 'Luzes, planilhas ou um site seu, por um pedido HTTP.', 'Criar ação', () => acoesTela.nova({ nome: 'Chamar um endereço', gatilho: { tipo: 'presente', presente: '', min_moedas: 1000 }, acoes: [{ tipo: 'pedido', metodo: 'POST', endereco: '', corpo: '{"quem":"{nome}","moedas":"{moedas}"}' }] }), 'externo'));
-    const tudo = h('div.dn-2.in', null, h('div.dn-col', null, h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'OBS'), acoesTela.selo()), quadro), h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Seus links'), h('small.in-leg', null, h('i.on'), 'aberto no OBS')), links)), h('div.dn-col', null, programas, mods, voicemod, discord, stream, outros));
+    const tudo = h('div.dn-2.in', null, h('div.dn-col', null, h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'OBS'), acoesTela.selo()), quadro), h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Seus links'), h('small.in-leg', null, h('i.on'), 'aberto no OBS')), links)), h('div.dn-col', null, LP.cartao(), programas, mods, voicemod, discord, stream, outros));
     pintarObs(); pintarDeck(); pintarVm(); pintarPg(); ligar(Voicemod, pintarVm, tudo); ligar(Programas, pintarPg, tudo); ligar(Integra, () => { pintarObs(); pintarDeck(); }, tudo); ligar(Cenas, pintarLinks, tudo);
     return [cabeca('Integrações', 'O app conversa com os outros programas da sua live.'), tudo];
   }

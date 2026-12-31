@@ -57,6 +57,7 @@ pub struct Config {
     pub voicemod: Voicemod,
     pub elevenlabs: Elevenlabs,
     pub tikfinity: Tikfinity,
+    pub livepix: Livepix,
 }
 
 impl Default for Config {
@@ -100,6 +101,7 @@ impl Default for Config {
             voicemod: Voicemod::default(),
             elevenlabs: Elevenlabs::default(),
             tikfinity: Tikfinity::default(),
+            livepix: Livepix::default(),
         }
     }
 }
@@ -279,6 +281,7 @@ impl Config {
             "metas" => lista(&mut self.metas, valor, |m: &MetaDaTela| &m.id),
             "contadores" => lista(&mut self.contadores, valor, |c: &Contador| &c.id),
             "tikfinity" => ler(&mut self.tikfinity, valor),
+            "livepix" => ler(&mut self.livepix, valor),
             "voicemod" => {
                 let antes = self.voicemod.chave.clone();
                 let mudou = valor.get("chave").is_some();
@@ -564,6 +567,14 @@ pub enum Gatilho {
     Compartilhar,
     Entrar,
     Assinar,
+    /// Chega um Pix, uma assinatura ou uma recompensa do LivePix.
+    Pix {
+        #[serde(default)]
+        de: DePix,
+        /// Em reais; zero vale para qualquer um.
+        #[serde(default)]
+        min: f64,
+    },
     Curtidas {
         cada: u64,
     },
@@ -798,6 +809,11 @@ pub enum Acao {
     Minecraft {
         comando: String,
     },
+    /// Os alertas do próprio LivePix, no painel de lá.
+    Livepix {
+        #[serde(default)]
+        fazer: NoLivepix,
+    },
     /// Um som ou a voz do Voicemod aberto no computador.
     Voicemod {
         #[serde(default)]
@@ -859,6 +875,61 @@ pub enum Fazer {
     Replay,
     Gravar,
     Mudo,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoLivepix {
+    #[default]
+    Pular,
+    Repetir,
+    Pausar,
+    Voltar,
+    Alternar,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DePix {
+    #[default]
+    Pix,
+    Assinatura,
+    Recompensa,
+    /// Pix e assinatura.
+    Tudo,
+}
+
+/// Pix pelo LivePix. Os códigos da pessoa não ficam aqui: ver `livepix::Conta`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Livepix {
+    pub mostra_valor: bool,
+    /// O R$ junto do valor, e "reais" na voz.
+    pub mostra_simbolo: bool,
+    pub fala_valor: bool,
+    pub mostra_mensagem: bool,
+    pub fala_mensagem: bool,
+    /// Quantas moedas cada real vale nas metas, nos rankings e na maratona.
+    pub por_real: f64,
+    pub nas_metas: bool,
+    pub nos_rankings: bool,
+    pub na_maratona: bool,
+}
+
+impl Default for Livepix {
+    fn default() -> Self {
+        Self {
+            mostra_valor: true,
+            mostra_simbolo: false,
+            fala_valor: false,
+            mostra_mensagem: false,
+            fala_mensagem: false,
+            por_real: 10.0,
+            nas_metas: true,
+            nos_rankings: true,
+            na_maratona: true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1030,13 +1101,64 @@ impl Default for Tela {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TelasDeEvento {
     pub seguir: Tela,
     pub compartilhar: Tela,
     pub assinar: Tela,
     pub curtidas: Tela,
+    /// Do LivePix. O `de` de cada uma é em reais.
+    #[serde(default = "tela_do_pix")]
+    pub pix: Tela,
+    #[serde(default = "tela_do_pix_maior")]
+    pub pix_maior: Tela,
+    #[serde(default = "tela_da_assinatura")]
+    pub pix_assinatura: Tela,
+}
+
+fn tela_do_pix() -> Tela {
+    Tela {
+        cena: "bau".into(),
+        dura: 4.8,
+        texto: "mandou um Pix".into(),
+        ..Default::default()
+    }
+}
+
+fn tela_do_pix_maior() -> Tela {
+    Tela {
+        de: 50.0,
+        cena: "cometa".into(),
+        volume: 80.0,
+        dura: 6.4,
+        texto: "mandou um Pix".into(),
+        ..Default::default()
+    }
+}
+
+fn tela_da_assinatura() -> Tela {
+    Tela {
+        cena: "palco".into(),
+        volume: 75.0,
+        dura: 5.5,
+        texto: "assinou pelo LivePix".into(),
+        ..Default::default()
+    }
+}
+
+impl Default for TelasDeEvento {
+    fn default() -> Self {
+        Self {
+            seguir: Tela::default(),
+            compartilhar: Tela::default(),
+            assinar: Tela::default(),
+            curtidas: Tela::default(),
+            pix: tela_do_pix(),
+            pix_maior: tela_do_pix_maior(),
+            pix_assinatura: tela_da_assinatura(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1293,6 +1415,7 @@ pub struct Agradecer {
     pub seguir: Agradecimento,
     pub compartilhar: Agradecimento,
     pub assinar: Agradecimento,
+    pub pix: Agradecimento,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1320,6 +1443,7 @@ impl Default for Agradecer {
             seguir: com(false, 0, "{nome} agora segue a live"),
             compartilhar: com(false, 0, "{nome} compartilhou a live"),
             assinar: com(true, 0, "{nome} assinou o canal"),
+            pix: com(true, 0, "Obrigado {nome} pelo Pix"),
         }
     }
 }
@@ -1412,6 +1536,8 @@ pub enum Conta {
     Presentes,
     Assinantes,
     Comentarios,
+    /// Reais que chegaram pelo LivePix.
+    Pix,
     Presente,
 }
 
