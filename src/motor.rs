@@ -22,7 +22,7 @@ use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
 use crate::sessao::{Live, Sessao};
-use crate::tikfinity;
+use crate::conexao;
 use crate::voicemod;
 use crate::vozia;
 
@@ -305,7 +305,7 @@ pub struct Motor {
     voicemod: voicemod::Situacao,
     /// O último som pedido ao Voicemod, e se ainda toca.
     som_no_ar: Option<(String, bool)>,
-    tikfinity: tikfinity::Situacao,
+    tikfinity: conexao::Situacao,
     eleven: eleven::Situacao,
     amazon: crate::amazon::Situacao,
     livepix: crate::livepix::Situacao,
@@ -2621,7 +2621,7 @@ mod jogos;
 mod leve;
 pub mod marcos;
 mod minecraft;
-pub mod no_tikfinity;
+pub mod na_conexao;
 mod no_voicemod;
 mod pedidos;
 #[cfg(test)]

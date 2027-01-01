@@ -29,7 +29,7 @@ mod risada;
 mod servidor;
 mod sessao;
 mod teclado;
-mod tikfinity;
+mod conexao;
 mod tiktok;
 mod uso;
 mod vizinho;

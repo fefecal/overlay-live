@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Estado, Motor, Parte};
 use crate::config::Conhecido;
-use crate::tikfinity::Situacao;
+use crate::conexao::Situacao;
 
 /// O que esses programas mostram ligado ou desligado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
