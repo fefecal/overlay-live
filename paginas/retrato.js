@@ -1,10 +1,11 @@
 /* Só do painel: o retrato de um overlay. Início e Minha tela servem para ver e arrumar o lugar, então ali cada overlay é uma imagem parada.
+   Nas listas (Galeria, Temas, Meus overlays) é igual, e ali o overlay vem com "lista": os milissegundos até o quadro que melhor o mostra.
    O overlay é montado uma vez, fora da vista, fotografado e desmontado; depois só a imagem fica. Enquanto ela não chega, um cartão diz o que é.
    A imagem vale até mudar o visual ou alguma opção, e fica guardada para a próxima vez que o app abrir. */
 import { h, montar, padroes } from './peca.js';
 import { adiantar } from './tempo.js';
 import { desenharMetal } from './joias.js';
-const BORDA = 140 /* brilho e fogo passam da caixa */, MAX = 90, prontos = new Map(), vindo = new Map(), fila = [];
+const BORDA = 140 /* brilho e fogo passam da caixa */, MAX = 200, prontos = new Map(), vindo = new Map(), fila = [];
 const espera = ms => new Promise(f => setTimeout(f, ms)), folga = () => new Promise(f => globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 30));
 const paraDados = b => new Promise((ok, nao) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = nao; l.readAsDataURL(b); });
 const arquivos = new Map(), buscar = async u => { if (u.startsWith('data:')) return u; if (!arquivos.has(u)) arquivos.set(u, fetch(u).then(r => r.ok ? r.blob() : Promise.reject()).then(paraDados).catch(() => { arquivos.delete(u); return ''; })); return arquivos.get(u); };
@@ -17,12 +18,17 @@ async function letras(familias) {
   const l = []; for (const f of document.styleSheets) { let regras; try { regras = f.cssRules; } catch { continue; } for (const r of regras) if (r instanceof CSSFontFaceRule && familias.has(r.style.getPropertyValue('font-family').replace(/["']/g, '').toLowerCase())) { const u = r.style.getPropertyValue('src').match(/url\(["']?([^"')]+)/)?.[1]; if (u) l.push(buscar(new URL(u, f.href || location.href).href).then(d => d && r.cssText.replace(/url\([^)]*\)/, `url(${d})`))); } }
   return (await Promise.all(l)).filter(Boolean).join('\n');
 }
+/* tirar foto ocupa a página: enquanto a pessoa rola, clica ou digita, a próxima espera (até 6 s, para não faltar nunca) */
+let mexeu = 0; for (const q of ['wheel', 'scroll', 'pointerdown', 'keydown']) addEventListener(q, () => { mexeu = performance.now(); }, { capture: true, passive: true });
+const maoParada = async () => { const ate = performance.now() + 6000; while (performance.now() < ate && performance.now() - mexeu < 220) await espera(60); };
+/* na foto o navegador esquece de esconder o verso do que gira em 3D, e a moeda sairia espelhada */
+const matriz = n => { const t = getComputedStyle(n).transform; return new DOMMatrix(t === 'none' ? '' : t); }, deCostas = n => { let m = matriz(n); for (let p = n.parentElement; p && getComputedStyle(p).transformStyle === 'preserve-3d'; p = p.parentElement) m = matriz(p).multiply(m); return m.m33 < 0; };
 async function fotografar(peca, w, a, k) {
   const el = peca.el, raiz = el.shadowRoot, W = w + BORDA * 2, A = a + BORDA * 2, cs = getComputedStyle(el), familias = new Set(), extra = [];
   const caixa = h('div.retratada', { style: `${el.style.cssText};position:absolute;left:${BORDA}px;top:${BORDA}px;font:${cs.font};color:${cs.color};line-height:${cs.lineHeight};letter-spacing:${cs.letterSpacing};text-align:${cs.textAlign}` }), nos = [...raiz.children]; caixa.append(...nos.map(n => n.cloneNode(true)));
   const de = nos.flatMap(n => [n, ...n.querySelectorAll('*')]), para = [...caixa.children].flatMap(n => [n, ...n.querySelectorAll('*')]), fazendo = [];
   de.forEach((n, i) => {
-    const c = para[i]; for (const f of getComputedStyle(n).fontFamily.split(',')) familias.add(f.trim().replace(/["']/g, '').toLowerCase());
+    const c = para[i], e = getComputedStyle(n); if (e.backfaceVisibility === 'hidden' && deCostas(n)) c.style.visibility = 'hidden'; for (const f of e.fontFamily.split(',')) familias.add(f.trim().replace(/["']/g, '').toLowerCase());
     if (n.tagName === 'CANVAS') { if (n.width && n.height && n.offsetWidth) { c.style.background = `url(${n.toDataURL()}) 0 0/100% 100% no-repeat`; c.width = c.height = 1; c.style.width = n.offsetWidth + 'px'; c.style.height = n.offsetHeight + 'px'; } }
     else if (n.tagName === 'IMG') { const u = n.currentSrc || n.src; c.removeAttribute('src'); c.removeAttribute('srcset'); if (u && n.offsetWidth) { c.style.width = n.offsetWidth + 'px'; c.style.height = n.offsetHeight + 'px'; fazendo.push(figura(u).then(d => { d ? c.src = d : c.remove(); })); } }
     else if (n.tagName === 'image') { const u = n.href?.baseVal; if (u && !u.startsWith('data:')) fazendo.push(figura(new URL(u, location.href).href).then(d => { c.removeAttribute('xlink:href'); c.setAttribute('href', d); })); }
@@ -44,20 +50,20 @@ async function fotografar(peca, w, a, k) {
 let armario; const abrirArmario = () => armario ||= (async () => {
   const v = await fetch('/api/versao').then(r => r.ok ? r.text() : ''); if (!v || v.length > 40 || !globalThis.caches || !crypto.subtle) return null; const nome = 'retratos-' + v;
   for (const n of await caches.keys()) if (n.startsWith('retratos-') && n !== nome) await caches.delete(n);
-  const c = await caches.open(nome), l = await c.keys(); for (const x of l.slice(0, Math.max(0, l.length - 150))) await c.delete(x); return c;
+  const c = await caches.open(nome), l = await c.keys(); for (const x of l.slice(0, Math.max(0, l.length - 400))) await c.delete(x); return c;
 })().catch(() => null);
 const endereco = async chave => '/retrato/' + [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(chave)))].map(x => x.toString(16).padStart(2, '0')).join('');
 
 /* ---------- a fila: um por vez, com respiro ---------- */
 export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, imagens, amostra }) {
-  const escala = o => Math.min(1, Math.max(.2, Math.ceil((o.tam || 1) * .5 * (globalThis.devicePixelRatio || 1) * 10) / 10)), chaveDe = o => JSON.stringify([o.tipo, o.estilo, o.opcoes, escala(o)]);
+  const escala = o => Math.min(1, Math.max(.2, Math.ceil((o.tam || 1) * .5 * (globalThis.devicePixelRatio || 1) * 10) / 10)), chaveDe = o => JSON.stringify([o.tipo, o.estilo, o.opcoes, escala(o), ...o.lista ? ['lista'] : []]);
   const oficina = h('div', { 'aria-hidden': 'true', inert: true, style: 'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;pointer-events:none' });
   async function fazer(o, chave) {
     const c = await abrirArmario(), onde = c && await endereco(chave), velha = onde && await c.match(onde).catch(() => null); if (velha) return velha.headers.get('x-vazio') ? null : velha.blob();
-    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await folga();
+    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await maoParada(); await folga();
     oficina.isConnected || document.body.append(oficina); let peca, b;
     try {
-      await adiantar(() => peca ? [peca.el.shadowRoot] : [], 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
+      await adiantar(() => peca ? [peca.el.shadowRoot] : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
       peca.parar(true); /* a letra de metal espera estar à vista para se desenhar, e aqui nada aparece */ for (const e of peca.el.shadowRoot.querySelectorAll('.metal')) desenharMetal(e); const k = escala(o); peca.foto(k); const [w, a] = peca.tamanho(); b = await fotografar(peca, w, a, k);
     } finally { peca?.tirar(); }
     if (onde) await c.put(onde, new Response(b || '', { headers: b ? { 'content-type': 'image/webp' } : { 'x-vazio': '1' } })).catch(() => {}); return b;
@@ -68,7 +74,7 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
   return function retratar(overlay) {
     const el = h('div.retrato'), im = h('img', { alt: '', draggable: false, decoding: 'sync', hidden: true }), cartao = h('div.retrato-cx'); el.append(cartao, im); let o, chave, morto = false, t, medida;
     const por = u => { im.hidden = !u; cartao.hidden = !!u; if (u) im.src = u; };
-    const eu = { el, tamanho: () => medida, receber() {}, testar() {}, parar() {}, foto() {}, tirar() { morto = true; clearTimeout(t); el.remove(); },
+    const eu = { el, retrato: true, tamanho: () => medida, receber() {}, testar() {}, parar() {}, foto() {}, tirar() { morto = true; clearTimeout(t); el.remove(); },
       atualizar(novo) {
         const antes = chave; o = novo; medida = tamanhoDe(o); const [w, a] = medida, m = Math.min(w, a * 2.4); Object.assign(el.style, { width: w + 'px', height: a + 'px' }); el.style.setProperty('--m', m + 'px'); Object.assign(im.style, { left: -BORDA + 'px', top: -BORDA + 'px', width: w + BORDA * 2 + 'px', height: a + BORDA * 2 + 'px' });
         const cor = { ...padroes(MOD[o.tipo], o.estilo), ...o.opcoes }; el.style.setProperty('--cor', cor.cor || '#8a93a5'); cartao.replaceChildren(desenho(o), h('b', null, o.nome || MOD[o.tipo].nome));
