@@ -1457,6 +1457,35 @@ fn clube_avisa_quem_entra_e_quem_sobe() {
     assert!(!p.to_string().contains("usuario"));
 }
 
+#[test]
+fn doador_so_sobe_para_quem_ja_apareceu_nesta_live() {
+    use crate::evento::{Selo, TipoDeSelo};
+    let mut m = com_regras(json!([]));
+    let aparece = |m: &mut Motor, quem: &str, nivel: u32| {
+        let mut e = de(Tipo::Comentario, quem, &format!("oi {nivel}"));
+        if nivel > 0 {
+            let imagem = Some(format!("https://x/{nivel}.png"));
+            e.selos = vec![Selo { tipo: TipoDeSelo::Nivel, nivel, imagem, ..Default::default() }];
+        }
+        m.evento(e, 1);
+        avisos(m, "doador")
+    };
+    m.conexao(Estado::AoVivo, "", 0);
+    // A primeira vez só ensina; a mensagem sem selo não apaga o que se sabe.
+    assert!(aparece(&mut m, "ana", 19).is_empty());
+    assert!(aparece(&mut m, "ana", 0).is_empty());
+    let veio = aparece(&mut m, "ana", 20);
+    assert_eq!((veio.len(), &veio[0]["doador"], &veio[0]["antes"]), (1, &json!(20), &json!(19)));
+    assert_eq!(veio[0]["selo_antes"], "https://x/19.png");
+    // Uma mensagem atrasada não faz a mesma festa duas vezes.
+    assert!(aparece(&mut m, "ana", 19).is_empty());
+    assert!(aparece(&mut m, "ana", 20).is_empty());
+    // Noutra live, subir longe daqui não conta.
+    m.do_clube.doadores.clear();
+    assert!(aparece(&mut m, "ana", 25).is_empty());
+    assert_eq!(aparece(&mut m, "ana", 27).len(), 1);
+}
+
 /// Pontos e música ligados; um ponto por moeda e nada mais.
 fn comunidade() -> Motor {
     let mut m = motor();

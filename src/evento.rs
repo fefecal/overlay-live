@@ -19,6 +19,8 @@ pub enum Tipo {
     Meta,
     /// Alguém entrou no clube de fãs ou subiu de nível.
     Clube,
+    /// Alguém subiu no nível de doador do TikTok.
+    Doador,
     /// Terminou um giro, uma batalha, uma enquete, um leilão, ou o tempo da maratona.
     Roleta,
     Batalha,
@@ -127,6 +129,14 @@ pub struct Evento {
     /// Os selos do TikTok ao lado do nome.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub selos: Vec<Selo>,
+    /// Nível novo de doador, quando é disso que o evento fala.
+    #[serde(skip_serializing_if = "zero")]
+    pub doador: u32,
+    /// O nível de antes de subir, e o desenho que ele tinha.
+    #[serde(skip_serializing_if = "zero")]
+    pub antes: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selo_antes: Option<String>,
     /// Nível novo nos pontos do canal.
     #[serde(skip_serializing_if = "zero")]
     pub nivel: u32,

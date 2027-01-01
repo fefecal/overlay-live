@@ -619,6 +619,7 @@ impl Motor {
             self.relogios.clear();
             self.esperas.clear();
             self.do_clube.sem.clear();
+            self.do_clube.doadores.clear();
             self.dinamicas.fila_da_batalha.clear();
             self.comunidade_de_outra_live();
         }
@@ -793,6 +794,7 @@ impl Motor {
             return self.pix(e, agora);
         }
         self.ver_clube(&e, agora);
+        self.ver_doador(&e, agora);
         // Antes dos pontos, que já guardam a pessoa.
         if !e.teste && e.tipo != Tipo::Entrar && self.sessao.participou(&e.usuario) {
             let nova = !self.espectadores.contains_key(&e.usuario);

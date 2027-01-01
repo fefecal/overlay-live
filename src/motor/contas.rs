@@ -1,18 +1,20 @@
 //! Metas, contadores, rankings por período e clube de fãs.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Motor, Parte, combina};
 use crate::config::{Contador, MetaDaTela, ModoDeMeta, Periodo};
-use crate::evento::{Evento, MetaBatida, Quando, Tipo};
+use crate::evento::{Evento, MetaBatida, Quando, Tipo, TipoDeSelo};
 use crate::periodos::{Andamento, Contas, Ponto, ponto, proxima_virada, quanto};
 use crate::sessao::Ranking;
 
 const MAX_MEMBROS: usize = 5_000;
 const MEMBROS_NA_TELA: usize = 50;
+const MAX_DOADORES: usize = 20_000;
+const MAX_DESENHOS: usize = 400;
 /// Quem fica guardado em cada ranking do dia, da semana e do mês.
 const MAX_POR_RANKING: usize = 2_000;
 
@@ -34,6 +36,11 @@ pub struct Clube {
     /// Comentaram sem clube: se voltarem com ele, acabaram de entrar.
     pub sem: HashSet<String>,
     subiu: Value,
+    /// O nível de doador de quem apareceu nesta live. Ele vale no TikTok
+    /// inteiro: quem volta noutro dia maior pode ter subido longe daqui.
+    pub doadores: HashMap<String, u32>,
+    /// O desenho que o TikTok mandou em cada nível, para mostrar o de antes.
+    desenhos: HashMap<(TipoDeSelo, u32), String>,
 }
 
 pub fn publico(r: &Ranking) -> Vec<Value> {
@@ -387,6 +394,9 @@ impl Motor {
                 usuario: e.usuario.clone(),
                 foto: e.foto.clone(),
                 clube: e.clube,
+                selos: e.selos.clone(),
+                antes,
+                selo_antes: self.desenho_de(TipoDeSelo::Clube, antes),
                 entrou,
                 quantidade: 1,
                 origem: e.origem.clone(),
@@ -395,6 +405,57 @@ impl Motor {
             aviso.origem.clube_antes = antes;
             self.anunciar(aviso, agora);
         }
+    }
+
+    fn desenho_de(&self, tipo: TipoDeSelo, nivel: u32) -> Option<String> {
+        self.do_clube.desenhos.get(&(tipo, nivel)).cloned()
+    }
+
+    /// O TikTok não conta ao app quando alguém sobe de nível de doador: o que dá
+    /// para saber é que a mesma pessoa apareceu antes, nesta live, com um menor.
+    pub(super) fn ver_doador(&mut self, e: &Evento, agora: u64) {
+        if e.teste || e.usuario.is_empty() {
+            return;
+        }
+        let do_clube = &mut self.do_clube;
+        for s in e.selos.iter().filter(|s| s.nivel > 0) {
+            let Some(imagem) = &s.imagem else { continue };
+            if do_clube.desenhos.len() < MAX_DESENHOS {
+                do_clube.desenhos.entry((s.tipo, s.nivel)).or_insert_with(|| imagem.clone());
+            }
+        }
+        let dele = e.selos.iter().find(|s| s.tipo == TipoDeSelo::Nivel);
+        let nivel = dele.map_or(0, |s| s.nivel);
+        if nivel == 0 {
+            return;
+        }
+        let antes = match do_clube.doadores.get_mut(&e.usuario) {
+            // Uma mensagem atrasada pode trazer o nível velho: vale o maior.
+            Some(visto) if *visto >= nivel => return,
+            Some(visto) => std::mem::replace(visto, nivel),
+            None => {
+                if do_clube.doadores.len() < MAX_DOADORES {
+                    do_clube.doadores.insert(e.usuario.clone(), nivel);
+                }
+                return;
+            }
+        };
+        let aviso = Evento {
+            id: format!("doador-{}-{nivel}", e.usuario),
+            tipo: Tipo::Doador,
+            nome: e.nome.clone(),
+            usuario: e.usuario.clone(),
+            foto: e.foto.clone(),
+            clube: e.clube,
+            selos: e.selos.clone(),
+            doador: nivel,
+            antes,
+            selo_antes: self.desenho_de(TipoDeSelo::Nivel, antes),
+            quantidade: 1,
+            origem: e.origem.clone(),
+            ..Default::default()
+        };
+        self.anunciar(aviso, agora);
     }
 
     pub(super) fn parte_clube(&self) -> Value {

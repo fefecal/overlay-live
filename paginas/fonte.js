@@ -114,7 +114,8 @@ export const Exemplo = {
   pular() { Demo.pular(); noMotor('pular'); },
   limpar(soAqui) { Demo.limpar(); if (soAqui !== true) noMotor('limpar_fila'); },
   provarMeta(m, q) { Demo.provarMeta(m, q); if (q >= 1 && NoObs.ligado) noMotor('testar_meta', { id: m.id, quando: 'bater' }); else NoObs.mandar({ quase: { id: m.id, q } }); },
-  subirClube(nome) { const { tipo, nome: quem, usuario, foto, clube, entrou } = Demo.subirClube(nome); testar({ tipo, nome: quem, usuario, foto, clube, entrou }); },
+  subirClube(nome) { const { tipo, nome: quem, usuario, foto, clube, antes, selos, entrou } = Demo.subirClube(nome); testar({ tipo, nome: quem, usuario, foto, clube, antes, selos, entrou }); },
+  subirDoador(nome) { const { tipo, nome: quem, usuario, foto, doador, antes, selos } = Demo.subirDoador(nome); testar({ tipo, nome: quem, usuario, foto, doador, antes, selos }); },
 };
 
 /* O que um botão de teste mostra no painel aparece igual nas fontes abertas no OBS. As páginas só desenham: nada entra nos números da live. */
