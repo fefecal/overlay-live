@@ -438,6 +438,8 @@ impl Motor {
 
     pub(super) fn fazer(&mut self, acao: &Acao, e: &Evento, agora: u64) {
         match acao {
+            Acao::Alerta { .. } if self.sem_alerta(e.tipo) => {}
+            Acao::Som { .. } if self.sem_som(e.tipo) => {}
             Acao::Alerta { .. } => self.alertar(acao, e, agora),
             Acao::Som { som, volume } => {
                 self.tocar(som, self.volume_do_som(som, *volume), None);
@@ -620,8 +622,7 @@ impl Motor {
             teste: e.teste,
             ..Default::default()
         };
-        self.fila.por(alerta, agora);
-        self.mostrar_alerta();
+        self.por_na_fila(alerta, agora);
     }
 
     /// Apertar a tecla de atalho de uma regra dispararia essa regra.

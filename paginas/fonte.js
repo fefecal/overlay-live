@@ -101,12 +101,14 @@ preparo.painel = true; const noAr = () => Live.estado.fontes?.no_ar?.length;
 const pronta = async cena => { const p = cena && noAr() && preparo.cena(cena); if (!p) return 0; const de = Date.now(), t = setTimeout(() => acao('prova', { prova: { prepara: cena } }).catch(() => {}), 25); await Promise.race([p, new Promise(f => setTimeout(f, 12000))]); clearTimeout(t); return Date.now() - de; };
 let testes = Promise.resolve();
 /* O simulador e os botões da fila: a prévia responde aqui, e o motor manda o mesmo teste para o OBS. Não conta na live. */
+/* com o simulador aberto fora da live, o som do teste é o dele; a fonte do OBS mostra muda, para não sair em dobro */
+const aquiComSom = () => document.body.classList.contains('com-sim') && Live.toca && Live.estado.conexao?.estado !== 'ao_vivo';
 const noMotor = (nome, dados) => { acao(nome, dados).catch(falhou); };
 export const Exemplo = {
   ...Demo,
   disparar(tipo, dados = {}) {
     const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas, bruto } = e;
-    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(bruto && { valor: bruto }), ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
+    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(aquiComSom() && { mudo: true }), ...(bruto && { valor: bruto }), ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
   },
   girar: id => noMotor('roleta', { roleta: id }), // a prévia gira junto com a de verdade
   pular() { Demo.pular(); noMotor('pular'); },
@@ -171,7 +173,7 @@ export const Mesa = {
   ler: () => structuredClone(config.biblioteca.mesa),
   gravar: mesa => gravar('biblioteca', { ...config.biblioteca, mesa }),
   tocar: id => acao('mesa', { id }), parar: () => acao('parar_sons'),
-  get modo() { return config.local.modo_sons; }, get corta() { return config.local.corta; },
+  get modo() { return config.local.modo_sons; }, get onde() { return config.local.som_onde || 'auto'; }, get corta() { return config.local.corta; },
   mudarModo: v => gravar('local', { ...config.local, ...v }),
   get falharam() { return Live.estado.atalhos?.falharam || []; },
   escutar: f => comBaixa(f, () => ({}), Live.ouvir(m => { if (m.t === 'mesa') f({ tocou: m.v }); else if (m.t === 'config' || (m.t === 'parte' && m.n === 'atalhos')) f({}); })),
@@ -344,6 +346,8 @@ export const catalogo = async () => (await fetch('/sons.json').then(r => r.json(
 export const bytesDoSom = async id => { const r = await fetch('/sons/' + encodeURIComponent(id)); if (!r.ok) throw Error('som'); return r.arrayBuffer(); };
 /* Os sons da pessoa: o arquivo é o id, e o nome que ela dá fica na biblioteca. */
 export const meusSons = [];
+/* a saída de áudio trocada (fone, Voicemod) pode deixar o contexto parado para sempre: se o relógio dele não anda, nasce outro */
+const acordado = async () => { for (let i = 0; i < 2; i++) { const c = ctx ||= new AudioContext(); await Promise.race([c.resume().catch(() => {}), new Promise(f => setTimeout(f, 500))]); const t = c.currentTime; await new Promise(f => setTimeout(f, 60)); if (c.state === 'running' && c.currentTime > t) break; await new Promise(f => setTimeout(f, 250)); if (c.state === 'running' && c.currentTime > t) break; c.close().catch(() => {}); if (ctx === c) ctx = null; } return ctx ||= new AudioContext(); };
 const metadados = id => new Promise(f => { const a = new Audio(), fim = () => { clearTimeout(t); f(a.duration); }, t = setTimeout(fim, 2500); a.preload = 'metadata'; a.onloadedmetadata = a.onerror = fim; a.src = '/sons/' + encodeURIComponent(id); });
 const duracao = async id => { let d = await metadados(id); if (!Number.isFinite(d)) try { ctx ||= new AudioContext(); d = (await ctx.decodeAudioData(await bytesDoSom(id))).duration; } catch { d = 0; } return Math.round(d * 10) / 10; }; // há arquivos que não dizem a duração no começo
 const meuSom = async id => ({ id, nome: config.biblioteca.nomes[id] || id.replace(/\.[^.]+$/, ''), grupo: 'Meus sons', segundos: await duracao(id) });
@@ -363,7 +367,7 @@ let ctx, atual, vez = 0; const prontos = new Map();
 export const nomeVm = id => { const s = Voicemod.agora.sons?.find(x => 'vm:' + x.id === id), g = ler('vm-nomes', {}); if (s && g[id] !== s.nome) guardar('vm-nomes', { ...g, [id]: s.nome }); return s?.nome || g[id] || ''; };
 export async function tocar(id, volume = 70, aoFim) {
   pararSom();
-  if (String(id).startsWith('vm:')) { await Voicemod.fazer({ fazer: 'som', qual: id.slice(3) }); aoFim?.(); return 0; } const esta = ++vez; ctx ||= new AudioContext(); ctx.resume();
+  if (String(id).startsWith('vm:')) { await Voicemod.fazer({ fazer: 'som', qual: id.slice(3) }); aoFim?.(); return 0; } const esta = ++vez; await acordado(); if (esta !== vez) return;
   if (!prontos.has(id)) { if (prontos.size > 12) prontos.delete(prontos.keys().next().value); prontos.set(id, await ctx.decodeAudioData(await bytesDoSom(id))); }
   if (esta !== vez) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = prontos.get(id); g.gain.value = volume / 100; s.connect(g).connect(ctx.destination); s.onended = () => { if (atual?.s === s) atual = null; aoFim?.(); }; s.start(); atual = { s }; return s.buffer.duration;
 }

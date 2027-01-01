@@ -3349,3 +3349,43 @@ fn programa_guarda_o_nome_da_pessoa_e_cada_script_e_um() {
     m.decidir_programa(quem("node.exe#a"), Some(false), 0);
     assert_eq!((aprova(&m, "node.exe#a~1"), aprova(&m, "node.exe#a~2")), (Some(true), Some(false)));
 }
+
+#[test]
+fn sem_alertas_de_presente_o_resto_continua() {
+    let mut m = motor();
+    m.evento(presente("a", "Rose", 5, 1, true), 0);
+    assert!(m.fila.atual.is_some());
+    // Cada botão tira só a sua parte.
+    m.acao("sem_presentes", &Value::Null, 5).unwrap();
+    let a = m.fila.atual.clone().unwrap();
+    assert!(a.so_som && !a.saindo && a.som != "nenhum");
+    m.acao("sem_presentes", &Value::Null, 6).unwrap();
+    m.acao("sem_som_presentes", &Value::Null, 7).unwrap();
+    let a = m.fila.atual.clone().unwrap();
+    assert!(!a.so_som && !a.saindo && a.som == "nenhum");
+    m.acao("sem_presentes", &Value::Null, 10).unwrap();
+    assert!(m.fila.atual.as_ref().is_none_or(|a| a.saindo));
+    m.tique(1_000);
+    m.saidas.clear();
+    m.evento(presente("b", "Rose", 5, 1, true), 2_000);
+    assert!(m.fila.atual.is_none() && m.fila.espera.is_empty());
+    assert_eq!(sons(&mut m), 0);
+    assert_eq!(m.sessao.numeros.presentes, 10);
+    m.acao("sem_presentes", &Value::Null, 3_000).unwrap();
+    m.evento(presente("c", "Rose", 5, 1, true), 4_000);
+    assert!(m.fila.atual.is_some());
+}
+
+#[test]
+fn play_da_maratona_traz_o_overlay_escondido_de_volta() {
+    let mut m = motor();
+    let o = json!([{"id": "m", "tipo": "maratona", "nome": "M", "na_tela": false}]);
+    m.trocar_config("overlays", o, 0).unwrap();
+    m.config.maratona.inicial = 60;
+    m.acao("maratona_iniciar", &Value::Null, 0).unwrap();
+    assert!(m.config.overlays[0].na_tela);
+    m.acao("maratona_finalizar", &Value::Null, 20_000).unwrap();
+    m.acao("maratona_iniciar", &json!({"continua": true}), 50_000).unwrap();
+    assert_eq!(m.parte_maratona(50_000)["fora"], false);
+    assert_eq!(m.resta_da_maratona(50_000), 40_000);
+}

@@ -39,7 +39,7 @@ export function criarPaginas(k) {
     const manda = (r, e, dura = r.dura) => { const a = { ...Exemplo.PESSOAS[e.p ?? Math.random() * 10 | 0], id: 'p' + ++n, quantidade: 1, ...e, estilo: r.cena, texto: r.texto, som: r.som === 'cena' ? '' : r.som, volume: r.volume, imagem_propria: r.imagem, nivel: e.nivel ?? (e.tipo === 'presente' ? nivel(e.moedas) : e.tipo === 'assinar' ? 3 : 2), opcoes: e.opcoes || { marcos: cfg.combo.ligado ? cfg.combo.marcos : [], sobe: cfg.combo.sobe, numeros: cfg.combo.numeros, cenas: cfg.combo.cenas }, fim: Date.now() + dura * 1e3 }; mostra(a); return a; };
     const parar = () => { mudo = NoObs.soAqui = soAqui; clearInterval(tc); clearTimeout(ts); Som.calar(); /* testar de novo recomeça do zero, sem somar os sons */ };
     return { get tocou() { return n; },
-      el: v.el, tocar(r, e) { parar(); v.acordar(); manda(r, e); v.solta?.(Math.max(12000, r.dura * 1e3 + 600)); /* com as prévias paradas, o teste vai até o fim da cena */ },
+      el: v.el, largar: () => { clearInterval(tc); clearTimeout(ts); v.largar(); }, tocar(r, e) { parar(); v.acordar(); manda(r, e); v.solta?.(Math.max(12000, r.dura * 1e3 + 600)); /* com as prévias paradas, o teste vai até o fim da cena */ },
       presente(p, quantidade = 1, r) { const e = { tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade, moedas: p.moedas * quantidade }; r ||= regra(cfg, e); if (!r) return avisar('Esse presente está sem animação.'); this.tocar(r, e); },
       marco(tipo, degrau, escopo) { const e = { tipo, quantidade: numeroDoMarco(cfg, tipo === 'seguir' ? 'seguidores' : 'curtidas', degrau), degrau, escopo, opcoes: { marcos: [], degrau } }; this.tocar(regra(cfg, e), e); },
       /* a Meta da live: ninguém faz combo, é a soma da live que chegou lá */
@@ -238,22 +238,32 @@ export function criarPaginas(k) {
 
   /* ---------- Sons: a mesa, o que toca em cada alerta, os da pessoa e a biblioteca ---------- */
   const MESA = criarMesaTela(k, { escolherSom, janela, nomeSom, pronto }); let abaSom = 'mesa';
+  const doPresente = p => ({ tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade: 1, moedas: p.moedas });
   function sonsDosAlertas() {
-    const l = h('div.som-de'), linha = (icone, nome, sub, r) => { const b = botao(nomeSom(r.som), 'sons', () => escolherSom(r.som, r.volume, id => { r.som = id; b.querySelector('span').textContent = nomeSom(id); ouvir.disabled = ['cena', 'nenhum'].includes(id); salvar(); }), '.escolhe'), ouvir = botaoTocar(() => r.som, 'Ouvir', () => r.volume * ajustes.volume / 100), o = h('output', null, r.volume + '%'), i = h('input', { type: 'range', min: 0, max: 100, step: 5, value: r.volume, 'aria-label': 'Volume de ' + nome, oninput: () => { r.volume = +i.value; o.textContent = r.volume + '%'; salvar(); } }); ouvir.disabled = ['cena', 'nenhum'].includes(r.som); return h('div', null, icone, h('div.al-tit', null, nome, h('small', null, sub)), b, ouvir, i, o); };
-    pronto.then(() => { const f = [...cfg.faixas].sort((a, b) => a.de - b.de), ico = n => h('span.ex.ico', null, ic(n)); l.append(h('h3', null, 'Por valor'), ...f.map((r, i) => { const ate = f[i + 1]?.de - 1, d = lista.filter(p => p.moedas >= r.de && !(p.moedas > ate)); return linha(d.length ? desenho(d[d.length >> 1], 'ex') : ico('presentes'), ate ? `${num(r.de)} a ${num(ate)}` : `${num(r.de)} ou mais`, 'moedas', r); }), h('h3', null, 'Por presente'), ...Object.entries(cfg.presentes).map(([n, r]) => linha(desenho(achar(n), 'ex'), nomePresente(n), `${num(achar(n).moedas)} moedas`, r)), botao('Escolher presente', 'mais', () => escolherPresente(p => { const r = cfg.presentes[p.nome] ||= novaDe(p); escolherSom(r.som, r.volume, id => { r.som = id; salvar(); l.replaceWith(sonsDosAlertas()); }); })), h('h3', null, 'Por acontecimento'), ...[['seguir', 'Novo seguidor', 'seguir'], ['compartilhar', 'Compartilhou a live', 'compartilhar'], ['assinar', 'Assinou o canal', 'estrela'], ['curtidas', 'Aviso de curtidas', 'coracao']].map(([t, n, i]) => linha(ico(i), n, cfg.eventos[t].ligado ? 'Alerta ligado' : 'Alerta desligado', cfg.eventos[t]))); });
+    const l = h('div.som-de'), linha = (icone, nome, sub, r, prova) => { const b = botao(nomeSom(r.som), 'sons', () => escolherSom(r.som, r.volume, id => { r.som = id; b.querySelector('span').textContent = nomeSom(id); ouvir.disabled = id === 'nenhum'; salvar(); }), '.escolhe'), ouvir = botaoTocar(() => r.som, 'Ouvir', () => r.volume * ajustes.volume / 100, () => [r, prova]), o = h('output', null, r.volume + '%'), i = h('input', { type: 'range', min: 0, max: 100, step: 5, value: r.volume, 'aria-label': 'Volume de ' + nome, oninput: () => { r.volume = +i.value; o.textContent = r.volume + '%'; salvar(); } }); ouvir.disabled = r.som === 'nenhum'; return h('div', null, icone, h('div.al-tit', null, nome, h('small', null, sub)), b, ouvir, i, o); };
+    pronto.then(() => { const f = [...cfg.faixas].sort((a, b) => a.de - b.de), ico = n => h('span.ex.ico', null, ic(n)); l.append(h('h3', null, 'Por valor'), ...f.map((r, i) => { const ate = f[i + 1]?.de - 1, d = lista.filter(p => p.moedas >= r.de && !(p.moedas > ate)); return linha(d.length ? desenho(d[d.length >> 1], 'ex') : ico('presentes'), ate ? `${num(r.de)} a ${num(ate)}` : `${num(r.de)} ou mais`, 'moedas', r, doPresente(d[d.length >> 1] || lista.findLast(p => p.moedas >= r.de) || achar('Rose'))); }), h('h3', null, 'Por presente'), ...Object.entries(cfg.presentes).map(([n, r]) => linha(desenho(achar(n), 'ex'), nomePresente(n), `${num(achar(n).moedas)} moedas`, r, doPresente(achar(n)))), botao('Escolher presente', 'mais', () => escolherPresente(p => { const r = cfg.presentes[p.nome] ||= novaDe(p); escolherSom(r.som, r.volume, id => { r.som = id; salvar(); l.replaceWith(sonsDosAlertas()); }); })), h('h3', null, 'Por acontecimento'), ...[['seguir', 'Novo seguidor', 'seguir'], ['compartilhar', 'Compartilhou a live', 'compartilhar'], ['assinar', 'Assinou o canal', 'estrela'], ['curtidas', 'Aviso de curtidas', 'coracao']].map(([t, n, i]) => linha(ico(i), n, cfg.eventos[t].ligado ? 'Alerta ligado' : 'Alerta desligado', cfg.eventos[t], { tipo: t, ...(t === 'curtidas' && { quantidade: 100 }) }))); });
     return l;
   }
   /* um botão de ouvir por vez: vira parar, volta sozinho no fim e, tocando outro, a marca passa para ele */
   let marcado;
-  const solta = () => { if (marcado) { marcado.classList.remove('toca'); marcado.setAttribute('aria-label', marcado._nome); } marcado = null; };
+  const DURA_VM = 4000, solta = () => { if (marcado) { marcado.classList.remove('toca'); marcado.setAttribute('aria-label', marcado._nome); } marcado = null; tiraQuadro(); };
   const calaMarcado = () => { if (!marcado) return; if (marcado._vm) Voicemod.fazer({ fazer: 'parar' }).catch(() => {}); solta(); pararSom(); };
-  function botaoTocar(id, nome, volume) {
+  /* o som da animação é feito por ela: toca num quadro pequeno, no canto, só aqui no painel */
+  let quadrinho; const tiraQuadro = () => { if (!quadrinho) return; clearTimeout(quadrinho.fim); Som.calar(); quadrinho.palco.largar(); quadrinho.el.remove(); quadrinho = null; };
+  function ouvirCena([r, e], acabou) {
+    tiraQuadro(); const palco = palcoDeProva(), el = h('div.ouve-cena', { role: 'status', 'aria-label': 'Animação tocando' }, palco.el), q = quadrinho = { palco, el }; document.body.append(el);
+    requestAnimationFrame(() => { if (quadrinho !== q) return; calado(() => palco.tocar(r, e))(); q.fim = setTimeout(acabou, r.dura * 1e3 + 900); });
+  }
+  addEventListener('hashchange', () => { if (quadrinho) calaMarcado(); });
+  function botaoTocar(id, nome, volume, cena) {
     const b = h('button.so.tocador', { type: 'button', 'aria-label': nome, title: nome, async onclick() {
       const era = marcado === b; calaMarcado(); if (era) return;
       const qual = String(id()), vm = qual.startsWith('vm:'); marcado = b; b._vm = vm; b._nome = nome; b.classList.add('toca'); b.setAttribute('aria-label', 'Parar');
+      if (qual === 'cena') return ouvirCena(cena(), () => marcado === b && solta());
       try {
-        /* o Voicemod não avisa quando o som acaba: a marca fica até parar ou tocar outro */
+        /* o Voicemod não diz quanto o som dura nem avisa quando acaba: a marca sai sozinha depois de um tempo */
         await tocar(qual, volume(), vm ? undefined : () => marcado === b && solta());
+        if (vm) { const vez = b._vez = {}; setTimeout(() => marcado === b && b._vez === vez && solta(), DURA_VM); }
       } catch (e) { if (marcado === b) solta(); avisar(vm && e?.message || 'Não deu para tocar esse som.'); }
     } }, ic('tocar'), ic('parar'));
     return b;

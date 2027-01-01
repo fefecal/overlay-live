@@ -2635,6 +2635,12 @@ pub struct Local {
     pub corta: f64,
     /// Tocar no painel quando nenhuma fonte do OBS está aberta.
     pub painel: bool,
+    /// O jogo já mostra os presentes: a animação deles não sai.
+    pub sem_presentes: bool,
+    /// Os alertas de presente saem calados.
+    pub sem_som_presentes: bool,
+    /// Por onde saem a mesa de som e os outros sons soltos.
+    pub som_onde: OndeToca,
     pub iniciar: bool,
     /// Lembretes de "pronto para a live".
     pub link: bool,
@@ -2654,6 +2660,9 @@ impl Default for Local {
             modo_sons: ModoDeSom::Junto,
             corta: 0.0,
             painel: true,
+            sem_presentes: false,
+            sem_som_presentes: false,
+            som_onde: OndeToca::Auto,
             iniciar: false,
             link: false,
             testado: false,
@@ -2800,6 +2809,16 @@ impl Default for BotaoDeSom {
     }
 }
 
+/// Auto: no painel fora da live, e na página do OBS com a live no ar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OndeToca {
+    #[default]
+    Auto,
+    Painel,
+    Obs,
+}
+
 /// O que acontece quando um som solto chega e outro está tocando.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -2830,6 +2849,8 @@ pub struct Mapa {
     pub pular: String,
     pub repetir: String,
     pub parar_sons: String,
+    pub sem_presentes: String,
+    pub sem_som_presentes: String,
 }
 
 impl Default for Mapa {
@@ -2843,6 +2864,8 @@ impl Default for Mapa {
             pular: String::new(),
             repetir: String::new(),
             parar_sons: String::new(),
+            sem_presentes: String::new(),
+            sem_som_presentes: String::new(),
         }
     }
 }

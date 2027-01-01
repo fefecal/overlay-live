@@ -566,16 +566,20 @@ impl Tela {
             .children(quatro.map(um))
     }
 
-    /// Os seis botões que se usa sem olhar.
+    /// Os botões que se usa sem olhar.
     fn comandos(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let d = &self.d;
-        let seis = [
+        let presentes = if d.sem_presentes { "Voltar alertas de presente" } else { "Tirar alertas de presente" };
+        let som = if d.sem_som_presentes { "Voltar som dos presentes" } else { "Tirar som dos presentes" };
+        let botoes = [
             ("pausar", if d.pausada { "Voltar alertas" } else { "Pausar alertas" }, if d.pausada { "tocar" } else { "pausa" }, d.pausada),
             ("calar", if d.muda { "Voltar a voz" } else { "Calar a voz" }, if d.muda { "volume" } else { "mudo" }, d.muda),
             ("limpar", if d.limpa { "Mostrar a tela" } else { "Limpar a tela" }, if d.limpa { "olho" } else { "semolho" }, d.limpa),
             ("pular", "Pular", "pular", false),
             ("repetir", "Repetir", "refazer", false),
             ("parar_sons", "Parar sons", "parar", false),
+            ("sem_presentes", presentes, "presentes", d.sem_presentes),
+            ("sem_som_presentes", som, if d.sem_som_presentes { "volume" } else { "mudo" }, d.sem_som_presentes),
         ];
         let c = self.c;
         let um = |(acao, nome, ic, ligado): (&'static str, &'static str, &'static str, bool)| {
@@ -599,7 +603,8 @@ impl Tela {
                     .child(div().max_w_full().px(px(4.)).truncate().child(nome))
             })
         };
-        let mut todos: Vec<AnyElement> = seis.map(|b| um(b).into_any_element()).into();
+        let mut todos: Vec<AnyElement> = botoes.map(|b| um(b).into_any_element()).into();
+        let presentes = todos.split_off(6);
         let resto = todos.split_off(3);
         let fila = |b: Vec<AnyElement>| div().flex().flex_1().gap(px(6.)).children(b);
         div()
@@ -609,6 +614,7 @@ impl Tela {
             .when(!self.larga, Styled::flex_col)
             .child(fila(todos))
             .child(fila(resto))
+            .child(fila(presentes))
     }
 
     fn abas(&self, cx: &mut Context<Self>) -> impl IntoElement {

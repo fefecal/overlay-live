@@ -23,7 +23,7 @@ export default {
     { id: 'ritmo', nome: 'Velocidade da entrada', tipo: 'escolha', itens: [['.7s', 'Normal'], ['.45s', 'Rápida'], ['1.1s', 'Lenta']], padrao: '.7s', css: '--ritmo' },
   ],
   criar() { const t = new Tela(900 + 2 * M, 460 + 2 * M), n = h('div.lugar', null, t.el); t.el.className = 'fogo'; n._t = t; return n; }, largar(n) { n._t.largar(); },
-  alerta(n, c, a) { const { o } = c; // mesmo id: o combo cresce no lugar
+  alerta(n, c, a) { if (a?.so_som) a = null; const { o } = c; // mesmo id: o combo cresce no lugar
     const v = n.querySelector('.alerta:not(.sai)'); if (a && !a.saindo && v?.dataset.id === String(a.id)) return this.combo(n, c, v, a);
     if (a && !a.saindo && v && c.toca) Som.calar(.05, a.id); sair(n); if (!a || a.saindo || (o.quais === 'presente' && a.tipo !== 'presente') || (o.quais === 'outros' && a.tipo === 'presente')) return;
     const daMensagem = a.opcoes?.visual === 'mensagem', e = h('div.alerta' + (daMensagem ? '.so-carta' : a.mensagem ? '.com-recado' : '') + (o.moedas || a.valor ? '' : '.sem-moedas') + (o.fotos ? '' : '.sem-foto') + (a.imagem && o.mimo ? '' : '.sem-mimo'), null,

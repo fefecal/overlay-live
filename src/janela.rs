@@ -58,10 +58,12 @@ const PACIENCIA: Duration = Duration::from_secs(12);
 const NAO_ABRIU: &str = "O Modo leve não abriu. Usando o Super econômico";
 const TITULO: PCWSTR = w!("Overlay Live");
 /// Ações da bandeja, que mostram ao lado a tecla escolhida.
-const DA_BANDEJA: [(&str, &str); 3] = [
+const DA_BANDEJA: [(&str, &str); 5] = [
     ("pausar", "Pausar ou soltar alertas"),
     ("calar", "Calar ou soltar voz"),
     ("limpar", "Limpar ou mostrar tela"),
+    ("sem_presentes", "Tirar ou voltar alertas de presente"),
+    ("sem_som_presentes", "Tirar ou voltar som dos presentes"),
 ];
 const ICONE: &[u8] = include_bytes!("../windows/icone.rgba");
 const LADO_DO_ICONE: u32 = 64;
@@ -442,7 +444,7 @@ fn atalho_de(texto: &str) -> Option<HotKey> {
     (livre || atalho.mods.intersects(segura)).then_some(atalho)
 }
 
-fn montar_icone(itens: &[MenuItem; 3]) -> Option<tray_icon::TrayIcon> {
+fn montar_icone(itens: &[MenuItem; 5]) -> Option<tray_icon::TrayIcon> {
     let item = |id: &str, texto: &str| MenuItem::with_id(id, texto, true, None);
     let menu = Menu::with_items(&[
         &item("abrir", "Abrir painel"),
@@ -452,6 +454,8 @@ fn montar_icone(itens: &[MenuItem; 3]) -> Option<tray_icon::TrayIcon> {
         &itens[0],
         &itens[1],
         &itens[2],
+        &itens[3],
+        &itens[4],
         &PredefinedMenuItem::separator(),
         &item("sair", "Sair"),
     ]);

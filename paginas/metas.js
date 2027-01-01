@@ -28,4 +28,11 @@ export const OPCOES_META = [
   { id: 'alvo', sem: 'meta', nome: 'Chegar em', tipo: 'numero', min: 1, padrao: 5000 }, { id: 'modo', sem: 'meta', nome: 'Ao bater a meta', tipo: 'escolha', itens: MODOS, padrao: 'somar' }, { id: 'passo', sem: 'meta', se: o => (o.modo || 'somar') === 'somar', nome: 'Somar mais (0 = parar)', tipo: 'numero', min: 0, padrao: 1000 },
   { id: 'festa', sem: 'meta', nome: 'Texto ao bater', tipo: 'texto', padrao: 'Meta batida!' }, { id: 'som', nome: 'Som ao ganhar e ao bater', tipo: 'liga', padrao: true },
 ];
+/* dois textos à parte: o título e, dentro da barra, o que acontece se bater. Cada um sai com um botão */
+const TEXTOS = [
+  { id: 'ver_titulo', nome: 'Mostrar o título', tipo: 'liga', padrao: true }, { id: 'titulo_dele', com: 'meta', nome: 'Título (vazio usa o nome da meta)', tipo: 'texto', padrao: '', se: o => o.ver_titulo !== false },
+  { id: 'ver_dentro', nome: 'Mostrar o texto de dentro da barra', tipo: 'liga', padrao: true }, { id: 'dentro', nome: 'Dentro da barra: o que acontece se bater', tipo: 'texto', padrao: '', se: o => o.ver_dentro !== false },
+];
+export const comTextos = (l, cabe = () => true) => l.flatMap(x => x.id === 'titulo' ? [TEXTOS[0], { ...x, se: o => o.ver_titulo !== false }, TEXTOS[1], ...TEXTOS.slice(2).map(y => ({ ...y, se: o => cabe(o) && (!y.se || y.se(o)) }))] : [x]);
+export const textosDe = (o, g, cabe = true) => { const minha = !o.meta || g.chave === o.meta; return { titulo: o.ver_titulo === false ? '' : minha && o.meta && o.titulo_dele || g.titulo, dentro: cabe && minha && o.ver_dentro !== false ? String(o.dentro || '').trim() : '' }; };
 export const premio = e => e?.tipo === 'presente' && `${e.nome} mandou ${e.quantidade > 1 ? num(e.quantidade) + '× ' : ''}${nomePresente(e.presente)}`;

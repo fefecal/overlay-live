@@ -148,9 +148,13 @@ const guardar = e => { if (e.oculto) return; conversa.push(e); if (conversa.leng
 
 function ligar() {
   ws = new WebSocket(`ws://${location.host}/ws?link=${encodeURIComponent(link)}&quer=${pedido}&v=${encodeURIComponent(document.documentElement.dataset.v)}`);
-  ws.onmessage = e => receber(JSON.parse(e.data));
+  ws.onopen = dizerSom; ws.onmessage = e => receber(JSON.parse(e.data));
   ws.onclose = () => { receber({ t: 'alerta', v: null }); setTimeout(ligar, ligar.antes === pedido ? 1500 : 0); ligar.antes = pedido; };
 }
+/* conta ao motor se o som daqui é ouvido: o OBS avisa quando a fonte sai do ar, e um navegador comum só deixa tocar depois de um clique */
+let preso = false, fora = false; const dizerSom = () => { if (ws?.readyState === 1) ws.send('som:' + (preso ? 'nao' : fora ? 'fora' : 'sim')); };
+addEventListener('obsSourceActiveChanged', e => { fora = e.detail?.active === false; dizerSom(); });
+if (!window.obsstudio) { const c = new AudioContext(); setTimeout(() => { preso = c.state !== 'running'; c.close(); if (!preso) return; dizerSom(); const solta = () => { preso = false; dizerSom(); removeEventListener('pointerdown', solta); removeEventListener('keydown', solta); }; addEventListener('pointerdown', solta); addEventListener('keydown', solta); }, 400); }
 async function comecar() {
   try { { const v = await (await fetch('/api/overlays/' + encodeURIComponent(link))).json(); pedido = await mostrar(v, cena && { id: '-' }); } ligar.antes = pedido; ligar(); } catch { setTimeout(comecar, 1500); } // OBS aberto antes do app
 }

@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 
 use serde_json::{Value, json};
 
-use super::{Motor, Parte, mesmo_presente};
+use super::{Motor, Parte, Saida, mesmo_presente};
 use crate::config::{ContaDaBatalha, ContaDoLeilao, Enquete, Leilao, ModoBatalha, Roleta, Time, Voto};
 use crate::evento::{Evento, Resultado, Tipo};
 use crate::sessao::{Colocado, Ranking};
@@ -299,9 +299,12 @@ impl Motor {
                 if !self.peca("maratona") {
                     return Err("ponha o overlay da maratona na tela primeiro".into());
                 }
-                if self.sessao.maratona_fora || self.resta_da_maratona(agora) == 0 {
+                let de_novo = self.sessao.maratona_fora && dados["continua"] != true;
+                if de_novo || self.resta_da_maratona(agora) == 0 {
                     self.zerar_maratona();
                 }
+                self.sessao.maratona_fora = false;
+                self.por_na_tela("maratona", agora);
                 let resta = self.resta_da_maratona(agora);
                 if self.sessao.maratona_fim.is_none() && resta > 0 {
                     self.sessao.maratona_fim = Some(agora + resta);
@@ -940,6 +943,25 @@ impl Motor {
                 "nome": d.nome, "foto": d.foto, "pontos": d.valor,
             })),
         })
+    }
+
+    /// Dar o play mostra o overlay que a pessoa tinha escondido.
+    fn por_na_tela(&mut self, tipo: &str, agora: u64) {
+        let mut overlays = self.config.overlays.clone();
+        if overlays.iter().any(|o| o.tipo == tipo && o.na_tela && !self.escondido(&o.id)) {
+            return;
+        }
+        let Some(o) = overlays.iter_mut().find(|o| o.tipo == tipo) else {
+            return;
+        };
+        o.na_tela = true;
+        if self.acoes.ocultos.remove(&o.id).is_some() {
+            self.sujar(Parte::Ocultos);
+            self.saidas.push(Saida::Listar);
+        }
+        if self.trocar_config("overlays", json!(overlays), agora).is_ok() {
+            self.salvar_config = true;
+        }
     }
 
     // ---- maratona ----

@@ -21,6 +21,9 @@ const MAL_VISTO_MS: u64 = 100;
 /// Com muitos presentes esperando, o pequeno já entra com a animação mais curta.
 /// Ela tem começo, meio e fim: nada é cortado depois que entrou.
 const PRESENTE_RAPIDO_MS: u64 = 2_600;
+/// Uma cena grande escolhida para um presente barato não cabe no tempo curto:
+/// sairia pela metade.
+const CABE_NO_RAPIDO_MS: u64 = 5_000;
 /// Quanto um combo que cresce ainda fica depois do último presente.
 const RESTO_DO_COMBO_MS: u64 = 2_600;
 /// Tirado da tela antes disso, o alerta volta para o começo da fila.
@@ -62,6 +65,9 @@ pub struct Alerta {
     pub mensagem: String,
     pub texto: String,
     pub saindo: bool,
+    /// A pessoa tirou os alertas de presente: a página só faz o som.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub so_som: bool,
     /// A pessoa tirou da tela. Sem isto, a página deixa o presente terminar.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pulado: bool,
@@ -327,7 +333,8 @@ impl Fila {
         let presentes = self.espera.iter().filter(|a| a.tipo == Tipo::Presente);
         let muitos = presentes.count() >= APRESSAR_COM;
         if let Some(atual) = &mut self.atual {
-            if muitos && atual.tipo == Tipo::Presente && atual.nivel < NIVEL_SEM_PRESSA {
+            let pequeno = atual.nivel < NIVEL_SEM_PRESSA && atual.duracao <= CABE_NO_RAPIDO_MS;
+            if muitos && atual.tipo == Tipo::Presente && pequeno {
                 atual.duracao = atual.duracao.min(PRESENTE_RAPIDO_MS);
             }
             iniciar(atual, agora);

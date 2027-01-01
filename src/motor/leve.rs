@@ -133,6 +133,8 @@ impl Motor {
             "assistindo": r.assistindo, "moedas": r.moedas,
             "curtidas": r.curtidas, "seguidores": r.seguidores,
             "pausada": r.pausada, "muda": r.muda, "limpa": r.limpa,
+            "sem_presentes": self.config.local.sem_presentes,
+            "sem_som_presentes": self.config.local.sem_som_presentes,
             "agora": self.fila.atual.as_ref().filter(|a| !a.saindo).map(alerta),
             "fila": self.fila.espera.iter().take(4).map(alerta).collect::<Vec<_>>(),
             "na_fila": r.na_fila,
@@ -392,7 +394,14 @@ impl Motor {
             let finalizar = so("Finalizar e tirar da tela", "maratona_finalizar");
             vec![somar("−5 min", -300), somar("+5 min", 300), dobro, pausar, finalizar]
         } else if m["fora"] == true {
-            vec![so("Começar de novo", "maratona_iniciar"), so("Voltar para a tela", "maratona_mostrar")]
+            let mut escolhas = Vec::new();
+            if m["restante"].as_u64().unwrap_or(0) > 0 {
+                let segue = json!({"continua": true});
+                escolhas.push(escolha("Continuar de onde parou", "maratona_iniciar", segue));
+            }
+            escolhas.push(so("Começar de novo", "maratona_iniciar"));
+            escolhas.push(so("Mostrar parado", "maratona_mostrar"));
+            escolhas
         } else {
             let mut escolhas = vec![so("Começar o relógio", "maratona_iniciar")];
             if na_tela("maratona") {

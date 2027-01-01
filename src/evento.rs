@@ -89,6 +89,9 @@ pub struct Evento {
     pub r#final: bool,
     pub hora: u64,
     pub teste: bool,
+    /// Teste que já toca no painel: a fonte do OBS mostra sem som.
+    #[serde(skip_serializing)]
+    pub mudo: bool,
     /// Nível no clube de fãs; zero se não é membro ou o TikTok não disse.
     #[serde(skip_serializing_if = "zero")]
     pub clube: u32,

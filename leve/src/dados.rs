@@ -122,6 +122,8 @@ pub struct Dados {
     pub pausada: bool,
     pub muda: bool,
     pub limpa: bool,
+    pub sem_presentes: bool,
+    pub sem_som_presentes: bool,
     pub agora: Option<Linha>,
     pub fila: Vec<Linha>,
     pub na_fila: usize,

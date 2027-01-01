@@ -12,7 +12,7 @@ use tokio::task::AbortHandle;
 use tokio::time::{Instant, sleep, sleep_until};
 
 use crate::acervo::{self, Passes, Volta};
-use crate::config::{self, Camada, Config, Gatilho, Overlay};
+use crate::config::{self, Camada, Config, Gatilho, OndeToca, Overlay};
 use crate::correio::{self, De};
 use crate::disco::Disco;
 use crate::amazon;
@@ -72,6 +72,7 @@ pub enum Comando {
     Tiktok(Noticia),
     Entrou(u64, Interesse, mpsc::Sender<Utf8Bytes>),
     Saiu(u64),
+    Ouvida(u64, Ouvida),
     Pedido(Pedido, oneshot::Sender<Result<Value, String>>),
     /// Fala pronta, com o número do áudio e a duração em milissegundos.
     Falou(u64, u64),
@@ -125,8 +126,19 @@ pub struct Interesse {
     pub alvo: Option<String>,
 }
 
+/// O que a página diz do próprio som.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ouvida {
+    Sim,
+    /// A fonte está numa cena do OBS que não está no ar.
+    Fora,
+    /// O navegador não deixa tocar sem um clique na página.
+    Nao,
+}
+
 struct Pagina {
     id: u64,
+    ouvida: Ouvida,
     papel: Papel,
     quer: u64,
     alvo: Option<String>,
@@ -415,6 +427,7 @@ impl Nucleo {
                 }
                 self.paginas.push(Pagina {
                     id,
+                    ouvida: Ouvida::Sim,
                     papel,
                     quer,
                     alvo,
@@ -424,6 +437,12 @@ impl Nucleo {
                 });
                 self.listar_overlays();
                 self.contar_fontes();
+                self.dizer_quem_toca();
+            }
+            Comando::Ouvida(id, ouvida) => {
+                if let Some(p) = self.paginas.iter_mut().find(|p| p.id == id) {
+                    p.ouvida = ouvida;
+                }
                 self.dizer_quem_toca();
             }
             Comando::Saiu(id) => {
@@ -576,6 +595,8 @@ impl Nucleo {
                     self.voz.aquecer(if voz.sortear { "" } else { &voz.voz });
                 }
                 self.motor.conexao(estado, &texto, hora);
+                // Entrar na live ou sair dela muda quem faz o som.
+                self.dizer_quem_toca();
             }
             Noticia::Sala(sala) => self.motor.sala(&sala, hora),
             Noticia::Publico(quantos) => {
@@ -584,7 +605,10 @@ impl Nucleo {
                     a.mandar(tikfinity::publico(quantos));
                 }
             }
-            Noticia::Acabou => self.motor.live_acabou(hora),
+            Noticia::Acabou => {
+                self.motor.live_acabou(hora);
+                self.dizer_quem_toca();
+            }
             Noticia::Evento(e, mensagem) => {
                 if mensagem == 0 || self.motor.nova(&mensagem.to_string()) {
                     self.disco.aprender_presente(&e);
@@ -732,6 +756,7 @@ impl Nucleo {
             Pedido::Desconectar => {
                 self.live = None;
                 self.motor.conexao(Estado::Desligado, "", hora);
+                self.dizer_quem_toca();
             }
             Pedido::Overlays(alvo) => return Ok(lista_do_link(&self.motor, &alvo)["v"].take()),
             Pedido::Pessoas(busca, ordem, pagina) => {
@@ -1022,18 +1047,19 @@ impl Nucleo {
         }
     }
 
-    /// O link único mais recente; sem ele, o último link separado; sem o OBS
-    /// aberto, o painel.
+    /// Fora da live, o painel: a fonte aberta no OBS quase nunca é ouvida por
+    /// quem está no PC. Com a live no ar, o OBS, que é o que o público ouve.
     fn quem_toca(&self) -> Option<usize> {
-        let com_painel = self.motor.config.local.painel;
-        let ultima = |serve: &dyn Fn(&Pagina) -> bool| {
-            let toca = |p: &Pagina| p.quer & AUDIO != 0 && serve(p);
-            self.paginas.iter().rposition(toca)
-        };
-        let junta = |link: &str| link == "tela" || link.starts_with("cena/");
-        ultima(&|p| p.alvo.as_deref().is_some_and(junta))
-            .or_else(|| ultima(&|p| p.papel == Papel::Overlay))
-            .or_else(|| ultima(&|p| com_painel && p.papel == Papel::Painel))
+        let local = &self.motor.config.local;
+        quem_toca(&self.paginas, self.painel_antes(), local.painel)
+    }
+
+    fn painel_antes(&self) -> bool {
+        match self.motor.config.local.som_onde {
+            OndeToca::Auto => self.motor.ao_vivo() == Some(false),
+            OndeToca::Painel => true,
+            OndeToca::Obs => false,
+        }
     }
 
     /// Que página faz o som de cada overlay. O mesmo overlay aberto no link
@@ -1041,7 +1067,8 @@ impl Nucleo {
     fn donos(&self) -> Vec<(usize, &Overlay)> {
         let mut donos: Vec<(usize, &Overlay)> = Vec::new();
         for (i, p) in self.paginas.iter().enumerate().rev() {
-            let Some(alvo) = p.alvo.as_deref().filter(|_| p.quer & AUDIO != 0) else {
+            let serve = p.quer & AUDIO != 0 && p.ouvida != Ouvida::Nao;
+            let Some(alvo) = p.alvo.as_deref().filter(|_| serve) else {
                 continue;
             };
             for o in overlays_do_link(&self.motor, alvo) {
@@ -1070,7 +1097,7 @@ impl Nucleo {
         let volume = self.motor.volume_geral();
         let donos = self.donos();
         let com_alerta = donos.iter().any(|(_, o)| de_alerta(o));
-        let no_painel = if com_alerta {
+        let no_painel = if com_alerta && !self.painel_antes() {
             0
         } else {
             100
@@ -1280,6 +1307,25 @@ impl Nucleo {
     }
 }
 
+/// O link único mais recente, depois o último link separado. Página que não
+/// seria ouvida só serve quando não há outra.
+fn quem_toca(paginas: &[Pagina], painel_antes: bool, com_painel: bool) -> Option<usize> {
+    let ultima = |serve: &dyn Fn(&Pagina) -> bool| {
+        let toca = |p: &Pagina| p.quer & AUDIO != 0 && serve(p);
+        paginas.iter().rposition(toca)
+    };
+    let junta = |link: &str| link == "tela" || link.starts_with("cena/");
+    let do_obs = |p: &Pagina| p.papel == Papel::Overlay;
+    let painel = || ultima(&|p| p.papel == Papel::Painel);
+    painel()
+        .filter(|_| painel_antes)
+        .or_else(|| ultima(&|p| p.ouvida == Ouvida::Sim && p.alvo.as_deref().is_some_and(junta)))
+        .or_else(|| ultima(&|p| p.ouvida == Ouvida::Sim && do_obs(p)))
+        .or_else(|| painel().filter(|_| com_painel))
+        .or_else(|| ultima(&|p| p.ouvida == Ouvida::Fora && do_obs(p)))
+        .or_else(|| ultima(&do_obs))
+}
+
 /// A página do tocador do YouTube, que vive dentro do overlay dele.
 fn e_tocador(p: &Pagina) -> bool {
     p.alvo.as_deref() == Some(TOCADOR)
@@ -1297,6 +1343,8 @@ fn atalhos(config: &Config) -> Vec<Atalho> {
         (&mapa.pular, "pular", Value::Null),
         (&mapa.repetir, "repetir", Value::Null),
         (&mapa.parar_sons, "parar_sons", Value::Null),
+        (&mapa.sem_presentes, "sem_presentes", Value::Null),
+        (&mapa.sem_som_presentes, "sem_som_presentes", Value::Null),
         (&mapa.placar_mais, "placar", json!({"quanto": 1})),
         (&mapa.placar_menos, "placar", json!({"quanto": -1})),
     ];
@@ -1430,6 +1478,32 @@ pub async fn religar(comandos: mpsc::Sender<Comando>, usuario: String) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn som_solto_vai_para_onde_da_para_ouvir() {
+        let pagina = |papel, alvo: Option<&str>, ouvida| Pagina {
+            id: 0,
+            ouvida,
+            papel,
+            quer: AUDIO,
+            alvo: alvo.map(Into::into),
+            lista: String::new(),
+            toca: String::new(),
+            fila: mpsc::channel(1).0,
+        };
+        let painel = || pagina(Papel::Painel, None, Ouvida::Sim);
+        let tela = |ouvida| pagina(Papel::Overlay, Some("tela"), ouvida);
+        let so = || pagina(Papel::Overlay, Some("x"), Ouvida::Sim);
+        let p = [tela(Ouvida::Sim), painel(), so()];
+        assert_eq!(quem_toca(&p, true, true), Some(1), "fora da live, no PC");
+        assert_eq!(quem_toca(&p, false, true), Some(0), "na live, no OBS");
+        let p = [tela(Ouvida::Fora), painel(), so()];
+        assert_eq!(quem_toca(&p, false, true), Some(2), "a fonte que está no ar");
+        let p = [tela(Ouvida::Nao), painel()];
+        assert_eq!(quem_toca(&p, false, true), Some(1));
+        assert_eq!(quem_toca(&p[..1], true, true), Some(0), "sem outra, vale tentar");
+    }
+
 
     #[test]
     fn um_alerta_nao_toca_em_dobro() {

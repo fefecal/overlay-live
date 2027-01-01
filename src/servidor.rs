@@ -26,7 +26,7 @@ use crate::disco;
 use crate::evento::{Evento, Tipo};
 use crate::falas::Jeito;
 use crate::motor::assuntos;
-use crate::nucleo::{Comando, Interesse, Papel, Pedido, agora};
+use crate::nucleo::{Comando, Interesse, Ouvida, Papel, Pedido, agora};
 use crate::voz::{self, Voz};
 
 /// A porta é fixa para o link salvo no OBS nunca mudar.
@@ -289,8 +289,21 @@ async fn conversar(mut ws: WebSocket, interesse: Interesse, velha: bool, context
                     break;
                 }
             }
-            // A página não manda nada; ler serve para saber que ela fechou.
-            lido = leitura.next() => if !matches!(lido, Some(Ok(_))) { break },
+            // A página só conta se consegue fazer som; ler serve também para
+            // saber que ela fechou.
+            lido = leitura.next() => match lido {
+                Some(Ok(Message::Text(texto))) => {
+                    let ouvida = match texto.as_str() {
+                        "som:sim" => Ouvida::Sim,
+                        "som:fora" => Ouvida::Fora,
+                        "som:nao" => Ouvida::Nao,
+                        _ => continue,
+                    };
+                    let _ = contexto.comandos.send(Comando::Ouvida(id, ouvida)).await;
+                }
+                Some(Ok(_)) => {}
+                _ => break,
+            },
         }
     }
     let _ = envio.close().await;

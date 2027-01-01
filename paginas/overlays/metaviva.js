@@ -2,7 +2,7 @@
 import { h, curto, num, txt, imagem, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, hexa, lim, vai, sai3, ent3, mola, passa, R } from '../emocao.js';
-import { Conta, OPCOES_META, metaDe, soaGanho } from '../metas.js';
+import { Conta, OPCOES_META, metaDe, soaGanho, comTextos, textosDe } from '../metas.js';
 import * as Som from '../som-cena.js';
 const M = 110, W = 480, A = 520, TOTAL = 640, FESTA = 5.4;
 const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(passa(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k)).toString(16).padStart(2, '0')).join('');
@@ -101,9 +101,9 @@ export const CENAS = { foguete, frasco, vulcao, chefe, cofre };
 export default {
   nome: 'Meta em cena', grupo: 'Metas', tamanho: [W, TOTAL], usa: ['numeros', 'metas', 'evento', 'toca'], resumo: 'Foguete, poção, vulcão, chefão ou cofre: cada presente mexe na cena e bater a meta é o final dela.',
   estilos: estilos(),
-  opcoes: [{ id: 'cena', nome: 'Cena', tipo: 'escolha', itens: Object.entries(CENAS).map(([k, v]) => [k, v.nome]), padrao: 'foguete' }, ...OPCOES_META, { id: 'voa', nome: 'O presente voa até a cena', tipo: 'liga', padrao: true }],
+  opcoes: [{ id: 'cena', nome: 'Cena', tipo: 'escolha', itens: Object.entries(CENAS).map(([k, v]) => [k, v.nome]), padrao: 'foguete' }, ...comTextos(OPCOES_META), { id: 'voa', nome: 'O presente voa até a cena', tipo: 'liga', padrao: true }],
   criar() {
-    const n = h('div.viva', null, h('div.palco'), h('div.festa', null, h('b')), h('div.base.caixa', null, h('div.lin', null, h('span.tit.corta'), h('b.val')), h('div.trilho', null, h('i.cheio'))));
+    const n = h('div.viva', null, h('div.palco'), h('div.festa', null, h('b')), h('div.base.caixa', null, h('div.lin', null, h('span.tit.corta'), h('b.val')), h('div.trilho', null, h('i.cheio'), h('div.dentro', { hidden: true }, h('span.corta')))));
     const s = n._s = { t: 0, q: 0, golpe: 0, f: 0, camadas: {}, pontos: Array.from({ length: 46 }, (_, i) => ({ x: (i * .618) % 1, y: (i * .381 + .1) % 1, z: (i * .271) % 1 })), fila: [], depois(d, f) { s.fila.push([d, f]); } }; n._c = new Conta();
     const t = n._t = new Tela(W + 2 * M, TOTAL + 2 * M, (g, dt) => { s.t += dt; s.golpe *= Math.exp(-dt * 3.2); s.v = ((s.v || 0) + ((s.alvo || 0) - s.q) * dt * 60) * Math.exp(-dt * 11); if (!s.f) s.q = lim(s.q + s.v * dt); if (s.f) { s.f += dt; s.fila = s.fila.filter(([d, f]) => s.f < d || (f(), false)); if (s.f > FESTA) n._fim(); } if (s.volta) s.volta = Math.max(0, s.volta - dt * 1.6); g.save(); g.translate(M, M); if (s.volta) { const e = mola(1 - s.volta); g.translate(W / 2, A); g.scale(e, e); g.translate(-W / 2, -A); g.globalAlpha = lim((1 - s.volta) * 3); } CENAS[s.cena].quadro(t, s, g, dt); g.restore(); g.globalAlpha = 1; return true; });
     t.borda = 80; n.querySelector('.palco').append(t.el); return n;
@@ -114,7 +114,7 @@ export default {
     if (m.bateuAgora) return this.festejar(n, c, m); if (!s.f) this.mostrar(n, o, m);
     if (m.ganhou) { n._g = (n._g || 0) + m.ganhou; n._gm = m.marco || n._gm; clearTimeout(n._gt); n._gt = setTimeout(() => { const g = n._g, k = n._gm; n._g = n._gm = 0; this.ganhar(n, c, g, k); }, 60); }
   },
-  mostrar(n, o, m) { const vida = CENAS[o.cena].vida, f = curto; const g = n._m0; txt(n, '.tit', g.titulo); txt(n, '.val', vida ? `${f(Math.max(0, m.alvo - m.v))} de vida` : `${f(m.v)} / ${f(m.alvo)}`); encher(n.querySelector('.cheio'), vida ? 1 - m.trecho : m.trecho); n.classList.toggle('vida', !!vida); txt(n, '.festa b', g.festa || o.festa); },
+  mostrar(n, o, m) { const vida = CENAS[o.cena].vida, f = curto; const g = n._m0; const x = textosDe(o, g), d = n.querySelector('.dentro'); txt(n, '.tit', x.titulo); d.hidden = !x.dentro; txt(d, 'span', x.dentro); n.classList.toggle('com-dentro', !!x.dentro); n.classList.toggle('sem-tit', !x.titulo); txt(n, '.val', vida ? `${f(Math.max(0, m.alvo - m.v))} de vida` : `${f(m.v)} / ${f(m.alvo)}`); encher(n.querySelector('.cheio'), vida ? 1 - m.trecho : m.trecho); n.classList.toggle('vida', !!vida); txt(n, '.festa b', g.festa || o.festa); },
   ganhar(n, c, g, marco) {
     const { o } = c, s = n._s, t = n._t; if (s.f || t.fim) return; const f = lim(g / n._m0.alvo * 9, .12), cx = CENAS[s.cena], C = [o.cor, o.cor2, '#ffffff'];
     const bate = () => { if (s.f || t.fim) return; const [x, y] = cx.alvo(s); s.lado = Math.random() < .5 ? -1 : 1; s.golpe = Math.min(1.2, s.golpe + .3 + f * .8); t.estouro(M + x, M + y, 12 + f * 40, C, 340 + f * 460); t.anel(M + x, M + y, 90 + f * 180, o.cor, 6 + f * 14, .5); if (f > .3) t.treme = 3 + f * 10; const e = h('b.mais', null, (cx.vida ? '−' : '+') + num(g)); e.style.left = x + s.lado * 60 + 'px'; e.style.top = y + 'px'; n.append(e); e.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.4)' }, { opacity: 1, transform: `translate(-50%,-80px) scale(${1 + f * .5})`, offset: .25 }, { opacity: 0, transform: 'translate(-50%,-160px) scale(1)' }], { duration: 1200, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => e.remove(); if (c.toca && o.som && soaGanho(n._m0.conta, g / n._m0.alvo)) { Som.saida.volume = c.toca / 110; Som.passo(Math.round(s.alvo * 14)); } if (marco) { t.papeis(M + x, M + y, 40, C, 900); if (c.toca && o.som) Som.impacto(2); } };

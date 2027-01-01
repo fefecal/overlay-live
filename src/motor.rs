@@ -321,6 +321,15 @@ pub struct Motor {
     pub salvar_conta: bool,
 }
 
+fn vestir(a: &mut Alerta, local: &crate::config::Local) {
+    if a.tipo == Tipo::Presente {
+        a.so_som = local.sem_presentes;
+        if local.sem_som_presentes {
+            a.som = "nenhum".into();
+        }
+    }
+}
+
 impl Motor {
     pub fn novo(config: Config) -> Self {
         let mut motor = Self {
@@ -462,7 +471,9 @@ impl Motor {
                     self.fila.espera.iter().take(FILA_A_MOSTRA).map(resumo).collect();
                 json!({
                     "pausada": self.fila.pausada, "muda": self.muda,
-                    "limpa": self.limpa, "atual": atual.map(resumo), "espera": espera,
+                    "limpa": self.limpa, "sem_presentes": self.config.local.sem_presentes,
+                    "sem_som_presentes": self.config.local.sem_som_presentes,
+                    "atual": atual.map(resumo), "espera": espera,
                     "total": self.fila.espera.len(),
                 })
             }
@@ -512,6 +523,24 @@ impl Motor {
             .as_bool()
             .unwrap_or(true)
             || self.config.overlays.iter().any(|o| o.tipo == nome)
+    }
+
+    /// Quem joga algo que já mostra os presentes desliga os daqui, com o som.
+    /// Metas, rankings e maratona continuam contando.
+    pub(super) fn sem_alerta(&self, tipo: Tipo) -> bool {
+        let local = &self.config.local;
+        tipo == Tipo::Presente && local.sem_presentes && local.sem_som_presentes
+    }
+
+    pub(super) fn sem_som(&self, tipo: Tipo) -> bool {
+        tipo == Tipo::Presente && self.config.local.sem_som_presentes
+    }
+
+    /// A imagem e o som dos presentes saem cada um pelo seu botão.
+    pub(super) fn por_na_fila(&mut self, mut alerta: Alerta, agora: u64) {
+        vestir(&mut alerta, &self.config.local);
+        self.fila.por(alerta, agora);
+        self.mostrar_alerta();
     }
 
     /// Avisos desligados não aparecem, não tocam e não falam.
@@ -1030,7 +1059,7 @@ impl Motor {
         marco: Option<(&str, u32)>,
         agora: u64,
     ) {
-        if !self.aviso_ligado(e.tipo) {
+        if !self.aviso_ligado(e.tipo) || self.sem_alerta(e.tipo) {
             return;
         }
         let combo = &self.config.alertas.combo;
@@ -1112,7 +1141,9 @@ impl Motor {
             mensagem,
             volume: self.volume_do_som(&tela.som, tela.volume.clamp(0.0, 100.0) as u8),
             // Vazio diz à página para fazer o som da própria animação.
-            som: if tela.som == "cena" {
+            som: if e.mudo {
+                "nenhum".into()
+            } else if tela.som == "cena" {
                 String::new()
             } else {
                 tela.som.clone()
@@ -1122,8 +1153,7 @@ impl Motor {
             na_hora: meta,
             ..Default::default()
         };
-        self.fila.por(alerta, agora);
-        self.mostrar_alerta();
+        self.por_na_fila(alerta, agora);
     }
 
     /// A Meta da live de 10.000 está da metade em diante e pode tocar o dragão:
@@ -1643,7 +1673,7 @@ impl Motor {
 
     /// Alerta e som: a parte da regra que aparece na hora.
     fn mostrar(&mut self, regra: &Regra, e: &Evento, agora: u64) {
-        if !self.aviso_ligado(e.tipo) {
+        if !self.aviso_ligado(e.tipo) || self.sem_alerta(e.tipo) {
             return;
         }
         let som = regra.acoes.iter().find_map(|a| match &a.acao {
@@ -1668,7 +1698,7 @@ impl Motor {
             return;
         }
         let Some((tamanho, estilo, texto, segundos, overlay, imagem, opcoes)) = alerta else {
-            if let Some((som, volume)) = som {
+            if let Some((som, volume)) = som.filter(|_| !self.sem_som(e.tipo)) {
                 self.tocar(&som, self.volume_do_som(&som, volume), None);
             }
             return;
@@ -1707,11 +1737,13 @@ impl Motor {
             volume: som
                 .as_ref()
                 .map_or(0, |(som, v)| self.volume_do_som(som, *v)),
-            som: som.map(|(som, _)| som).unwrap_or_default(),
+            som: match som {
+                _ if e.mudo => "nenhum".into(),
+                som => som.map(|(som, _)| som).unwrap_or_default(),
+            },
             ..Default::default()
         };
-        self.fila.por(alerta, agora);
-        self.mostrar_alerta();
+        self.por_na_fila(alerta, agora);
     }
 
     /// Manda o alerta atual e toca o som dele uma vez.
@@ -1844,6 +1876,17 @@ impl Motor {
     }
 
     /// O painel mostra que o botão da mesa de sons tocou.
+    /// Botão apertado sem sair som nenhum parece defeito: a pessoa vê o motivo.
+    fn da_para_ouvir(&self) -> Result<(), String> {
+        if self.limpa {
+            return Err("a tela está limpa, e isso também corta os sons. Mostre a tela de novo no Ao vivo".into());
+        }
+        if self.volume_geral() == 0 {
+            return Err("os sons do app estão desligados ou com o volume em zero".into());
+        }
+        Ok(())
+    }
+
     fn acender(&mut self, botao: &str) {
         let aviso = json!({"t": "mesa", "v": botao});
         self.saidas.push(Saida::Painel(aviso.to_string()));
@@ -2136,6 +2179,32 @@ impl Motor {
                 self.fila.pausada = !self.fila.pausada;
                 self.sujar(Parte::Fila);
             }
+            "sem_presentes" | "sem_som_presentes" => {
+                let mut local = self.config.local.clone();
+                let qual = match nome {
+                    "sem_presentes" => &mut local.sem_presentes,
+                    _ => &mut local.sem_som_presentes,
+                };
+                *qual = !*qual;
+                self.trocar_config("local", json!(local), agora)?;
+                self.salvar_config = true;
+                let fila = &mut self.fila;
+                let atuais = fila.atual.iter_mut().chain(&mut fila.cima);
+                for a in atuais.chain(&mut fila.espera) {
+                    vestir(a, &local);
+                }
+                if !self.sem_alerta(Tipo::Presente) {
+                    self.mostrar_alerta();
+                } else {
+                    self.fila.espera.retain(|a| a.tipo != Tipo::Presente);
+                    let de_presente = |a: &Alerta| a.tipo == Tipo::Presente;
+                    if self.fila.atual.iter().chain(&self.fila.cima).any(de_presente) {
+                        self.fila.pular(agora);
+                        self.mostrar_alerta();
+                    }
+                }
+                self.sujar(Parte::Fila);
+            }
             // Mostra ou esconde no link único, como o olho do painel.
             "overlay_tela" => {
                 let mut overlays = self.config.overlays.clone();
@@ -2212,6 +2281,9 @@ impl Motor {
                 let botao = botao.clone();
                 match botao.tipo {
                     TipoDeBotao::Som => {
+                        if !botao.som.starts_with("vm:") {
+                            self.da_para_ouvir()?;
+                        }
                         self.acender(&botao.id);
                         let volume = self.volume_do_som(&botao.som, botao.volume);
                         self.tocar(&botao.som, volume, None);
