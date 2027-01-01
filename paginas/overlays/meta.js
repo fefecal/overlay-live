@@ -1,7 +1,7 @@
 import { h, num, curto, txt, imagem, encher } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela } from '../emocao.js';
-import { Conta, OPCOES_META, CONTAS, metaDe } from '../metas.js';
+import { Conta, OPCOES_META, CONTAS, metaDe, soaGanho } from '../metas.js';
 import * as Som from '../som-cena.js';
 const M = 150, T = { faixa: [760, 150], anel: [300, 340], numeros: [560, 150], marcos: [860, 210], termometro: [220, 620] }, SEGUNDAS = [['', 'Nenhuma'], ...CONTAS];
 const lista = (o, e) => ['', 2, 3].map(i => metaDe(o, e, i)).filter(Boolean);
@@ -23,7 +23,7 @@ export default {
     t.borda = 90; t.el.className = 'fogo'; n.append(t.el); n._t = t; n._c = new Conta(); n._i = 0; n._s = 0; return n;
   },
   pintar(n, c) {
-    const { o, estado } = c, l = lista(o, estado); if (!l.length) return; const g = l[n._i %= l.length], m = n._c.ler(g); n._m = m; n._l = l.length;
+    const { o, estado } = c, l = lista(o, estado); if (!l.length) return; const g = l[n._i %= l.length], m = { ...n._c.ler(g), conta: g.conta }; n._m = m; n._l = l.length;
     if (m.bateuAgora) return this.festejar(n, c, g, m); if (!n._festa) this.mostrar(n, c, g, m); if (m.ganhou) { n._g = (n._g || 0) + m.ganhou; n._gm = m.marco || n._gm; clearTimeout(n._gt); n._gt = setTimeout(() => { const g = { ...n._m, ganhou: n._g, marco: n._gm }; n._g = n._gm = 0; if (!n._festa) this.ganhar(n, c, g); }, 60); }
   },
   mostrar(n, { o }, g, m) {
@@ -34,7 +34,7 @@ export default {
   /* as listras andam sem parar, como no poste de barbearia. Só o navegador as move, sem redesenhar; um presente as acelera por um instante */
   correr(n, v, volta) { n._v = v; const a = n.querySelector('.listras')?.getAnimations()[0]; if (!a) return; clearTimeout(n._vt); a.updatePlaybackRate(volta ? 5 : v); if (volta) n._vt = setTimeout(() => this.correr(n, v), 900); },
   ganhar(n, c, m) {
-    const { o } = c, C = [o.cor, o.cor2, '#ffffff'], bate = () => { if (n._t.fim || n._festa) return; const [x, y] = ponta(n, o, m.q), f = Math.min(1, m.ganhou / Math.max(1, m.alvo) * 8); this.correr(n, n._v || 1, true); n._t.estouro(x, y, 10 + f * 44, C, 300 + f * 420); n._t.anel(x, y, 70 + f * 160, o.cor, 5 + f * 12, .45); n._t.rodar(); n.querySelector('.miolo').animate([{ transform: `scale(${1.012 + f * .04})`, filter: `brightness(${1.2 + f * .5})` }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,1.5,.4,1)' }); if (c.toca && o.som && f > .02) { Som.saida.volume = c.toca / 200; Som.passo(Math.round(m.q * 14)); } if (m.marco) { n._t.papeis(x, y, 34, C, 850); if (c.toca && o.som) Som.impacto(2); } };
+    const { o } = c, C = [o.cor, o.cor2, '#ffffff'], bate = () => { if (n._t.fim || n._festa) return; const [x, y] = ponta(n, o, m.q), f = Math.min(1, m.ganhou / Math.max(1, m.alvo) * 8); this.correr(n, n._v || 1, true); n._t.estouro(x, y, 10 + f * 44, C, 300 + f * 420); n._t.anel(x, y, 70 + f * 160, o.cor, 5 + f * 12, .45); n._t.rodar(); n.querySelector('.miolo').animate([{ transform: `scale(${1.012 + f * .04})`, filter: `brightness(${1.2 + f * .5})` }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,1.5,.4,1)' }); if (c.toca && o.som && soaGanho(m.conta, m.ganhou / m.alvo)) { Som.saida.volume = c.toca / 110; Som.passo(Math.round(m.q * 14)); } if (m.marco) { n._t.papeis(x, y, 34, C, 850); if (c.toca && o.som) Som.impacto(2); } };
     const mais = h('b.mais', null, '+' + num(m.ganhou)), [x, y] = ponta(n, o, m.q); mais.style.left = x - M + 'px'; mais.style.top = y - M + 'px'; if (m.ganhou >= m.alvo / 400 || m.ganhou > 9) { n.append(mais); mais.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-95px) scale(1.15)', offset: .3 }, { opacity: 0, transform: 'translate(-50%,-150px) scale(1)' }], { duration: 1300, delay: o.voa && n._voa ? 420 : 0, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' }).onfinish = () => mais.remove(); }
     if (o.voa && n._voa) { const i = imagem(n._voa, 'voando'), [w] = T[o.formato] || [760]; n._voa = 0; n.append(i); const X = x - M, Y = y - M; i.animate([{ transform: `translate(${w * .5}px,-190px) scale(.3) rotate(-60deg)`, opacity: 0 }, { transform: `translate(${(w * .5 + X) / 2}px,-150px) scale(1.25) rotate(0deg)`, opacity: 1, offset: .5, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: `translate(${X - 55}px,${Y - 55}px) scale(.35) rotate(120deg)`, opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => { i.remove(); bate(); }; } else bate();
   },

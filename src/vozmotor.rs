@@ -29,14 +29,23 @@ pub const BIBLIOTECA: &str = "sherpa-onnx-c-api.dll";
 pub const BIBLIOTECA: &str = "libsherpa-onnx-c-api.so";
 /// Pasta da biblioteca, ao lado das pastas dos modelos.
 pub const MOTOR: &str = "motor-2.0.4";
+/// O modelo da Beatriz e do Rafael, e os arquivos dele, que o app monta ao
+/// baixar.
+pub const CANORA: &str = "canora-1/";
+pub const CANORA_MODELO: &str = "modelo.onnx";
+pub const CANORA_VOZES: &str = "vozes.bin";
+pub const CANORA_SIMBOLOS: &str = "simbolos.txt";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pedido {
-    /// `supertonic-3/` ou o caminho de um modelo leve, sem o `.onnx`.
+    /// `supertonic-3/`, `canora-1/` ou o caminho de um modelo leve, sem o
+    /// `.onnx`.
     pub modelo: String,
     pub texto: String,
     pub voz: i32,
     pub velocidade: f32,
+    /// Quantas vezes o Supertonic refina a fala. Os outros não usam.
+    pub passos: i32,
 }
 
 // ---- quem pede ----
@@ -324,7 +333,17 @@ impl Biblioteca {
         c.modelo.linhas = linhas();
         c.frases = 1;
         c.silencio = 0.2;
-        if nome.ends_with('/') {
+        if nome == CANORA {
+            let lugares = c.modelo.kokoro.textos.iter_mut();
+            for (lugar, arquivo) in lugares.zip([CANORA_MODELO, CANORA_VOZES, CANORA_SIMBOLOS]) {
+                let caminho = format!("{nome}{arquivo}");
+                if !Path::new(&caminho).is_file() {
+                    return None;
+                }
+                *lugar = texto(caminho)?;
+            }
+            c.modelo.kokoro.comprimento = 1.0;
+        } else if nome.ends_with('/') {
             let arquivos = [
                 "duration_predictor.int8.onnx",
                 "text_encoder.int8.onnx",
@@ -376,19 +395,27 @@ impl Biblioteca {
         g.silencio = 0.2;
         g.velocidade = pedido.velocidade;
         g.voz = pedido.voz;
-        g.passos = 5;
+        g.passos = pedido.passos;
         let extra = CString::new(r#"{"lang": "pt"}"#).ok()?;
         let texto = CString::new(pedido.texto.as_str()).ok()?;
         let (mut sons, mut tamanhos) = (Vec::new(), Vec::new());
-        if pedido.modelo.ends_with('/') {
+        let canora = pedido.modelo == CANORA;
+        if pedido.modelo.ends_with('/') && !canora {
             g.extra = extra.as_ptr();
         } else {
-            for frase in fonemas::frases(&pedido.texto) {
+            let mut frases = fonemas::frases(&pedido.texto);
+            if canora {
+                // Ela entoa melhor com a fala inteira, e corta sozinha a que
+                // passa do limite. A pausa entre as frases já vem dela.
+                frases = vec![frases.join(" ")];
+                g.silencio = 1.0;
+            }
+            for frase in frases {
                 let antes = sons.len();
                 sons.extend(frase.chars().flat_map(separar).map(|c| c as i32));
                 tamanhos.push((sons.len() - antes) as i32);
             }
-            if tamanhos.is_empty() {
+            if sons.is_empty() {
                 return None;
             }
             g.fonemas = sons.as_ptr();
@@ -413,7 +440,7 @@ impl Biblioteca {
     }
 }
 
-/// Os modelos leves conhecem o til separado da letra.
+/// Estes modelos conhecem o til separado da letra.
 fn separar(c: char) -> impl Iterator<Item = char> {
     let (base, til) = match c {
         'õ' => ('o', Some('\u{303}')),

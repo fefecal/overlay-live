@@ -39,3 +39,6 @@
 /* o que a pessoa desligou */
 .sem-lampadas .luzes,.sem-rodape .saida,.sem-brilho .raios{display:none}.sem-brilho .luzes{animation:none!important;filter:none!important;opacity:1}.sem-brilho .miolo::after{background:var(--cor)}.sem-brilho .carta{background:var(--fc)}.sem-brilho .ganhou{animation:none}.sem-brilho.deu-certo .ponta{animation:none}.sem-movimento :is(.ponta,.miolo){animation:none!important}.sem-movimento .selo{animation-duration:.01s}
 .e-pixel .sorteado{clip-path:none;overflow:visible}.e-tatico .sorteado{background-color:#0b0d0af0}.e-vidro .sorteado{background-color:#101a2ad9}
+.semcx .selo{-webkit-text-stroke:0!important}
+/* fatia clara dos temas de papel: a letra clareava junto com a falta de caixa e sumia */
+.semcx:is(.e-cordel,.e-holo) .c2{color:#1d130e!important;-webkit-text-stroke:0;text-shadow:none!important}

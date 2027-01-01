@@ -224,7 +224,7 @@
 .enx :is(.tit,.nome,.val,.nome-m,.val-m),.enx :is(.tit,.nome,.val,.nome-m,.val-m) *{-webkit-text-stroke-width:min(.13em,7px)}
 .semcx,.semcx *{-webkit-text-stroke-width:min(.11em,5px)}
 /* Letra escura em cima de etiqueta colorida: já tem apoio, então fica lisa. O contorno e a sombra herdados do tema fechavam o miolo (a etiqueta "Lenda" do nível). */
-.peca :is(.inicial,.titulo,.grau,.fo,.lug,.le,.moedas,.casa.tem b,.feito .q,.diga .pal,.dentro .fo,.tres b,.degrau,.podio i,.c1,.disco em,.carta em,.c1 em,.c2 em,.selo-r .txt),.peca.f-fila .pos,.e-impacto.chat .msg,.e-impacto.chat .msg *,.peca .selo-r .txt *{-webkit-text-stroke:0!important;text-shadow:none!important}
+.peca :is(.inicial,.titulo,.grau,.fo,.lug,.le,.moedas,.casa.tem b,.feito .q,.diga .pal,.dentro .fo,.tres b,.degrau,.podio i,.podio i b,.c1,.disco em,.carta em,.c1 em,.c2 em,.selo-r .txt),.peca.f-fila .pos,.e-impacto.chat .msg,.e-impacto.chat .msg *,.peca .selo-r .txt *{-webkit-text-stroke:0!important;text-shadow:none!important}
 /* papel e película sem caixa: a cor de destaque é escura e sumia no contorno; clareia junto com o resto das letras */
 .semcx:is(.e-cordel,.e-holo) :is(.entrada .pal,.vs,.tempo,.falta,.quantos,.fala b,.dizer .nome,.resposta .nome,.cab .nome,.quem em,.cha,.perto em,.pos,.val-m,.val-m *){color:color-mix(in srgb,var(--cor) 35%,#fff)!important}.semcx.tarja:is(.e-cordel,.e-holo) .palavra .cha,.semcx.palavra.tarja:is(.e-cordel,.e-holo) .cha{color:var(--tgc)!important}.e-holo .fala b{-webkit-text-stroke-color:#fff}
 .e-impacto.enx :is(.tit,.nome,.val,.nome-m,.val-m){text-shadow:.09em .09em 0 var(--cor)}.e-impacto.enx .tit{text-shadow:.09em .09em 0 var(--cor2)}

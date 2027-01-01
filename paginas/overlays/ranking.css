@@ -54,3 +54,5 @@ li{position:relative;display:flex;align-items:center;gap:18px;height:88px;font-s
 .f-medalhas.f-podiolivre .unid{position:absolute;display:none}
 .f-medalhas.f-podiolivre .tit{text-align:center}
 .e-estadio.f-podiolivre .tit::after{margin-inline:auto}
+/* sem a caixa, o "Novo primeiro lugar" também herdava contorno escuro em letra escura */
+.semcx:not(.e-limpo) .tomou :is(small,b){color:#fff!important;-webkit-text-fill-color:#fff;-webkit-text-stroke:min(.14em,9px) #0c0d12!important;paint-order:stroke fill;text-shadow:0 3px 8px #000a!important;opacity:1}

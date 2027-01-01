@@ -20,7 +20,9 @@ use tokio::sync::mpsc::Sender;
 use crate::falas::Jeito;
 use crate::nucleo::Comando;
 use crate::voz::Instalada;
-use crate::vozmotor::{self, BIBLIOTECA, Falha, MOTOR, Motor};
+use crate::vozmotor::{
+    self, BIBLIOTECA, CANORA, CANORA_MODELO, CANORA_SIMBOLOS, CANORA_VOZES, Falha, MOTOR, Motor,
+};
 
 /// Um pouco menos do que a fila espera por uma fala.
 const DEMORA: Duration = Duration::from_secs(12);
@@ -33,8 +35,15 @@ const PROGRAMA: &str = "sherpa-onnx-offline-tts.exe";
 const PRONTA: &str = "supertonic-3";
 /// As sintetizadas.
 const LEVES: &str = "leves-1";
+/// A Beatriz e o Rafael: `CANORA` sem a barra.
+const NATURAIS: &str = "canora-1";
 const BAIXANDO: &str = "baixando";
 const MAX_LETRAS: usize = 400;
+/// Quantas vezes as de IA refinam a fala: caprichada ou rápida.
+const CAPRICHADA: i32 = 12;
+const RAPIDA: i32 = 5;
+/// Acima disto a fala caprichada passaria do prazo num PC mais fraco.
+const COMPRIDA: usize = 200;
 /// O maior silêncio entre duas frases, em pedaços de 10 ms. O modelo deixa até
 /// dois segundos, e a fila do chat não espera.
 const SILENCIO: usize = 25;
@@ -54,6 +63,9 @@ const VOZES: [(&str, &str, u32); 10] = [
     ("IA Leo", "m", 8),
     ("IA Davi", "m", 9),
 ];
+
+/// Nome, gênero e número de cada voz no modelo delas.
+const DA_CANORA: [(&str, &str, u32); 2] = [("IA Beatriz", "f", 0), ("IA Rafael", "m", 1)];
 
 /// Nome, gênero, arquivo do modelo e quanto o tom sobe.
 const SINTETICAS: [(&str, &str, &str, f64); 4] = [
@@ -80,6 +92,8 @@ enum Dentro {
     Leve(&'static str),
     /// Um `.zip` de que só interessam estes arquivos.
     Arquivos(&'static [&'static str]),
+    /// O próprio arquivo, que fica com este nome.
+    Como(&'static str),
 }
 
 const DO_MOTOR: Pacote = Pacote {
@@ -132,6 +146,47 @@ const DAS_IA: [Pacote; 2] = [
     },
 ];
 
+const DA_BEATRIZ: [Pacote; 4] = [
+    canora(
+        "https://huggingface.co/empiriolabsai/canora-portuguese/resolve/31b9c7c904c196c84c530df7d3211e64dc8cd4b4/onnx/model.onnx",
+        "b0c55f6b4125b551159bc13b6d27a31750f670392dacf0c7e829b1a7b304d1c7",
+        325_500_111,
+        CANORA_MODELO,
+    ),
+    canora(
+        "https://huggingface.co/empiriolabsai/canora-portuguese/resolve/31b9c7c904c196c84c530df7d3211e64dc8cd4b4/voices/beatriz.bin",
+        "2de1d337b1c2083ce6f2968f25899b87e2f3befd7c13046d47b4b1fd23c6e783",
+        BYTES_DO_ESTILO as u64,
+        "beatriz.bin",
+    ),
+    canora(
+        "https://huggingface.co/empiriolabsai/canora-portuguese/resolve/31b9c7c904c196c84c530df7d3211e64dc8cd4b4/voices/rafael.bin",
+        "124e865dee641d8887094fe7ecc1c043e0ee8b38341290a3bb12329902a61a23",
+        BYTES_DO_ESTILO as u64,
+        "rafael.bin",
+    ),
+    canora(
+        "https://huggingface.co/empiriolabsai/canora-portuguese/resolve/31b9c7c904c196c84c530df7d3211e64dc8cd4b4/tokenizer.json",
+        "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
+        3_497,
+        "tokenizer.json",
+    ),
+];
+
+const fn canora(endereco: &'static str, sha256: &'static str, bytes: u64, nome: &'static str) -> Pacote {
+    Pacote {
+        endereco,
+        sha256,
+        bytes,
+        para: NATURAIS,
+        dentro: Dentro::Como(nome),
+    }
+}
+
+/// Cada voz dela traz 510 estilos, um por tamanho de fala, de 256 números.
+const UM_ESTILO: usize = 256 * 4;
+const BYTES_DO_ESTILO: usize = 510 * UM_ESTILO;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Estado {
@@ -160,10 +215,12 @@ pub enum Parte {
     Leves,
     /// Só a biblioteca, para quem baixou as de IA antes de ela existir.
     Rapida,
+    /// A Beatriz e o Rafael.
+    Naturais,
 }
 
 impl Parte {
-    pub const TODAS: [Self; 3] = [Self::Ia, Self::Leves, Self::Rapida];
+    pub const TODAS: [Self; 4] = [Self::Ia, Self::Leves, Self::Rapida, Self::Naturais];
 
     /// Do nome da ação: `voz_ia_leves_baixar` pede as leves.
     pub fn da_acao(nome: &str) -> (Self, &str) {
@@ -171,6 +228,8 @@ impl Parte {
             (Self::Leves, oque)
         } else if let Some(oque) = nome.strip_prefix("rapida_") {
             (Self::Rapida, oque)
+        } else if let Some(oque) = nome.strip_prefix("naturais_") {
+            (Self::Naturais, oque)
         } else {
             (Self::Ia, nome)
         }
@@ -181,6 +240,7 @@ impl Parte {
             Self::Ia => &DAS_IA,
             Self::Leves => &DAS_LEVES,
             Self::Rapida => &[],
+            Self::Naturais => &DA_BEATRIZ,
         }
     }
 }
@@ -192,6 +252,7 @@ pub struct Situacoes {
     pub ia: Situacao,
     pub leves: Situacao,
     pub rapida: Situacao,
+    pub naturais: Situacao,
 }
 
 impl Situacoes {
@@ -200,6 +261,7 @@ impl Situacoes {
             Parte::Ia => &mut self.ia,
             Parte::Leves => &mut self.leves,
             Parte::Rapida => &mut self.rapida,
+            Parte::Naturais => &mut self.naturais,
         }
     }
 }
@@ -221,6 +283,8 @@ pub struct Ia {
     motor: Arc<Motor>,
     /// As de IA não abriram por ele neste PC: até o app reabrir, só o programa.
     so_programa: Arc<AtomicBool>,
+    /// A pessoa prefere começar a falar antes a falar melhor.
+    apressada: Arc<AtomicBool>,
 }
 
 impl Ia {
@@ -235,6 +299,21 @@ impl Ia {
             pasta: Arc::new(pasta),
             motor: Arc::default(),
             so_programa: Arc::default(),
+            apressada: Arc::default(),
+        }
+    }
+
+    pub fn caprichar(&self, sim: bool) {
+        self.apressada.store(!sim, Ordering::Relaxed);
+    }
+
+    fn passos(&self, texto: &str) -> i32 {
+        if self.apressada.load(Ordering::Relaxed) {
+            RAPIDA
+        } else if texto.chars().count() > COMPRIDA {
+            (CAPRICHADA + RAPIDA) / 2
+        } else {
+            CAPRICHADA
         }
     }
 
@@ -248,6 +327,10 @@ impl Ia {
 
     fn tem_leves(&self) -> bool {
         self.pasta.join(LEVES).is_dir() && self.tem_motor()
+    }
+
+    fn tem_naturais(&self) -> bool {
+        self.pasta.join(NATURAIS).is_dir() && self.tem_motor()
     }
 
     /// O que falta descer: a biblioteca vem junto com o primeiro que a usa.
@@ -276,12 +359,13 @@ impl Ia {
             Parte::Ia => self.pronta().is_dir(),
             Parte::Leves => self.tem_leves(),
             Parte::Rapida => self.tem_motor(),
+            Parte::Naturais => self.tem_naturais(),
         };
         self.com(parte, if pronta { Estado::Pronta } else { Estado::Falta })
     }
 
     pub fn tem(&self, voz: &str) -> bool {
-        VOZES.iter().any(|v| v.0 == voz) || SINTETICAS.iter().any(|v| v.0 == voz)
+        VOZES.iter().chain(&DA_CANORA).any(|v| v.0 == voz) || SINTETICAS.iter().any(|v| v.0 == voz)
     }
 
     pub fn vozes(&self) -> Vec<Instalada> {
@@ -295,6 +379,9 @@ impl Ia {
         let mut vozes = Vec::new();
         if self.pronta().is_dir() {
             vozes.extend(VOZES.iter().map(|v| uma(v.0, v.1)));
+        }
+        if self.tem_naturais() {
+            vozes.extend(DA_CANORA.iter().map(|v| uma(v.0, v.1)));
         }
         if self.tem_leves() {
             vozes.extend(SINTETICAS.iter().map(|v| uma(v.0, v.1)));
@@ -314,10 +401,11 @@ impl Ia {
         match parte {
             Parte::Ia => apagar(self.pronta())?,
             Parte::Leves => apagar(self.pasta.join(LEVES))?,
+            Parte::Naturais => apagar(self.pasta.join(NATURAIS))?,
             Parte::Rapida => {}
         }
         // A biblioteca vai junto com a última que a usa.
-        if self.pronta().is_dir() || self.pasta.join(LEVES).is_dir() {
+        if [PRONTA, LEVES, NATURAIS].iter().any(|p| self.pasta.join(p).is_dir()) {
             return Ok(());
         }
         apagar(self.pasta.join(MOTOR))?;
@@ -346,7 +434,8 @@ impl Ia {
     }
 
     async fn buscar(&self, parte: Parte, comandos: &Sender<Comando>) -> Result<(), String> {
-        let sem_lugar = |_| "não consegui gravar no disco: veja se há 400 MB livres".to_owned();
+        let livres = if parte == Parte::Naturais { 500 } else { 400 };
+        let sem_lugar = move |_| format!("não consegui gravar no disco: veja se há {livres} MB livres");
         let pasta = self.baixando(parte);
         let _ = fs::remove_dir_all(&pasta);
         fs::create_dir_all(&pasta).map_err(sem_lugar)?;
@@ -403,11 +492,17 @@ impl Ia {
                         abrir_zip(&arquivo, dentro, &nova)?;
                     }
                 }
+                Dentro::Como(nome) => {
+                    fs::rename(&arquivo, nova.join(nome))?;
+                }
             }
-            fs::remove_file(arquivo)?;
+            let _ = fs::remove_file(arquivo);
             if !destinos.contains(&p.para) {
                 destinos.push(p.para);
             }
+        }
+        if destinos.contains(&NATURAIS) {
+            montar_canora(&pasta.join(NATURAIS))?;
         }
         self.so_programa.store(false, Ordering::Relaxed);
         // O motor antes: é ele que diz que as leves funcionam.
@@ -460,7 +555,10 @@ impl Ia {
         demora: Duration,
     ) -> Result<Vec<u8>, String> {
         let leve = SINTETICAS.iter().find(|v| v.0 == voz);
-        let voz = VOZES.iter().find(|v| v.0 == voz).map_or(0, |v| v.2);
+        let natural = DA_CANORA.iter().find(|v| v.0 == voz);
+        // Estas não têm outro programa de reserva.
+        let so_motor = leve.is_some() || natural.is_some();
+        let voz = natural.or_else(|| VOZES.iter().find(|v| v.0 == voz)).map_or(0, |v| v.2);
         let texto = seguro(texto);
         if texto.is_empty() {
             return Err("não há o que falar".into());
@@ -468,25 +566,31 @@ impl Ia {
         // O tom vem de tocar o áudio mais rápido, e a fala compensa.
         let tom = 2_f64.powf((jeito.tom.clamp(0.0, 2.0) - 1.0) * 0.6) * leve.map_or(1.0, |v| v.3);
         let velocidade = (jeito.velocidade.clamp(0.5, 3.0) / tom).clamp(0.4, 3.5);
+        let passos = self.passos(&texto);
         let mut audio = Err(Falha::NaoAbre);
-        if self.tem_motor() && (leve.is_some() || !self.so_programa.load(Ordering::Relaxed)) {
-            let modelo = leve.map_or_else(|| format!("{PRONTA}/"), |v| format!("{LEVES}/{}", v.2));
+        if self.tem_motor() && (so_motor || !self.so_programa.load(Ordering::Relaxed)) {
+            let modelo = match leve {
+                Some(v) => format!("{LEVES}/{}", v.2),
+                None if natural.is_some() => CANORA.to_owned(),
+                None => format!("{PRONTA}/"),
+            };
             let pedido = vozmotor::Pedido {
                 modelo,
                 texto: texto.clone(),
-                voz: if leve.is_some() { 0 } else { voz as i32 },
+                voz: voz as i32,
                 velocidade: velocidade as f32,
+                passos,
             };
             audio = self.motor.pedir(&self.pasta, &pedido, demora, discreto);
-            if leve.is_none() && matches!(audio, Err(Falha::NaoAbre)) {
+            if !so_motor && matches!(audio, Err(Falha::NaoAbre)) {
                 self.so_programa.store(true, Ordering::Relaxed);
             }
         }
         let mut audio = match audio {
             Ok(audio) => audio,
             Err(Falha::Demorou) => return Err("a voz demorou demais".into()),
-            Err(Falha::NaoAbre) if leve.is_some() => return Err("a voz sintetizada não abriu".into()),
-            Err(Falha::NaoAbre) => self.pelo_programa(&texto, voz, velocidade, demora)?,
+            Err(Falha::NaoAbre) if so_motor => return Err("a voz não abriu".into()),
+            Err(Falha::NaoAbre) => self.pelo_programa(&texto, voz, velocidade, passos, demora)?,
         };
         if audio.len() <= 44 {
             return Err("a voz de IA não respondeu".into());
@@ -497,7 +601,14 @@ impl Ia {
     }
 
     /// Abre o programa pronto, que carrega o modelo de novo a cada fala.
-    fn pelo_programa(&self, texto: &str, voz: u32, velocidade: f64, demora: Duration) -> Result<Vec<u8>, String> {
+    fn pelo_programa(
+        &self,
+        texto: &str,
+        voz: u32,
+        velocidade: f64,
+        passos: i32,
+        demora: Duration,
+    ) -> Result<Vec<u8>, String> {
         static VEZ: AtomicU64 = AtomicU64::new(0);
         let pasta = self.pronta();
         let saida = format!("fala-{}.wav", VEZ.fetch_add(1, Ordering::Relaxed));
@@ -516,8 +627,8 @@ impl Ia {
                 "--supertonic-voice-style=voice.bin",
                 "--lang=pt",
                 "--num-threads=2",
-                "--num-steps=5",
             ])
+            .arg(format!("--num-steps={passos}"))
             .arg(format!("--sid={voz}"))
             .arg(format!("--speed={velocidade:.2}"))
             .arg(format!("--output-filename={saida}"))
@@ -640,6 +751,55 @@ fn abrir_tar(arquivo: &Path, para: &Path, leve: Option<&str>) -> std::io::Result
     Ok(())
 }
 
+/// Deixa a Canora como a biblioteca lê um Kokoro: o modelo com a ficha dele,
+/// as duas vozes num arquivo só e a lista de símbolos.
+fn montar_canora(pasta: &Path) -> std::io::Result<()> {
+    let errado = || std::io::Error::from(std::io::ErrorKind::InvalidData);
+    let mut modelo = fs::OpenOptions::new().append(true).open(pasta.join(CANORA_MODELO))?;
+    modelo.write_all(&ficha(&[
+        ("model_type", "kokoro"),
+        ("sample_rate", "24000"),
+        ("n_speakers", "2"),
+        ("style_dim", "510,1,256"),
+        ("version", "2"),
+        ("voice", "pt-br"),
+    ]))?;
+    let mut vozes = Vec::with_capacity(2 * BYTES_DO_ESTILO);
+    for nome in ["beatriz.bin", "rafael.bin"] {
+        let estilos = fs::read(pasta.join(nome))?;
+        if estilos.len() != BYTES_DO_ESTILO {
+            return Err(errado());
+        }
+        // Para uma fala de n símbolos ela usa o estilo n - 1, e a biblioteca
+        // pega o n: um a mais no começo acerta os dois.
+        vozes.extend(&estilos[..UM_ESTILO]);
+        vozes.extend(&estilos[..BYTES_DO_ESTILO - UM_ESTILO]);
+        fs::remove_file(pasta.join(nome))?;
+    }
+    fs::write(pasta.join(CANORA_VOZES), vozes)?;
+    let lido: serde_json::Value = serde_json::from_slice(&fs::read(pasta.join("tokenizer.json"))?)?;
+    let tabela = lido["model"]["vocab"].as_object().ok_or_else(errado)?;
+    let simbolos: String = tabela.iter().map(|(s, n)| format!("{s} {n}\n")).collect();
+    fs::write(pasta.join(CANORA_SIMBOLOS), simbolos)?;
+    fs::remove_file(pasta.join("tokenizer.json"))
+}
+
+/// Os `metadata_props` de um ONNX, campo 14 em protobuf: escritos depois do
+/// fim do arquivo, valem como se sempre estivessem nele.
+fn ficha(pares: &[(&str, &str)]) -> Vec<u8> {
+    let campo = |numero: u8, dentro: &[u8]| {
+        debug_assert!(dentro.len() < 128);
+        let mut campo = vec![numero << 3 | 2, dentro.len() as u8];
+        campo.extend(dentro);
+        campo
+    };
+    let par = |(nome, valor): &(&str, &str)| {
+        let dentro = [campo(1, nome.as_bytes()), campo(2, valor.as_bytes())].concat();
+        campo(14, &dentro)
+    };
+    pares.iter().flat_map(par).collect()
+}
+
 fn abrir_zip(arquivo: &Path, dentro: &str, para: &Path) -> std::io::Result<()> {
     let mut pacote = zip::ZipArchive::new(BufReader::new(File::open(arquivo)?))?;
     let mut item = pacote.by_name(dentro)?;
@@ -747,6 +907,37 @@ mod testes {
     }
 
     #[test]
+    fn canora_fica_como_a_biblioteca_le() {
+        assert_eq!(CANORA.trim_end_matches('/'), NATURAIS);
+        assert_eq!(ficha(&[("a", "bc")]), b"\x72\x07\x0a\x01a\x12\x02bc");
+        let pasta = std::env::temp_dir().join(format!("canora-{}", std::process::id()));
+        fs::create_dir_all(&pasta).unwrap();
+        fs::write(pasta.join(CANORA_MODELO), "onnx").unwrap();
+        for (nome, marca) in [("beatriz.bin", 1), ("rafael.bin", 2)] {
+            let mut estilos = vec![0_u8; BYTES_DO_ESTILO];
+            (estilos[0], estilos[UM_ESTILO]) = (marca, marca + 10);
+            fs::write(pasta.join(nome), estilos).unwrap();
+        }
+        fs::write(pasta.join("tokenizer.json"), r#"{"model":{"vocab":{" ":16,"ɐ":70}}}"#).unwrap();
+        montar_canora(&pasta).unwrap();
+        let vozes = fs::read(pasta.join(CANORA_VOZES)).unwrap();
+        assert_eq!(vozes.len(), 2 * BYTES_DO_ESTILO);
+        let estilo = |voz: usize, n: usize| vozes[voz * BYTES_DO_ESTILO + n * UM_ESTILO];
+        assert_eq!([estilo(0, 1), estilo(0, 2), estilo(1, 1), estilo(1, 2)], [1, 11, 2, 12]);
+        assert_eq!(fs::read_to_string(pasta.join(CANORA_SIMBOLOS)).unwrap(), "  16\nɐ 70\n");
+        assert_eq!(fs::read_dir(&pasta).unwrap().count(), 3);
+        fs::remove_dir_all(pasta).unwrap();
+    }
+
+    #[test]
+    fn capricha_menos_na_fala_comprida() {
+        let ia = Ia::nova(std::env::temp_dir().join("nao-existe"));
+        assert_eq!((ia.passos("oi"), ia.passos(&"a".repeat(300))), (12, 8));
+        ia.caprichar(false);
+        assert_eq!(ia.passos("oi"), 5);
+    }
+
+    #[test]
     fn so_ha_vozes_depois_de_baixar() {
         let pasta = std::env::temp_dir().join(format!("voz-ia-{}", std::process::id()));
         let ia = Ia::nova(pasta.clone());
@@ -766,6 +957,10 @@ mod testes {
         assert_eq!(ia.situacao(Parte::Rapida).total, 0);
         ia.apagar(Parte::Ia).unwrap();
         assert_eq!((estado(Parte::Leves), ia.vozes().len()), (Estado::Pronta, 4));
+        fs::create_dir_all(pasta.join(NATURAIS)).unwrap();
+        assert_eq!((estado(Parte::Naturais), ia.vozes().len()), (Estado::Pronta, 6));
+        ia.apagar(Parte::Naturais).unwrap();
+        assert_eq!((estado(Parte::Naturais), ia.vozes().len()), (Estado::Falta, 4));
         ia.apagar(Parte::Leves).unwrap();
         ia.apagar(Parte::Leves).unwrap();
         assert!(!pasta.exists());

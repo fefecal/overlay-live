@@ -16,6 +16,7 @@
 ## Vozes de IA, que não vêm no app
 Só descem quando a pessoa toca em Baixar, direto dos endereços dos autores, e rodam como um programa separado:
 - Modelo [Supertonic 3](https://github.com/supertone-inc/supertonic), da Supertone: código MIT, modelo OpenRAIL-M, que proíbe usos como enganar, assediar ou se passar por alguém.
+- Modelo [Canora Portuguese](https://huggingface.co/empiriolabsai/canora-portuguese), da EmpirioLabs.ai LLC (Apache-2.0), versão modificada do [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), de hexgrad (Apache-2.0): vozes Beatriz e Rafael. O app acrescenta ao arquivo os dados que a biblioteca pede.
 - Programa [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 (Apache-2.0), que leva junto partes de outros projetos, e [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 
 O funcionamento do [Hype](https://github.com/KelboLive/hype) (MIT) e do [LiveTok](https://github.com/nightkronzz/LiveTok-TikTok-Live) (AGPL-3.0) foi estudado para decidir as funções.

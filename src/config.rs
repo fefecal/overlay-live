@@ -1356,6 +1356,8 @@ pub struct Voz {
     pub risada: Risada,
     /// "(sussurro)" e parecidos mudam o jeito, nas vozes que obedecem.
     pub jeitos: bool,
+    /// As de IA falam melhor e demoram um pouco mais para começar.
+    pub caprichada: bool,
     pub filtros: Filtros,
     pub bloqueio: Bloqueio,
     pub trocas: Vec<Troca>,
@@ -1384,6 +1386,7 @@ impl Default for Voz {
             sortear: false,
             risada: Risada::default(),
             jeitos: true,
+            caprichada: true,
             filtros: Filtros::default(),
             bloqueio: Bloqueio::default(),
             trocas: Vec::new(),

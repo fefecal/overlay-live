@@ -119,6 +119,7 @@ function provarPeca(id, p, v) {
   const por = (n, valor) => { x.nomes.add(n); Object.defineProperty(meu, n, { value: valor, configurable: true }); p.receber({ t: 'parte', n, v: valor }); };
   const volta = (ms = 12200) => { clearTimeout(x.volta); x.volta = setTimeout(() => { emProva.delete(id); for (const n of x.nomes) delete meu[n]; for (const n of x.nomes) p.receber({ t: 'parte', n, v: estado[n] }); }, ms); };
   if (v.mudo) { if (v.m?.t === 'alerta') v = { ...v, m: { ...v.m, v: { ...v.m.v, som: 'nenhum' } } }; else { clearTimeout(calados.get(id)); calados.set(id, setTimeout(() => calados.delete(id), DURA[tipoDe(id)] || 12200)); } }
+  if (v.mudo && !v.m && !v.quase && v.i === undefined) return; // só para calar: o teste vem por outro caminho
   if (v.m?.t === 'alerta') { // o da live, se houver, volta quando o teste acaba
     clearTimeout(x.alerta); const daLive = alerta && !alerta.teste && !alerta.saindo && alerta.tipo === 'presente'; /* um presente da live está na tela: o teste passa por cima e ele continua */
     p.receber({ t: daLive ? 'por_cima' : 'alerta', v: { ...v.m.v, teste: true } }); x.alerta = setTimeout(() => p.receber(daLive ? { t: 'por_cima', v: null } : { t: 'alerta', v: alerta }), Math.max(500, v.m.v.fim - Date.now())); return;

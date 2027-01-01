@@ -162,7 +162,7 @@ struct Nucleo {
     minecraft: mpsc::Sender<(config::Minecraft, Vec<String>, De)>,
     /// As vozes de IA descendo.
     /// As vozes que estão descendo, na ordem de `Parte::TODAS`.
-    baixando: [Option<AbortHandle>; 3],
+    baixando: [Option<AbortHandle>; vozia::Parte::TODAS.len()],
     live: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
     /// A voz de IA já foi aquecida para a live.
     aquecida: bool,
@@ -299,6 +299,7 @@ pub async fn rodar(
     n.registrar_atalhos();
     n.ligar_obs(false);
     n.ligar_voicemod(false);
+    n.voz.fora.ia.caprichar(n.motor.config.voz.caprichada);
     n.ligar_eleven();
     n.ligar_amazon(n.disco.conta_da_amazon());
     n.ligar_livepix(n.disco.conta_do_livepix());
@@ -589,6 +590,9 @@ impl Nucleo {
                 }
                 if secao == "voicemod" {
                     self.ligar_voicemod(!self.motor.voicemod_ligado());
+                }
+                if secao == "voz" {
+                    self.voz.fora.ia.caprichar(self.motor.config.voz.caprichada);
                 }
                 if secao == "elevenlabs" {
                     // Favoritar uma voz não pode derrubar a conta.
