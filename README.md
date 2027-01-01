@@ -227,4 +227,4 @@ cargo test
 
 ## Créditos
 
-Bibliotecas, sons, letras e vozes de terceiros, com as licenças, estão em [TERCEIROS.md](TERCEIROS.md).
+Bibliotecas, sons, letras e vozes de terceiros, com as licenças, estão em [TERCEIROS.md](TERCEIROS.md) e em [LICENCAS-BIBLIOTECAS.txt](LICENCAS-BIBLIOTECAS.txt).

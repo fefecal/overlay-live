@@ -26,6 +26,7 @@ Nenhum código, texto ou arte deles foi copiado.
 Nomes, ids, preços em moedas e endereços das imagens em `src/presentes.json` vêm do catálogo do Hype (KelboLive/hype, licença MIT, commit 0af6fd2), que cita `antiops/tiktok-trending-data` como origem. As imagens não vão no app: são carregadas do endereço do próprio TikTok.
 
 ## Textos das licenças
+O texto da licença de cada biblioteca Rust, dos ícones e das letras está em `LICENCAS-BIBLIOTECAS.txt`, que vai junto no zip.
 
 ### Planck.js e Box2D
 
