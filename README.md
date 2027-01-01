@@ -70,21 +70,21 @@ No **Confronto**, duas pessoas ou dois times se enfrentam com o relógio corrend
   <tr>
     <td width="50%" valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/galeria-escuro.webp"><img src="docs/galeria-claro.webp" alt="Galeria de overlays" width="100%"></picture>
-      <b>Galeria.</b> Mais de 50 tipos de overlay. Escolha o estilo, personalize e copie o link.
+      <br><b>Galeria.</b> Mais de 50 tipos de overlay. Escolha o estilo, personalize e copie o link.
     </td>
     <td width="50%" valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/tela-escuro.webp"><img src="docs/tela-claro.webp" alt="Minha tela, com os overlays posicionados" width="100%"></picture>
-      <b>Minha tela.</b> Arraste cada overlay para o lugar, em pé ou deitada. Tudo sai num link só.
+      <br><b>Minha tela.</b> Arraste cada overlay para o lugar, em pé ou deitada. Tudo sai num link só.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/alertas-escuro.webp"><img src="docs/alertas-claro.webp" alt="Alertas por valor do presente" width="100%"></picture>
-      <b>Alertas.</b> Animação e som por valor, por presente, por combo e por marco, com teste na hora.
+      <br><b>Alertas.</b> Animação e som por valor, por presente, por combo e por marco, com teste na hora.
     </td>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/sons-escuro.webp"><img src="docs/sons-claro.webp" alt="Mesa de som com botões coloridos" width="100%"></picture>
-      <b>Sons.</b> Uma mesa com atalhos de teclado, biblioteca pronta e os seus próprios arquivos.
+      <br><b>Sons.</b> Uma mesa com atalhos de teclado, biblioteca pronta e os seus próprios arquivos.
     </td>
   </tr>
 </table>
@@ -124,7 +124,7 @@ Estádio, Filete, Aurora, Neon, Gala, Impacto, Fliperama, Cordel, Magma, Hologr�
 
 ## O que dá para fazer
 
-| | |
+| Área | O que você faz |
 |---|---|
 | 🎯 **Metas e rankings** | Metas de moedas, curtidas, seguidores e presentes, com festa ao bater. Rankings por período e clube de fãs |
 | 🎡 **Dinâmicas** | Roleta, batalhas, enquetes, maratona com relógio, leilão e pote de presentes com física |
