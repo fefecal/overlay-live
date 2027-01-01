@@ -137,6 +137,8 @@ fn endereco(texto: &str, abre: AbreMusica) -> String {
     match abre {
         AbreMusica::Spotify => format!("spotify:search:{busca}"),
         AbreMusica::Youtube => format!("https://www.youtube.com/results?search_query={busca}"),
+        AbreMusica::Apple => format!("https://music.apple.com/br/search?term={busca}"),
+        AbreMusica::Amazon => format!("https://music.amazon.com.br/search/{busca}"),
     }
 }
 
@@ -380,6 +382,8 @@ impl Motor {
     fn servico(&self, texto: &str) -> Option<Servico> {
         let contas = &self.config.contas;
         match self.config.musica.abre {
+            // Nenhum dos dois deixa um app de fora pôr música na fila.
+            AbreMusica::Apple | AbreMusica::Amazon => None,
             AbreMusica::Spotify if contas.spotify.renova.is_empty() => None,
             AbreMusica::Spotify => Some(Servico::Spotify {
                 cliente: contas.spotify.cliente.clone(),
@@ -580,21 +584,28 @@ impl Motor {
         Ok(())
     }
 
-    /// O que o Windows diz que está tocando, em qualquer programa.
+    /// O que o Windows diz que está tocando. Vídeo de navegador só conta se for uma
+    /// música que alguém pediu.
     pub fn musica_mudou(&mut self, nova: Option<musica::Situacao>) {
         let toca = self.toca();
+        let nome = |s: &musica::Situacao| format!("{} {}", s.titulo, s.artista);
+        let combina = |p: &PedidoDeMusica, musica: &str| match &p.achada {
+            Some(a) => parecido(&format!("{} {}", a.titulo, a.artista), musica) >= 0.6,
+            None => parecido(&p.texto, musica) >= 0.6,
+        };
+        let nova = nova.filter(|n| {
+            let musica = nome(n);
+            let pedida = || toca.pedidos.iter().any(|p| p.aprovado && combina(p, &musica));
+            let ja_era = || toca.tocando.as_ref().is_some_and(|t| nome(t) == musica);
+            !n.video || ja_era() || pedida()
+        });
         if toca.tocando == nova {
             return;
         }
-        let nome = |s: &musica::Situacao| format!("{} {}", s.titulo, s.artista);
         let antes = toca.tocando.as_ref().map(nome);
         let agora = nova.as_ref().map(nome);
         if antes != agora {
             toca.pediu = None;
-            let combina = |p: &PedidoDeMusica, musica: &str| match &p.achada {
-                Some(a) => parecido(&format!("{} {}", a.titulo, a.artista), musica) >= 0.6,
-                None => parecido(&p.texto, musica) >= 0.6,
-            };
             let pedidos = &mut toca.pedidos;
             let pedida = agora.and_then(|musica| {
                 pedidos

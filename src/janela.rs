@@ -1008,7 +1008,8 @@ pub fn painel() {
         ))
         .with_background_color((28, 18, 20, 255))
         .with_additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,Translate \
+            // A última tira o painel dos controles de mídia: som dele não é música.
+            "--disable-features=msWebOOUI,msPdfOOUI,Translate,HardwareMediaKeyHandling \
              --autoplay-policy=no-user-gesture-required",
         )
         .with_navigation_handler(|url| url.starts_with(&format!("http://127.0.0.1:{PORTA}/")))

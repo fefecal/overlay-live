@@ -1,5 +1,5 @@
-//! O que está tocando em qualquer programa, pelos controles de mídia do Windows.
-//! Não pede conta nem chave: é o mesmo que aparece no volume do Windows 11.
+//! A música que está tocando, pelos controles de mídia do Windows. Não pede conta
+//! nem chave: é o mesmo que aparece no volume do Windows 11.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
@@ -22,8 +22,10 @@ static CAPA: Mutex<(u64, Bytes)> = Mutex::new((0, Bytes::new()));
 pub struct Situacao {
     pub titulo: String,
     pub artista: String,
-    /// Como `Spotify` ou `chrome`.
+    /// Como `Spotify` ou `navegador`.
     pub programa: String,
+    /// Veio de um navegador e não diz de que álbum é: só vale se alguém pediu.
+    pub video: bool,
     pub tocando: bool,
     pub pausa: bool,
     pub proxima: bool,
@@ -34,6 +36,58 @@ pub struct Situacao {
     pub posicao: u32,
     /// Hora em que a música estava em `posicao`.
     pub lida: u64,
+}
+
+/// Quem toca música, pelo nome que o Windows dá ao programa. `true` é navegador,
+/// onde também passa vídeo. O resto, como o OBS e o próprio painel, não conta.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn programa(id: &str) -> Option<(&'static str, bool)> {
+    // O YouTube Music instalado pelo navegador vem antes do navegador.
+    const PROGRAMAS: [(&str, &[&str]); 4] = [
+        (
+            "YouTube Music",
+            &[
+                "music.youtube",
+                "youtube music",
+                "youtube-music",
+                "youtubemusic",
+                "ytmdesktop",
+                "cinhimbnkkaeohfgghhklpknlkffjgod",
+            ],
+        ),
+        ("Spotify", &["spotify"]),
+        ("Apple Music", &["applemusic", "apple music"]),
+        ("Amazon Music", &["amazonmusic", "amazon music"]),
+    ];
+    // O último é o nome do Firefox.
+    const NAVEGADORES: [&str; 8] = [
+        "chrome",
+        "msedge",
+        "firefox",
+        "brave",
+        "opera",
+        "vivaldi",
+        "thebrowsercompany",
+        "308046b0af4a39cb",
+    ];
+    let id = id.to_lowercase();
+    if id.contains("webview") {
+        return None;
+    }
+    let tem = |nomes: &[&str]| nomes.iter().any(|n| id.contains(n));
+    let achado = PROGRAMAS.iter().find(|(_, nomes)| tem(nomes));
+    achado
+        .map(|(nome, _)| (*nome, false))
+        .or_else(|| tem(&NAVEGADORES).then_some(("navegador", true)))
+}
+
+/// O Apple Music manda o álbum junto do artista, depois de um travessão.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn so_o_artista<'a>(programa: &str, artista: &'a str) -> &'a str {
+    match artista.split_once(" \u{2014} ") {
+        Some((so, _)) if programa == "Apple Music" => so,
+        _ => artista,
+    }
 }
 
 impl Situacao {
@@ -172,6 +226,7 @@ fn olhar(comandos: &tokio::sync::mpsc::Sender<Comando>, chegando: &Receiver<Pedi
 /// Agora o controle é um só, e sem aviso a leitura é de tempos em tempos.
 #[cfg(windows)]
 mod sistema {
+    use std::cell::Cell;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::time::{Duration, Instant};
@@ -185,7 +240,7 @@ mod sistema {
     use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
     use windows::core::Result;
 
-    use super::{Pedido, Situacao, guardar_capa};
+    use super::{Pedido, Situacao, guardar_capa, programa, so_o_artista};
 
     const MAX_CAPA: u64 = 3_000_000;
     /// Para o caso de um programa não avisar.
@@ -211,15 +266,25 @@ mod sistema {
     /// Um programa com som, e os avisos que ele dá.
     struct Programa {
         sessao: Sessao,
-        nome: String,
+        nome: &'static str,
+        navegador: bool,
+        /// O que o navegador mostra pode ter mudado desde a última olhada.
+        mudou: Arc<AtomicBool>,
+        video: Cell<bool>,
         fichas: [Option<i64>; 3],
     }
 
     impl Programa {
-        fn novo(sessao: Sessao, avisos: &Arc<Avisos>) -> Result<Self> {
-            let nome = programa(&sessao.SourceAppUserModelId()?.to_string());
+        fn novo(sessao: Sessao, avisos: &Arc<Avisos>) -> Result<Option<Self>> {
+            let id = sessao.SourceAppUserModelId()?.to_string();
+            let Some((nome, navegador)) = programa(&id) else {
+                return Ok(None);
+            };
+            let mudou = Arc::new(AtomicBool::new(true));
+            let outro = mudou.clone();
             let (a, b, c) = (avisos.clone(), avisos.clone(), avisos.clone());
             let midia = sessao.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
+                outro.store(true, Relaxed);
                 a.midia.store(true, Relaxed);
                 a.algo.store(true, Relaxed);
                 Ok(())
@@ -233,11 +298,25 @@ mod sistema {
                 Ok(())
             }));
             let fichas = [midia.ok(), toque.ok(), tempo.ok()];
-            Ok(Self {
+            Ok(Some(Self {
                 sessao,
                 nome,
+                navegador,
+                mudou,
+                video: Cell::new(navegador),
                 fichas,
-            })
+            }))
+        }
+
+        /// O Windows não diz o site. Os de música, como o YouTube Music, mandam o
+        /// álbum; um vídeo comum do YouTube, não.
+        fn video(&self) -> bool {
+            if self.navegador && self.mudou.swap(false, Relaxed) {
+                let midia = self.sessao.TryGetMediaPropertiesAsync();
+                let album = midia.and_then(|m| m.join()).and_then(|m| m.AlbumTitle());
+                self.video.set(!album.is_ok_and(|a| !a.is_empty()));
+            }
+            self.video.get()
         }
 
         fn tocando(&self) -> bool {
@@ -291,26 +370,26 @@ mod sistema {
             // Um por um: o iterador do crate derruba o app quando a chamada falha.
             for i in 0..todas.Size()? {
                 let novo = todas.GetAt(i).and_then(|s| Programa::novo(s, avisos));
-                self.programas.extend(novo);
+                self.programas.extend(novo.ok().flatten());
             }
             // Sem programa nenhum, o Windows responde com erro.
             let principal = self.gerente.GetCurrentSession();
             let principal = principal.and_then(|s| s.SourceAppUserModelId());
-            let nome = principal.map(|n| programa(&n.to_string())).ok();
-            self.principal = nome.and_then(|n| self.programas.iter().position(|p| p.nome == n));
+            let nome = principal.ok().and_then(|n| programa(&n.to_string()));
+            self.principal = nome.and_then(|n| self.programas.iter().position(|p| p.nome == n.0));
             Ok(())
         }
 
-        /// O principal pode ser um vídeo parado. Quem está tocando vem antes, e
-        /// depois o que já se mostrava.
+        /// Música vem antes de vídeo, e quem está tocando antes de quem parou.
+        /// Depois vale o que já se mostrava, e por fim o principal do Windows.
         fn escolher(&self, antes: Option<&Situacao>) -> Option<&Programa> {
-            let mesma = |p: &&Programa| antes.is_some_and(|a| a.programa == p.nome);
-            let soando = || self.programas.iter().filter(|p| p.tocando());
-            soando()
-                .find(mesma)
-                .or_else(|| soando().next())
-                .or_else(|| self.programas.iter().find(mesma))
-                .or_else(|| self.programas.get(self.principal?))
+            let mesma = |p: &Programa| antes.is_some_and(|a| a.programa == p.nome);
+            let ordem = |(i, p): &(usize, &Programa)| {
+                let principal = self.principal == Some(*i);
+                (p.video(), !p.tocando(), !mesma(p), !principal)
+            };
+            let todos = self.programas.iter().enumerate();
+            todos.min_by_key(ordem).map(|(_, p)| p)
         }
     }
 
@@ -393,7 +472,8 @@ mod sistema {
             let toque = p.sessao.GetPlaybackInfo()?;
             let controles = toque.Controls()?;
             let mut s = Situacao {
-                programa: p.nome.clone(),
+                programa: p.nome.to_owned(),
+                video: p.video(),
                 tocando: toque.PlaybackStatus()? == Estado::Playing,
                 pausa: controles.IsPlayPauseToggleEnabled()?,
                 proxima: controles.IsNextEnabled()?,
@@ -408,7 +488,9 @@ mod sistema {
             }
             // O nome e a capa custam mais que o resto: só quando podem ter mudado.
             let falta_capa = antes.is_some_and(|a| a.capa == 0) && self.vezes < VEZES_DA_CAPA;
-            let igual = antes.filter(|a| a.programa == s.programa && a.duracao == s.duracao);
+            let igual = antes.filter(|a| {
+                a.programa == s.programa && a.video == s.video && a.duracao == s.duracao
+            });
             let velha = self
                 .midia_lida
                 .is_none_or(|l| l.elapsed() >= MIDIA_SEM_AVISO);
@@ -423,7 +505,7 @@ mod sistema {
                     self.midia_lida = Some(Instant::now());
                     let midia = p.sessao.TryGetMediaPropertiesAsync()?.join()?;
                     s.titulo = midia.Title()?.to_string();
-                    s.artista = midia.Artist()?.to_string();
+                    s.artista = so_o_artista(p.nome, &midia.Artist()?.to_string()).to_owned();
                     if s.titulo.is_empty() {
                         return Ok(None);
                     }
@@ -479,16 +561,10 @@ mod sistema {
         leitor.ReadBytes(&mut bytes)?;
         Ok(bytes)
     }
-
-    /// `Spotify.exe` e `SpotifyAB.SpotifyMusic_zpd!Spotify` viram `Spotify`.
-    fn programa(id: &str) -> String {
-        let nome = id.rsplit(['!', '\\']).next().unwrap_or(id);
-        nome.trim_end_matches(".exe").to_owned()
-    }
 }
 
 /// Fora do Windows só os testes usam: `OVERLAY_LIVE_MUSICA_FALSA` é um arquivo
-/// com o título na primeira linha, o artista na segunda e `pausa` na terceira. O
+/// com o título na primeira linha, o artista na segunda e `pausa` ou `video` na terceira. O
 /// pedido escreve nele meio segundo depois, como um programa de verdade.
 #[cfg(not(windows))]
 mod sistema {
@@ -521,7 +597,8 @@ mod sistema {
             titulo,
             artista: linhas.next().unwrap_or_default(),
             programa: "Falso".into(),
-            tocando: linhas.next().as_deref() != Some("pausa"),
+            tocando: texto.lines().nth(2) != Some("pausa"),
+            video: texto.lines().nth(2) == Some("video"),
             pausa: true,
             proxima: true,
             ..Default::default()
@@ -550,6 +627,37 @@ mod sistema {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn so_programa_de_musica_conta() {
+        let casos = [
+            ("Spotify.exe", Some(("Spotify", false))),
+            ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", Some(("Spotify", false))),
+            ("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", Some(("Apple Music", false))),
+            (
+                "AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0!AmazonMobileLLC.AmazonMusic",
+                Some(("Amazon Music", false)),
+            ),
+            ("Amazon Music.exe", Some(("Amazon Music", false))),
+            (
+                "Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod",
+                Some(("YouTube Music", false)),
+            ),
+            ("Chrome", Some(("navegador", true))),
+            ("MSEdge", Some(("navegador", true))),
+            ("308046B0AF4A39CB", Some(("navegador", true))),
+            ("msedgewebview2.exe", None),
+            ("Overlay Live.exe", None),
+            ("obs64.exe", None),
+            ("VLC.exe", None),
+        ];
+        for (id, quem) in casos {
+            assert_eq!(programa(id), quem, "{id}");
+        }
+        let junto = "Ana \u{2014} Disco";
+        assert_eq!(so_o_artista("Apple Music", junto), "Ana");
+        assert_eq!(so_o_artista("Spotify", junto), junto);
+    }
 
     #[test]
     fn depois_do_pedido_espera_a_leitura_nova() {

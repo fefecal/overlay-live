@@ -2622,6 +2622,8 @@ pub enum AbreMusica {
     #[default]
     Spotify,
     Youtube,
+    Apple,
+    Amazon,
 }
 
 /// Som e preferências deste computador; não mudam com o perfil.

@@ -1624,6 +1624,31 @@ fn pedido_de_musica_entra_e_sai_quando_toca() {
 }
 
 #[test]
+fn video_do_navegador_so_conta_se_foi_pedido() {
+    let mut m = comunidade();
+    let video = |titulo: &str| {
+        Some(crate::musica::Situacao {
+            titulo: titulo.into(),
+            artista: "Canal".into(),
+            video: true,
+            ..Default::default()
+        })
+    };
+    m.musica_mudou(video("Gameplay de hoje"));
+    assert!(m.parte_musica()["agora"].is_null());
+    let d = json!({"texto": "Evidências Canal", "quem": "ana"});
+    m.acao("musica_pedir", &d, 0).unwrap();
+    let id = m.parte_musica()["fila"][0]["id"].clone();
+    let _ = m.acao("musica_aprovar", &json!({"id": id}), 1);
+    for _ in 0..2 {
+        m.musica_mudou(video("Evidências"));
+        assert_eq!(m.parte_musica()["agora"]["titulo"], "Evidências");
+    }
+    m.musica_mudou(video("Gameplay de hoje"));
+    assert!(m.parte_musica()["agora"].is_null());
+}
+
+#[test]
 fn pedido_com_presente_vale_um_por_presente() {
     let mut m = comunidade();
     m.config
