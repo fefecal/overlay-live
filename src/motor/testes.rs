@@ -776,7 +776,7 @@ fn botao_da_mesa_fala_e_toca_no_voicemod() {
     m.acao("mesa", &json!({"id": "v"}), 50).unwrap();
     assert!(
         m.saidas()
-            .contains(&Saida::Voicemod(Pedido::Som("buzina".into())))
+            .contains(&Saida::Voicemod(Pedido::Som("buzina".into(), true)))
     );
     m.config.voz.ligada = false;
     assert!(m.acao("mesa", &json!({"id": "f"}), 60).is_err());
@@ -2396,20 +2396,26 @@ fn voicemod_troca_a_voz_e_volta() {
     m.acao("voicemod_fazer", &bebe, 2_000).unwrap();
     let ida = [
         Pedido::Voz("robo".into()),
-        Pedido::Alternar,
+        Pedido::Efeito(true),
         Pedido::Voz("bebe".into()),
+        Pedido::Efeito(true),
     ];
     assert_eq!(pedidos(&mut m), ida);
     m.tique(6_500);
     assert!(pedidos(&mut m).is_empty());
-    // Volta para a de antes da primeira, com o efeito desligado de novo.
+    // Antes da primeira não havia efeito: desliga, sem pôr a voz "Clean".
     m.tique(7_000);
-    assert_eq!(
-        pedidos(&mut m),
-        [Pedido::Voz("nofx".into()), Pedido::Alternar]
-    );
+    assert_eq!(pedidos(&mut m), [Pedido::Efeito(false)]);
+    // Com uma voz já ligada, o presente devolve essa voz.
+    let fixa = json!({"fazer": "voz", "qual": "bebe"});
+    m.acao("voicemod_fazer", &fixa, 7_100).unwrap();
+    m.acao("voicemod_fazer", &robo, 7_200).unwrap();
+    pedidos(&mut m);
+    m.tique(12_300);
+    let volta = [Pedido::Voz("bebe".into()), Pedido::Efeito(true)];
+    assert_eq!(pedidos(&mut m), volta);
     let pro = json!({"fazer": "voz", "qual": "pro"});
-    let erro = m.acao("voicemod_fazer", &pro, 8_000).unwrap_err();
+    let erro = m.acao("voicemod_fazer", &pro, 13_000).unwrap_err();
     assert!(erro.contains("Pro"));
 }
 
@@ -2776,7 +2782,7 @@ fn alerta_com_som_do_voicemod_toca_la_uma_vez() {
     let regras = json!([{"id": "r", "nome": "r", "ligada": true, "gatilho": {"tipo": "presente"},
         "acoes": [{"tipo": "som", "som": "vm:buzina", "volume": 80}]}]);
     m.config.trocar("regras", regras).unwrap();
-    let pedido = Saida::Voicemod(Pedido::Som("buzina".into()));
+    let pedido = Saida::Voicemod(Pedido::Som("buzina".into(), true));
     // Fechado: segue sem som e sem erro.
     m.evento(presente("a", "Rose", 1, 1, true), 0);
     assert!(!m.saidas().contains(&pedido));
@@ -2818,8 +2824,8 @@ fn clicar_de_novo_na_voz_tira_o_efeito() {
     m.saidas();
     m.acao("voicemod_fazer", &clique, 10).unwrap();
     let saidas = m.saidas();
-    assert!(saidas.contains(&Saida::Voicemod(Pedido::Voz("nofx".into()))));
-    assert!(saidas.contains(&Saida::Voicemod(Pedido::Alternar)));
+    assert!(saidas.contains(&Saida::Voicemod(Pedido::Efeito(false))));
+    assert!(!saidas.iter().any(|s| matches!(s, Saida::Voicemod(Pedido::Voz(_)))));
     // E dá para pôr de volta.
     m.acao("voicemod_fazer", &clique, 20).unwrap();
     assert!(

@@ -4,16 +4,17 @@ import { imagemVm } from './mesa.js';
 import { utensilios } from './metas-tela.js';
 import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
 /* Página Voicemod: a conexão, a lista de sons e vozes e o caminho para usar cada um na live. */
-let vmTocando = '', vmSolta = 0;
+let vmTocando = '';
 export function criarVoicemodTela(k, { acoesTela }) {
   const { ic, botao, soIcone, avisar, cabeca } = k, { ligar } = utensilios(k), tenta = async (f, bom) => { try { await f(); if (bom) avisar(bom); } catch (e) { avisar(e?.message || 'Não deu certo. Tente de novo.'); } };
   function pagina() {
     const q = h('div.vm-pg'), vmSair = botao('Desconectar', 'fechar', () => Voicemod.gravar({ ligado: false }));
     let vmOnde = '*'; const vmBusca = h('input', { type: 'search', placeholder: 'Buscar som ou voz', 'aria-label': 'Buscar som ou voz', oninput: () => { if (vmBusca.value.trim()) vmOnde = '*'; pintarFichas(); } }), vmLista = h('div.vm-itens', { role: 'group', 'aria-label': 'Sons e vozes do Voicemod', tabIndex: -1 }), vmMesas = h('div.vm-mesas', { role: 'group', 'aria-label': 'Mesas de som' }), vmFichas = h('div.vm-caixa', null, vmMesas, vmLista), vmRolo = rolo(vmLista), vmSelo = h('span.selo-obs.bt'), vmChave = h('input', { type: 'password', id: 'in-v', autocomplete: 'off', spellcheck: false, placeholder: Voicemod.ler().tem_chave ? 'Guardada neste computador' : 'A chave que chegou no seu e-mail' });
-    /* o Voicemod não avisa quando um som acaba: o que está tocando fica marcado até parar ou tocar outro */
-    const vmMarca = id => { vmTocando = id; document.querySelectorAll('.vm-itens button[data-som]').forEach(b => { const t = b.dataset.som === id; b.classList.toggle('toca', t); b.setAttribute('aria-pressed', t); }); clearTimeout(vmSolta); if (id) vmSolta = setTimeout(() => vmMarca(''), 4000); /* o Voicemod não avisa quando o som acaba: o botão volta ao normal sozinho */ };
+    /* o som marcado é o que está tocando: o app ouve a saída do Voicemod e avisa quando acaba */
+    vmTocando = Voicemod.tocando; let vmIndo = false;
+    const vmMarca = id => { vmTocando = id; document.querySelectorAll('.vm-itens button[data-som]').forEach(b => { const t = b.dataset.som === id; b.classList.toggle('toca', t); b.setAttribute('aria-pressed', t); }); };
     const vmFaz = d => { if (d.fazer === 'parar') vmMarca(''); return tenta(() => Voicemod.fazer(d)); };
-    const vmToca = async id => { const antes = vmTocando, era = antes === id; vmMarca(era ? '' : id); if (antes) await tenta(() => Voicemod.fazer({ fazer: 'parar' })); if (era) return; try { await Voicemod.fazer({ fazer: 'som', qual: id }); } catch (e) { if (vmTocando === id) vmMarca(''); tenta(() => Promise.reject(e)); } };
+    const vmToca = async id => { const antes = vmTocando, era = antes === id; vmIndo = true; vmMarca(era ? '' : id); if (antes) await tenta(() => Voicemod.fazer({ fazer: 'parar' })); if (!era) try { await Voicemod.fazer({ fazer: 'som', qual: id }); } catch (e) { if (vmTocando === id) vmMarca(''); tenta(() => Promise.reject(e)); } vmIndo = false; };
     const vmBotao = (x, faz, on) => h('button' + (faz === 'som' && vmTocando === x.id ? '.toca' : ''), { type: 'button', disabled: x.pode === false, title: x.nome + (x.pode === false ? ': só com o Voicemod Pro' : ''), 'aria-pressed': faz === 'voz' ? on : vmTocando === x.id, ...(faz === 'voz' ? { 'data-voz': x.id } : { 'data-som': x.id }), onclick: () => faz === 'som' ? vmToca(x.id) : vmFaz({ fazer: faz, qual: x.id }) }, h('span.vm-img', null, x.id !== 'nofx' && imagemVm(faz, x.id), ic(faz === 'som' ? 'sons' : 'voz'), faz === 'som' && h('i.vm-para', null, ic('parar'))), h('span.vm-nm', null, x.nome), x.pode === false && h('small', null, 'Pro'));
     let vmFeito = ''; const pintarFichas = () => { const m = Voicemod.agora, q = k.semAcento(vmBusca.value.trim()), serve = x => !q || k.semAcento(x.nome).includes(q), vs = m.vozes.filter(serve).map(x => ({ ...x, voz: true })), sons = m.sons.filter(serve), mesas = contarMesas(sons), usando = m.voz_ligada ? m.voz : 'nofx';
       const abas = [['*', 'Tudo', vs.length + sons.length], ...(vs.length ? [['voz', 'Sua voz', vs.length]] : []), ...mesas.map(([g, n]) => ['m:' + g, g, n])]; if (!abas.some(a => a[0] === vmOnde)) vmOnde = '*';
@@ -30,7 +31,7 @@ export function criarVoicemodTela(k, { acoesTela }) {
       q.replaceChildren(h('div.dn-2.iguais', null,
         h('section.cartao.form', null, h('h2', null, 'Conectar'), ...[m.estado === 'erro' && h('p.falha', { role: 'status' }, m.mensagem || 'Abra o Voicemod e tente de novo.')].filter(Boolean), h('ol.passos-obs', null, h('li', null, 'Peça a chave no site do Voicemod. É de graça e chega por e-mail. ', h('a.bt', { href: 'https://control-api.voicemod.net/', target: '_blank', rel: 'noopener', onclick: e => { if (Dinamicas.abrirSite) { e.preventDefault(); Dinamicas.abrirSite('voicemod_chave'); } } }, ic('externo'), h('span', null, 'Pedir a chave'))), h('li', null, 'Deixe o Voicemod aberto e cole a chave aqui.')), h('form.linha.cola.co-por', { onsubmit: e => { e.preventDefault(); liga(); } }, vmChave, h('button.bt.forte', { type: 'submit', disabled: m.estado === 'conectando' }, ic('link'), h('span', null, m.estado === 'conectando' ? 'Conectando' : 'Conectar')))),
         h('section.cartao.form', null, h('h2', null, 'Sem a chave'), h('p.dica', null, 'Dê um atalho de teclado ao som no Voicemod. O app aperta essa tecla quando chega o presente.'), botao('Criar ação', 'mais', () => acoesTela.nova({ nome: 'Som do Voicemod', gatilho: { tipo: 'presente', presente: '', min_moedas: 1 }, acoes: [{ tipo: 'tecla', tecla: '', ms: 80, vezes: 1 }] }))))); };
-    pintarVm(); ligar(Voicemod, pintarVm, q);
+    pintarVm(); ligar(Voicemod, pintarVm, q); ligar({ escutar: Voicemod.aoTocar }, () => { const v = Voicemod.tocando; if (v !== vmTocando && !(vmIndo && !v)) vmMarca(v); }, q);
     return [cabeca('Voicemod', 'Os seus sons e vozes do Voicemod, prontos para usar na live.', h('div.linha.cola', null, vmSelo, vmSair)), q];
   }
   return { pagina };

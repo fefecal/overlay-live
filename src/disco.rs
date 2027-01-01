@@ -72,6 +72,10 @@ impl Disco {
         let _ = fs::remove_dir_all(self.pasta.join(ICONES));
     }
 
+    pub fn pasta(&self) -> &Path {
+        &self.pasta
+    }
+
     pub fn novo(pasta: PathBuf) -> std::io::Result<Self> {
         for tipo in ["sons", "imagens", "videos"] {
             fs::create_dir_all(pasta.join(tipo))?;

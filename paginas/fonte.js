@@ -214,7 +214,10 @@ export const Obs = {
 const icones = new Map(), filaIc = []; let buscandoIc = false, semIc = 0; /* o último pedido vem antes: é o que está na tela agora */
 const andarIc = async () => { if (buscandoIc) return; buscandoIc = true; for (let x; (x = filaIc.pop());) x[1](await buscarIcone(x[0])); buscandoIc = false; };
 const buscarIcone = async url => { if (semIc > 2) return ''; try { const r = await fetch(url); if (r.ok) { semIc = 0; return url; } if (r.status === 504) semIc++; } catch {} return ''; };
+let vmSom = ''; Live.ouvir(m => { if (m.t === 'vm_som') vmSom = m.v; });
 export const Voicemod = {
+  /* o som que está tocando agora; o motor ouve a saída do Voicemod para saber o fim */
+  get tocando() { return vmSom; }, aoTocar: f => Live.ouvir(m => { if (m.t === 'vm_som') f(m.v); }),
   icone(tipo, id) { const url = `/api/voicemod/icone/${tipo}?id=${encodeURIComponent(id)}`, liga = this.agora.estado, tem = icones.get(url); if (tem && (tem.liga === liga || tem.ok)) return tem.p; const x = { liga, ok: false, p: new Promise(f => filaIc.push([url, f])) }; andarIc(); x.p.then(u => { x.ok = !!u; }); icones.set(url, x); return x.p; },
   /* a chave nunca volta: só se sabe que há uma */
   ler: () => ({ ...config.voicemod }),

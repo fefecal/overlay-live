@@ -303,6 +303,8 @@ pub struct Motor {
     minecraft: minecraft::Situacao,
     voz_ia: vozia::Situacoes,
     voicemod: voicemod::Situacao,
+    /// O último som pedido ao Voicemod, e se ainda toca.
+    som_no_ar: Option<(String, bool)>,
     tikfinity: tikfinity::Situacao,
     eleven: eleven::Situacao,
     amazon: crate::amazon::Situacao,

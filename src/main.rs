@@ -33,6 +33,7 @@ mod tikfinity;
 mod tiktok;
 mod uso;
 mod vizinho;
+mod vmsom;
 mod voicemod;
 mod voz;
 mod vozia;

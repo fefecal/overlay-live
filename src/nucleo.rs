@@ -28,6 +28,7 @@ use crate::obs;
 use crate::tikfinity;
 use crate::tiktok::{self, Noticia};
 use crate::uso::Medidor;
+use crate::vmsom;
 use crate::voicemod;
 use crate::voz::Voz;
 use crate::vozia;
@@ -95,6 +96,8 @@ pub enum Comando {
     Voicemod(voicemod::Situacao),
     PedirIcone(voicemod::Icone, oneshot::Sender<Vec<u8>>),
     IconeDoVoicemod(voicemod::Icone, Vec<u8>),
+    /// De que vez é, e o que houve com o som.
+    SomDoVoicemod(u64, vmsom::Aviso),
     Eleven(eleven::Situacao),
     Amazon(amazon::Situacao),
     Livepix(livepix::Situacao),
@@ -505,6 +508,11 @@ impl Nucleo {
                     let _ = resposta.send(imagem.clone());
                 }
             }
+            Comando::SomDoVoicemod(vez, aviso) => {
+                if vmsom::atual(vez) {
+                    self.motor.som_do_voicemod(aviso);
+                }
+            }
             Comando::Voicemod(situacao) => {
                 if self.voicemod.is_some() {
                     self.motor.voicemod_mudou(situacao);
@@ -808,6 +816,17 @@ impl Nucleo {
                 }
                 Saida::Voicemod(pedido) => {
                     if let Some(voicemod) = &self.voicemod {
+                        match &pedido {
+                            voicemod::Pedido::Som(id, limpo) => vmsom::acompanhar(
+                                id.clone(),
+                                *limpo,
+                                self.motor.se_ouvindo(),
+                                self.disco.pasta().to_owned(),
+                                self.comandos.clone(),
+                            ),
+                            voicemod::Pedido::PararSons => vmsom::parar(),
+                            _ => {}
+                        }
                         let _ = voicemod.pedidos.try_send(pedido);
                     }
                 }

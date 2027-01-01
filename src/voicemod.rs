@@ -53,6 +53,8 @@ pub struct Situacao {
     /// A voz escolhida, e se o efeito está valendo no microfone.
     pub voz: String,
     pub voz_ligada: bool,
+    /// A voz da pessoa também sai no fone dela.
+    pub se_ouvindo: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -67,12 +69,13 @@ pub struct Item {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pedido {
-    Som(String),
+    /// O segundo diz se nenhum outro som estava tocando.
+    Som(String, bool),
     PararSons,
     Voz(String),
     Sortear,
-    /// Liga ou desliga o efeito de voz.
-    Alternar,
+    /// Ligar ou desligar o efeito de voz.
+    Efeito(bool),
     /// Ler os sons e as vozes de novo.
     Ler,
     Icone(Icone),
@@ -88,11 +91,12 @@ pub struct Icone {
 impl Pedido {
     fn mensagens(&self) -> Vec<(&'static str, Value)> {
         match self {
-            Self::Som(id) => vec![("playMeme", json!({"FileName": id, "IsKeyDown": true}))],
+            Self::Som(id, _) => vec![("playMeme", json!({"FileName": id, "IsKeyDown": true}))],
             Self::PararSons => vec![("stopAllMemeSounds", json!({}))],
             Self::Voz(id) => vec![("loadVoice", json!({"voiceID": id}))],
             Self::Sortear => vec![("selectRandomVoice", json!({}))],
-            Self::Alternar => vec![("toggleVoiceChanger", json!({}))],
+            // Só há como alternar, então antes pergunta como está.
+            Self::Efeito(_) => vec![("getVoiceChangerStatus", json!({}))],
             // Um `getBitmap` com os dois campos é recusado.
             Self::Icone(i) if i.voz => vec![("getBitmap", json!({"voiceID": i.id}))],
             Self::Icone(i) => vec![("getBitmap", json!({"memeId": i.id}))],
@@ -101,6 +105,7 @@ impl Pedido {
                 ("getVoices", json!({})),
                 ("getCurrentVoice", json!({})),
                 ("getVoiceChangerStatus", json!({})),
+                ("getHearMyselfStatus", json!({})),
             ],
         }
     }
@@ -217,6 +222,7 @@ async fn conversar(
         estado: Estado::Ligado,
         ..Default::default()
     };
+    let mut efeito = Efeito::default();
     let _ = comandos.send(Comando::Voicemod(agora.clone())).await;
     for pedido in Pedido::Ler.mensagens() {
         mandar(&mut ws, pedido).await?;
@@ -224,9 +230,16 @@ async fn conversar(
     loop {
         tokio::select! {
             pedido = pedidos.recv() => match pedido {
-                Some(pedido) => for pedido in pedido.mensagens() {
-                    mandar(&mut ws, pedido).await?;
-                },
+                Some(pedido) => {
+                    if let Pedido::Efeito(ligado) = pedido
+                        && !efeito.querer(ligado)
+                    {
+                        continue;
+                    }
+                    for pedido in pedido.mensagens() {
+                        mandar(&mut ws, pedido).await?;
+                    }
+                }
                 None => return Ok(()),
             },
             lido = ouvir(&mut ws) => {
@@ -237,11 +250,47 @@ async fn conversar(
                     }
                     continue;
                 }
-                if agora.mudou(&nome, &dados) {
+                let mudou = agora.mudou(&nome, &dados);
+                let conta = matches!(&*nome, "toggleVoiceChanger" | "getVoiceChangerStatus")
+                    && dados["value"].is_boolean();
+                if conta && efeito.esta(agora.voz_ligada) {
+                    mandar(&mut ws, ("toggleVoiceChanger", json!({}))).await?;
+                    continue;
+                }
+                if mudou {
                     let _ = comandos.send(Comando::Voicemod(agora.clone())).await;
                 }
             }
         }
+    }
+}
+
+/// O efeito de voz que o app quer. Uma pergunta por vez: duas respostas atrasadas
+/// fariam alternar duas vezes.
+#[derive(Default)]
+struct Efeito {
+    quer: Option<bool>,
+    esperando: bool,
+    tentativas: u8,
+}
+
+impl Efeito {
+    /// Diz se é hora de perguntar como está.
+    fn querer(&mut self, ligado: bool) -> bool {
+        self.quer = Some(ligado);
+        self.tentativas = 0;
+        !std::mem::replace(&mut self.esperando, true)
+    }
+
+    /// O Voicemod disse como está. Devolve se é preciso alternar.
+    fn esta(&mut self, ligado: bool) -> bool {
+        self.esperando = self.quer.is_some_and(|q| q != ligado) && self.tentativas < 3;
+        if self.esperando {
+            self.tentativas += 1;
+        } else {
+            self.quer = None;
+        }
+        self.esperando
     }
 }
 
@@ -268,6 +317,12 @@ impl Situacao {
                 Some(ligada) if ligada != self.voz_ligada => self.voz_ligada = ligada,
                 _ => return false,
             },
+            "getHearMyselfStatus" | "toggleHearMyVoice" => match dados["value"].as_bool() {
+                Some(sim) if sim != self.se_ouvindo => self.se_ouvindo = sim,
+                _ => return false,
+            },
+            "hearMySelfEnabledEvent" if !self.se_ouvindo => self.se_ouvindo = true,
+            "hearMySelfDisabledEvent" if self.se_ouvindo => self.se_ouvindo = false,
             "voiceChangerEnabledEvent" if !self.voz_ligada => self.voz_ligada = true,
             "voiceChangerDisabledEvent" if self.voz_ligada => self.voz_ligada = false,
             _ => return false,
@@ -342,6 +397,24 @@ mod testes {
         assert_eq!(abrir(velho), ("a".into(), json!({"x": 1})));
         let texto = json!({"actionType": "a", "actionObject": "{\"x\":1}"});
         assert_eq!(abrir(texto), ("a".into(), json!({"x": 1})));
+    }
+
+    #[test]
+    fn so_alterna_o_efeito_se_precisa() {
+        let mut e = Efeito::default();
+        // Já estava desligado, ou foi a pessoa que mexeu: nada a fazer.
+        assert!(e.querer(false));
+        assert!(!e.esta(false));
+        assert!(!e.esta(true));
+        // Dois pedidos seguidos fazem uma pergunta só, e vale o último.
+        assert!(e.querer(true));
+        assert!(!e.querer(false));
+        assert!(e.esta(true));
+        assert!(!e.esta(false));
+        // Se ele não obedece, desiste.
+        assert!(e.querer(false));
+        let vezes = (0..9).filter(|_| e.esta(true)).count();
+        assert_eq!(vezes, 3);
     }
 
     #[test]

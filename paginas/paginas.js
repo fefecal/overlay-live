@@ -248,7 +248,7 @@ export function criarPaginas(k) {
   }
   /* um botão de ouvir por vez: vira parar, volta sozinho no fim e, tocando outro, a marca passa para ele */
   let marcado;
-  const DURA_VM = 4000, solta = () => { if (marcado) { marcado.classList.remove('toca'); marcado.setAttribute('aria-label', marcado._nome); } marcado = null; tiraQuadro(); };
+  const solta = () => { if (marcado) { marcado.classList.remove('toca'); marcado.setAttribute('aria-label', marcado._nome); } marcado = null; tiraQuadro(); };
   const calaMarcado = () => { if (!marcado) return; if (marcado._vm) Voicemod.fazer({ fazer: 'parar' }).catch(() => {}); solta(); pararSom(); };
   /* o som da animação é feito por ela: toca num quadro pequeno, no canto, só aqui no painel */
   let quadrinho; const tiraQuadro = () => { if (!quadrinho) return; clearTimeout(quadrinho.fim); Som.calar(); quadrinho.palco.largar(); quadrinho.el.remove(); quadrinho = null; };
@@ -263,9 +263,9 @@ export function criarPaginas(k) {
       const qual = String(id()), vm = qual.startsWith('vm:'); marcado = b; b._vm = vm; b._nome = nome; b.classList.add('toca'); b.setAttribute('aria-label', 'Parar');
       if (qual === 'cena') return ouvirCena(cena(), () => marcado === b && solta());
       try {
-        /* o Voicemod não diz quanto o som dura nem avisa quando acaba: a marca sai sozinha depois de um tempo */
         await tocar(qual, volume(), vm ? undefined : () => marcado === b && solta());
-        if (vm) { const vez = b._vez = {}; setTimeout(() => marcado === b && b._vez === vez && solta(), DURA_VM); }
+        /* o app ouve a saída do Voicemod: '' é o fim, e o mesmo som de volta era só uma pausa no meio */
+        if (vm) { b._larga?.(); const fim = b._larga = Voicemod.aoTocar(v => { if (marcado && marcado !== b || v && v !== qual.slice(3)) return fim(); if (!v && marcado === b) solta(); else if (v && !marcado) { marcado = b; b.classList.add('toca'); b.setAttribute('aria-label', 'Parar'); } }); }
       } catch (e) { if (marcado === b) solta(); avisar(vm && e?.message || 'Não deu para tocar esse som.'); }
     } }, ic('tocar'), ic('parar'));
     return b;
