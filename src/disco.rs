@@ -1,5 +1,8 @@
 //! Arquivos do usuário: configuração, sessão, resumos e pontos.
 
+use base64::Engine;
+use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +37,9 @@ const AMOSTRAS: [(&str, i64); 6] = [
     ("lion", 6369),
 ];
 
+/// Cópias do que o Voicemod manda: fora do backup.
+const ICONES: &str = "icones-voicemod";
+
 pub struct Disco {
     pasta: PathBuf,
     /// Só os que já chegaram em uma live; o resto vem do catálogo.
@@ -61,6 +67,11 @@ fn catalogo() -> impl Iterator<Item = Presente> {
 }
 
 impl Disco {
+    /// A pessoa pediu a lista de novo: as imagens também podem ter mudado.
+    pub fn esquecer_icones(&self) {
+        let _ = fs::remove_dir_all(self.pasta.join(ICONES));
+    }
+
     pub fn novo(pasta: PathBuf) -> std::io::Result<Self> {
         for tipo in ["sons", "imagens", "videos"] {
             fs::create_dir_all(pasta.join(tipo))?;
@@ -290,6 +301,14 @@ pub fn pasta_de_imagens() -> PathBuf {
     PathBuf::from(casa.unwrap_or_default())
         .join("Pictures")
         .join("Overlay Live")
+}
+
+/// Onde fica a imagem de uma voz ou de um som do Voicemod, para aparecer
+/// também com ele fechado. O `id` vem de fora, e por isso não vira nome de arquivo.
+pub fn icone_do_voicemod(pasta: &Path, de: &crate::voicemod::Icone) -> PathBuf {
+    let id = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&de.id));
+    let tipo = if de.voz { "voz" } else { "som" };
+    pasta.join(ICONES).join(format!("{tipo}-{}", &id[..24]))
 }
 
 /// Nomes dos sons, imagens ou vídeos que a pessoa colocou na pasta.

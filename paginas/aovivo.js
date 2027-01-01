@@ -3,6 +3,7 @@ import { h, num, nomePresente } from './peca.js';
 import { Contadores, Dinamicas, Exemplo, Mesa, Vivo, Voz } from './fonte.js';
 import { criarControles } from './controles.js';
 import { criarLivePix } from './livepix.js';
+import { imagemDoBotao } from './mesa.js';
 import { botaoLeve } from './leve.js';
 /* Ao vivo: o que fica aberto enquanto a pessoa joga. Três colunas, quem falta agradecer e os botões de emergência. */
 export function criarAoVivo(k, { campoNumeros, dinamicas }) {
@@ -23,7 +24,7 @@ export function criarAoVivo(k, { campoNumeros, dinamicas }) {
     const abas = h('div.troca.grande.av-abas', { role: 'group', 'aria-label': 'Colunas' }, [['tudo', 'Tudo'], ['falta', 'Agradecer'], ['chat', 'Chat'], ['presentes', 'Presentes'], ['gente', 'Chegando'], ['mais', 'Controles']].map(([v, n]) => h('button', { type: 'button', 'data-v': v, 'aria-pressed': quais === v, onclick() { escolher(v); } }, n))), cols = h('div.av', { 'data-so': quais, 'data-par': par }, chat.s, falta.s, mimos.s, gente.s); trocaPar();
     /* 'Controles' só existe na janela pequena: é onde fica tudo que, na janela inteira, está na coluna da direita */
     const escolher = v => { quais = v; abas.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); cols.dataset.so = v; cols.closest('.av-sala')?.setAttribute('data-so', v); };
-    const mesa = h('div.av-mesa'), porMesa = () => mesa.replaceChildren(...Mesa.ler().slice(0, 12).map(b => h('button', { type: 'button', style: `--c:${b.cor}`, onclick: () => Mesa.tocar(b.id).catch(e => avisar(e?.message || 'Não deu para tocar esse som.')) }, b.nome))); porMesa();
+    const mesa = h('div.av-mesa'), porMesa = () => mesa.replaceChildren(...Mesa.ler().slice(0, 12).map(b => h('button', { type: 'button', style: `--c:${b.cor}`, onclick: () => Mesa.tocar(b.id).catch(e => avisar(e?.message || 'Não deu para tocar esse som.')) }, imagemDoBotao(b), b.nome))); porMesa();
     /* o que mais se usa fica em um bloco de botões iguais, grande o bastante para acertar sem olhar */
     const limpa = botao('Limpar a tela', 'semolho', () => Vivo.acao('limpar')), sons = botao('Parar sons', 'parar', () => Mesa.parar()); sons.setAttribute('aria-label', 'Parar todos os sons');
     /* a fila de alertas: o que está na tela e o que vem depois */

@@ -1,5 +1,6 @@
 import { h } from './peca.js';
 import { Dinamicas, Voicemod } from './fonte.js';
+import { imagemVm } from './mesa.js';
 import { utensilios } from './metas-tela.js';
 import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
 /* Página Voicemod: a conexão, a lista de sons e vozes e o caminho para usar cada um na live. */
@@ -13,7 +14,7 @@ export function criarVoicemodTela(k, { acoesTela }) {
     const vmMarca = id => { vmTocando = id; vmLista.querySelectorAll('button[data-som]').forEach(b => { const t = b.dataset.som === id; b.classList.toggle('toca', t); b.setAttribute('aria-pressed', t); }); };
     const vmFaz = d => { if (d.fazer === 'parar') vmMarca(''); return tenta(() => Voicemod.fazer(d)); };
     const vmToca = async id => { const antes = vmTocando, era = antes === id; vmMarca(era ? '' : id); if (antes) await tenta(() => Voicemod.fazer({ fazer: 'parar' })); if (era) return; try { await Voicemod.fazer({ fazer: 'som', qual: id }); } catch (e) { if (vmTocando === id) vmMarca(''); tenta(() => Promise.reject(e)); } };
-    const vmBotao = (x, faz, on) => h('button' + (faz === 'som' && vmTocando === x.id ? '.toca' : ''), { type: 'button', disabled: x.pode === false, title: x.pode === false ? 'Só com o Voicemod Pro' : faz === 'som' ? 'Tocar ou parar' : 'Usar esta voz', 'aria-pressed': faz === 'voz' ? on : vmTocando === x.id, ...(faz === 'voz' ? { 'data-voz': x.id } : { 'data-som': x.id }), onclick: () => faz === 'som' ? vmToca(x.id) : vmFaz({ fazer: faz, qual: x.id }) }, faz === 'som' && ic('parar'), x.nome, x.pode === false && h('small', null, 'Pro'));
+    const vmBotao = (x, faz, on) => h('button' + (faz === 'som' && vmTocando === x.id ? '.toca' : ''), { type: 'button', disabled: x.pode === false, title: x.pode === false ? 'Só com o Voicemod Pro' : faz === 'som' ? 'Tocar ou parar' : 'Usar esta voz', 'aria-pressed': faz === 'voz' ? on : vmTocando === x.id, ...(faz === 'voz' ? { 'data-voz': x.id } : { 'data-som': x.id }), onclick: () => faz === 'som' ? vmToca(x.id) : vmFaz({ fazer: faz, qual: x.id }) }, faz === 'som' && ic('parar'), x.id !== 'nofx' && imagemVm(faz, x.id), x.nome, x.pode === false && h('small', null, 'Pro'));
     let vmFeito = ''; const pintarFichas = () => { const m = Voicemod.agora, q = k.semAcento(vmBusca.value.trim()), serve = x => !q || k.semAcento(x.nome).includes(q), vs = m.vozes.filter(serve).map(x => ({ ...x, voz: true })), sons = m.sons.filter(serve), mesas = contarMesas(sons), usando = m.voz_ligada ? m.voz : 'nofx';
       const abas = [['*', 'Tudo', vs.length + sons.length], ...(vs.length ? [['voz', 'Sua voz', vs.length]] : []), ...mesas.map(([g, n]) => ['m:' + g, g, n])]; if (!abas.some(a => a[0] === vmOnde)) vmOnde = '*';
       const l = vmOnde === 'voz' ? vs : vmOnde === '*' ? [...vs, ...mesas.flatMap(([g]) => sons.filter(x => nomeMesa(x) === g))] : sons.filter(x => 'm:' + nomeMesa(x) === vmOnde), titulo = x => x.voz ? 'Sua voz' : nomeMesa(x);

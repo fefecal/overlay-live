@@ -88,7 +88,7 @@ export function catalogoVozes(k, Voz, { atual, escolher, titulo = 'Escolher voz'
 /* ---------- A conta ligada: um cartão curto, o resto em janelas ---------- */
 export function painelConta(k, E, v, salvar, mudou) {
   const { h, botao, num, avisar } = k, s = E.agora, resta = Math.max(0, s.limite - s.usadas), pode = s.clona ?? (s.plano !== 'free');
-  return [s.limite > 0 && h('div.ia-anda', null, h('b', null, `Plano ${nomePlano(s.plano)}: restam ${num(resta)} créditos`), h('span.ia-mb', null, s.renova > 0 ? 'Renova em ' + new Date(s.renova * 1000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : `de ${num(s.limite)}`), h('div.ia-barra', null, h('i', { style: `transform:scaleX(${Math.min(1, s.usadas / s.limite)})` }))),
+  return [s.limite > 0 && h('div.ia-anda', null, h('b', null, `Plano ${nomePlano(s.plano)}: restam ${num(resta)} créditos`), h('span.ia-mb', null, s.renova > 0 ? 'Renova em ' + new Date(s.renova * 1000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : `de ${num(s.limite)}`), h('div.ia-barra', null, h('i', { style: `--p:${Math.min(100, 100 * s.usadas / s.limite)}%` }))),
     s.plano === 'free' && h('p.dica', null, 'No grátis, falam só as vozes de fábrica da sua conta, e a ElevenLabs avisou que elas acabam em 31/12/2026.'),
     h('div.vz-acoes', null, botao('Ajustes da voz', 'ajustes', () => ajustes(k, E, mudou)), botao('Clonar minha voz', pode ? 'mais' : 'cadeado', () => pode ? clonar(k, E, v, salvar, mudou) : planos(k, E, 'Clonar a própria voz começa no plano Starter, de US$ 6 por mês.')), botao('Planos', 'estrela', () => planos(k, E)), botao('Atualizar', 'desfazer', () => E.atualizar().catch(e => avisar(e.message))))];
 }

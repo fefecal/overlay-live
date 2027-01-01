@@ -208,12 +208,16 @@ export const Obs = {
   async criar(d) { const o = Live.estado.obs, nova = !o?.cenas.some(c => c.fontes.includes(d.nome)); await acao('obs_criar', d); return { nova, cena: o?.cena }; },
   recarregar: () => acao('obs_recarregar').then(() => {}), fazer: a => acao('obs_fazer', a),
 };
+/* As imagens do Voicemod vêm uma por vez, e cada uma fica guardada. Se ele parar de responder, a página desiste até a pessoa atualizar a lista. */
+const icones = new Map(); let filaIc = Promise.resolve(), semIc = 0;
+const buscarIcone = async url => { if (semIc > 2) return ''; try { const r = await fetch(url); if (r.ok) { semIc = 0; return url; } if (r.status === 504) semIc++; } catch {} return ''; };
 export const Voicemod = {
+  icone(tipo, id) { const url = `/api/voicemod/icone/${tipo}?id=${encodeURIComponent(id)}`, liga = this.agora.estado, tem = icones.get(url); if (tem && (tem.liga === liga || tem.ok)) return tem.p; const x = { liga, ok: false, p: filaIc = filaIc.then(() => buscarIcone(url)) }; x.p.then(u => { x.ok = !!u; }); icones.set(url, x); return x.p; },
   /* a chave nunca volta: só se sabe que há uma */
   ler: () => ({ ...config.voicemod }),
   gravar({ ligado, chave }) { config.voicemod = { ligado, tem_chave: chave === undefined ? config.voicemod.tem_chave : !!chave }; return pedir('config/voicemod', { ligado, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
   get agora() { return Live.estado.voicemod || { estado: 'desligado', mensagem: '', sons: [], vozes: [], voz: '', voz_ligada: false }; }, escutar: f => partes(['voicemod'], f),
-  fazer: d => acao('voicemod_fazer', d), atualizar: () => acao('voicemod_atualizar'),
+  fazer: d => acao('voicemod_fazer', d), atualizar: () => { icones.clear(); semIc = 0; return acao('voicemod_atualizar'); },
 };
 /* ---------- Cenas, outros programas e resumo da live ---------- */
 export const Cenas = {

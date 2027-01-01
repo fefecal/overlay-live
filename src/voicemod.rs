@@ -3,6 +3,8 @@
 
 use std::time::Duration;
 
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -73,6 +75,14 @@ pub enum Pedido {
     Alternar,
     /// Ler os sons e as vozes de novo.
     Ler,
+    Icone(Icone),
+}
+
+/// De quem é uma imagem: de uma voz ou de um som.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Icone {
+    pub voz: bool,
+    pub id: String,
 }
 
 impl Pedido {
@@ -83,6 +93,9 @@ impl Pedido {
             Self::Voz(id) => vec![("loadVoice", json!({"voiceID": id}))],
             Self::Sortear => vec![("selectRandomVoice", json!({}))],
             Self::Alternar => vec![("toggleVoiceChanger", json!({}))],
+            // Um `getBitmap` com os dois campos é recusado.
+            Self::Icone(i) if i.voz => vec![("getBitmap", json!({"voiceID": i.id}))],
+            Self::Icone(i) => vec![("getBitmap", json!({"memeId": i.id}))],
             Self::Ler => vec![
                 ("getAllSoundboard", json!({})),
                 ("getVoices", json!({})),
@@ -218,6 +231,12 @@ async fn conversar(
             },
             lido = ouvir(&mut ws) => {
                 let (nome, dados) = lido?;
+                if nome == "getBitmap" {
+                    if let Some((de, imagem)) = icone(&dados) {
+                        let _ = comandos.send(Comando::IconeDoVoicemod(de, imagem)).await;
+                    }
+                    continue;
+                }
                 if agora.mudou(&nome, &dados) {
                     let _ = comandos.send(Comando::Voicemod(agora.clone())).await;
                 }
@@ -278,6 +297,32 @@ fn item(v: &Value, grupo: &str) -> Option<Item> {
     })
 }
 
+/// O do som vem em `image`, e o da voz em três versões. Vazio quando não há.
+fn icone(dados: &Value) -> Option<(Icone, Vec<u8>)> {
+    let (voz, id) = match texto(dados, &["memeId", "memeID"]) {
+        Some(id) => (false, id),
+        None => (true, texto(dados, &["voiceID", "voiceId"])?),
+    };
+    let result = &dados["result"];
+    let onde = if result.is_object() { result } else { dados };
+    let imagem = ["image", "transparent", "default"]
+        .iter()
+        .filter_map(|c| BASE64_STANDARD.decode(onde[*c].as_str()?.trim()).ok())
+        .find(|i| formato_do_icone(i).is_some());
+    let de = Icone { voz, id: id.into() };
+    Some((de, imagem.unwrap_or_default()))
+}
+
+pub fn formato_do_icone(dados: &[u8]) -> Option<&'static str> {
+    match dados {
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [0xff, 0xd8, 0xff, ..] => Some("image/jpeg"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
+    }
+}
+
 fn da_mesa(mesa: &Value) -> Vec<Item> {
     let nome = texto(mesa, &["name", "Name"]).unwrap_or_default();
     lista(mesa, "sounds")
@@ -323,5 +368,19 @@ mod testes {
         assert!(s.mudou("toggleVoiceChanger", &json!({"value": true})));
         assert!(!s.mudou("getVoiceChangerStatus", &json!({"value": true})));
         assert!(!s.mudou("getBitmap", &json!({})));
+    }
+
+    #[test]
+    fn le_a_imagem_de_um_som_e_a_de_uma_voz() {
+        let png = BASE64_STANDARD.encode(b"\x89PNG resto");
+        let (de, imagem) = icone(&json!({"memeId": "26", "result": {"image": png}})).unwrap();
+        assert_eq!((de.voz, de.id.as_str(), &imagem[1..4]), (false, "26", &b"PNG"[..]));
+        let voz = json!({"voiceID": "baby", "result": {"default": png, "transparent": ""}});
+        let (de, imagem) = icone(&voz).unwrap();
+        assert!(de.voz && !imagem.is_empty());
+        // Sem imagem, ou com algo que não é uma.
+        let nada = json!({"memeId": "1", "result": {"image": BASE64_STANDARD.encode("<svg>")}});
+        assert!(icone(&nada).unwrap().1.is_empty());
+        assert!(icone(&json!({"result": {"image": png}})).is_none());
     }
 }

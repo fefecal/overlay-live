@@ -92,6 +92,8 @@ pub enum Comando {
     /// As vozes de IA estão descendo, prontas ou falharam.
     VozIa(vozia::Parte, vozia::Situacao),
     Voicemod(voicemod::Situacao),
+    PedirIcone(voicemod::Icone, oneshot::Sender<Vec<u8>>),
+    IconeDoVoicemod(voicemod::Icone, Vec<u8>),
     Eleven(eleven::Situacao),
     Amazon(amazon::Situacao),
     Livepix(livepix::Situacao),
@@ -152,6 +154,8 @@ struct Nucleo {
     atalhos: Vec<Atalho>,
     obs: Option<Ligacao<config::Obs, obs::Pedido>>,
     voicemod: Option<Ligacao<config::Voicemod, voicemod::Pedido>>,
+    /// Páginas que esperam uma imagem do Voicemod.
+    icones: Vec<(voicemod::Icone, oneshot::Sender<Vec<u8>>)>,
     /// Lendo a conta da ElevenLabs.
     eleven: Option<AbortHandle>,
     amazon: Option<AbortHandle>,
@@ -286,6 +290,7 @@ pub async fn rodar(
         atalhos: Vec::new(),
         obs: None,
         voicemod: None,
+        icones: Vec::new(),
         eleven: None,
         amazon: None,
         livepix: None,
@@ -468,6 +473,19 @@ impl Nucleo {
                     let _ = obs.pedidos.try_send(pedido);
                 }
             }
+            Comando::PedirIcone(de, resposta) => {
+                self.icones.retain(|(_, r)| !r.is_closed());
+                let ligado = self.motor.voicemod_ligado();
+                if let Some(v) = self.voicemod.as_ref().filter(|_| ligado) {
+                    let _ = v.pedidos.try_send(voicemod::Pedido::Icone(de.clone()));
+                    self.icones.push((de, resposta));
+                }
+            }
+            Comando::IconeDoVoicemod(de, imagem) => {
+                for (_, resposta) in self.icones.extract_if(.., |(i, _)| *i == de) {
+                    let _ = resposta.send(imagem.clone());
+                }
+            }
             Comando::Voicemod(situacao) => {
                 if self.voicemod.is_some() {
                     self.motor.voicemod_mudou(situacao);
@@ -638,6 +656,7 @@ impl Nucleo {
                 }
             }
             Pedido::Acao(nome, _) if nome == "voicemod_atualizar" => {
+                self.disco.esquecer_icones();
                 let pronto = self.voicemod.as_ref();
                 match pronto.filter(|_| self.motor.voicemod_ligado()) {
                     Some(v) => drop(v.pedidos.try_send(voicemod::Pedido::Ler)),

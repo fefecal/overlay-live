@@ -81,6 +81,7 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/versao", get(versao))
         .route("/api/lives", get(lives))
         .route("/api/lives/planilha", get(planilha).post(salvar_planilha))
+        .route("/api/voicemod/icone/{tipo}", get(icone_do_voicemod))
         .route("/api/backup/exportar", post(backup_exportar))
         .route("/api/backup/escolher", post(backup_escolher))
         .route("/api/backup/importar", post(backup_importar))
@@ -972,6 +973,50 @@ async fn guardar_video(destino: &std::path::Path, dados: Body) -> Result<(), Str
 
 async fn apagar_video(State(c): State<Contexto>, Path(nome): Path<String>) -> Response {
     apagar(State(c), Path(("videos".into(), nome))).await
+}
+
+#[derive(Deserialize)]
+struct DoVoicemod {
+    id: String,
+}
+
+/// Da cópia guardada ou do Voicemod, que só responde a um pedido de cada vez.
+async fn icone_do_voicemod(
+    State(c): State<Contexto>,
+    Path(tipo): Path<String>,
+    Query(DoVoicemod { id }): Query<DoVoicemod>,
+) -> Response {
+    static VEZ: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    if id.is_empty() || id.len() > 300 {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let de = crate::voicemod::Icone { voz: tipo == "voz", id };
+    let onde = disco::icone_do_voicemod(&c.pasta, &de);
+    let imagem = match tokio::fs::read(&onde).await {
+        Ok(imagem) => imagem,
+        Err(_) => {
+            let _vez = VEZ.lock().await;
+            let (envio, resposta) = oneshot::channel();
+            let _ = c.comandos.send(Comando::PedirIcone(de, envio)).await;
+            let demora = std::time::Duration::from_secs(2);
+            match tokio::time::timeout(demora, resposta).await {
+                Ok(Ok(imagem)) if !imagem.is_empty() => {
+                    if let Some(pasta) = onde.parent() {
+                        let _ = tokio::fs::create_dir_all(pasta).await;
+                        let _ = tokio::fs::write(&onde, &imagem).await;
+                    }
+                    imagem
+                }
+                // Sem Voicemod, ou sem imagem.
+                Ok(_) => return StatusCode::NOT_FOUND.into_response(),
+                Err(_) => return StatusCode::GATEWAY_TIMEOUT.into_response(),
+            }
+        }
+    };
+    let Some(formato) = crate::voicemod::formato_do_icone(&imagem) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    ([(header::CONTENT_TYPE, formato), (header::CACHE_CONTROL, "no-cache")], imagem).into_response()
 }
 
 async fn imagens(State(c): State<Contexto>) -> Response {

@@ -2776,6 +2776,8 @@ pub struct BotaoDeSom {
     pub voz: String,
     pub volume: u8,
     pub cor: String,
+    /// Vazio usa a imagem do Voicemod, `nao` fica sem, e o resto é um arquivo de `imagens`.
+    pub icone: String,
     /// Como `ctrl+1`; vazio fica sem.
     pub tecla: String,
 }
@@ -2792,6 +2794,7 @@ impl Default for BotaoDeSom {
             voz: String::new(),
             volume: 80,
             cor: String::new(),
+            icone: String::new(),
             tecla: String::new(),
         }
     }
