@@ -107,8 +107,8 @@ const noMotor = (nome, dados) => { acao(nome, dados).catch(falhou); };
 export const Exemplo = {
   ...Demo,
   disparar(tipo, dados = {}) {
-    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas, bruto } = e;
-    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(aquiComSom() && { mudo: true }), ...(bruto && { valor: bruto }), ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
+    const e = Demo.disparar(tipo, dados); if (dados.quieto) return e; const { nome, usuario, foto, texto, presente, quantidade = 1, cenas, bruto, clube, selos } = e;
+    testes = testes.then(() => pronta(Demo.cenaDe(e))).then(() => { testar({ tipo, nome, usuario, foto, texto, presente, quantidade, cenas, ...(selos && { selos, clube }), ...(aquiComSom() && { mudo: true }), ...(bruto && { valor: bruto }), ...(dados.id && { id: 'teste-' + dados.id, final: false }) }); }); return e; // com id é um combo: o motor encerra quando ele para
   },
   girar: id => noMotor('roleta', { roleta: id }), // a prévia gira junto com a de verdade
   pular() { Demo.pular(); noMotor('pular'); },

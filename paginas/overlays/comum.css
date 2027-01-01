@@ -9,6 +9,8 @@
 .cara{display:block;flex:none;border-radius:50%}
 .corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .img{object-fit:contain}
+/* Os selos do TikTok ao lado do nome (selo.js). O fundo do TikTok é meio transparente: por baixo vai o escuro do chat de lá, para ler igual em qualquer tema */
+.tts{font-size:.78em}.tt{display:inline-block;box-sizing:border-box;height:1.5em;margin:-.2em .26em 0 0;padding:0 .36em 0 .24em;border-radius:.3em;vertical-align:middle;background:var(--tt-f,none) center/cover,linear-gradient(var(--tt),var(--tt)),#15161d;color:#fff;font:700 .9em/1.5 Figtree,system-ui,sans-serif;letter-spacing:0;text-transform:none;text-shadow:0 1px 1px #0006;white-space:nowrap;-webkit-text-stroke:0}.tt img{width:auto;height:1.2em;max-width:2.4em;object-fit:contain;border-radius:0;vertical-align:top;margin-top:.15em}.tt span{display:inline-block;max-width:7.5em;margin-left:.2em;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .trilho{position:relative;overflow:hidden;border-radius:var(--cantos);background:color-mix(in srgb,var(--texto) 18%,transparent)}
 .cheio{display:block;height:100%;background:var(--cor);transition:clip-path .7s cubic-bezier(.2,.8,.2,1)}/* a barra se completa: encher(), em peca.js, mostra o desenho inteiro só até o valor. --re é a ponta arredondada de cada tema */.e-vidro,.e-holo,.e-filete{--re:99px}.e-neon{--re:9px}.e-limpo{--re:min(var(--cantos),99px)}
 

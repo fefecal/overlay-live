@@ -37,6 +37,9 @@ const somar = (l, f, desloca) => l.map((x, i) => ({ ...l[(i + desloca) % l.lengt
 /* cada período contém o anterior: quem deu hoje também conta na semana, no mês e no de sempre */
 { let antes = estado.top; estado.tops = Object.fromEntries([['dia', .6, 1], ['semana', 3.2, 2], ['mes', 9, 4], ['sempre', 40, 6]].map(([k, f, d]) => [k, antes = Object.fromEntries(Object.entries(antes).map(([c, l]) => { const mais = somar(estado.top[c], f, d); return [c, l.map(x => ({ ...x, valor: x.valor + (mais.find(y => y.nome === x.nome)?.valor || 0) })).sort((p, q) => q.valor - p.valor)]; }))])); }
 estado.tops.desde = { sempre: agora - 96 * 864e5 };
+/* os selos do TikTok: aqui sem imagem, então aparece o desenho nosso. Cada pessoa tem um nível de presentes, e quem é do clube também leva o nome do time */
+const DOADOR = [50, 34, 22, 8, 3, 27, 17, 42, 12, 0], TIME = 'LUNÁTICOS';
+export const selosDoExemplo = p => { const nivel = DOADOR[PESSOAS.findIndex(x => x.nome === p.nome)], clube = estado.clube.membros.find(x => x.nome === p.nome)?.nivel; return [nivel && { tipo: 'nivel', nivel, texto: String(nivel) }, clube && { tipo: 'clube', nivel: clube, ...(clube > 5 && { texto: TIME }) }].filter(Boolean); };
 estado.metas = []; estado.contadores = []; estado.clube = { total: 6, membros: [[7, 31], [0, 23], [3, 14], [1, 9], [5, 6], [2, 3]].map(([i, nivel]) => ({ ...PESSOAS[i], nivel, hoje: i % 3 > 0 })), subiu: null };
 const VEZES = { live: 1, dia: 1.7, semana: 6.4, mes: 21 }, comeco = { ...estado.numeros }, empurrao = new Map(); let cfgMetas = [];
 const contaDe = m => { const n = m.conta === 'presente' ? estado.por_presente[m.presente]?.quantidade || 0 : estado.numeros[m.conta] || 0; return Math.max(0, Math.round(n + (m.conta === 'presente' ? 0 : (comeco[m.conta] || 0) * ((VEZES[m.periodo] || 1) - 1)) + (empurrao.get(m.id) || 0))); };
@@ -62,7 +65,7 @@ export function disparar(tipo, dados = {}) {
 }
 function soltar(tipo, dados) {
   const p = dados.pessoa || um(PESSOAS), e = { id: id++, tipo, ...p, hora: Date.now(), ...dados }, n = estado.numeros; let social;
-  if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
+  if (tipo === 'comentario') { e.texto ||= um(FALAS); const c = estado.clube.membros.find(x => x.nome === p.nome); if (c) e.clube = c.nivel; e.selos = selosDoExemplo(p); conversa.push(e); if (conversa.length > 30) conversa.shift(); n.comentarios++; subir(estado.top.comentarios, p, 1); parte('top'); }
   if (tipo === 'curtidas') { e.quantidade ||= 8 + (R() * 30 | 0); const de = dados.quieto ? n.curtidas : 0, ate = de + e.quantidade; /* no teste, a quantidade escolhida vale como o total da live, igual ao motor */ n.curtidas += e.quantidade; const cada = cfg.eventos.curtidas.cada; if (cada > 0 && Math.floor(de / cada) < Math.floor(ate / cada)) e.marcoC = Math.floor(ate / cada) * cada; social = marcoAtravessado(cfg, 'curtidas', [de, ate]); subir(estado.top.curtidas, p, e.quantidade); parte('top'); }
   if (tipo === 'seguir') { n.seguidores++; social = marcoAtravessado(cfg, 'seguidores', [n.seguidores - 1, n.seguidores], [estado.conta.seguidores, ++estado.conta.seguidores]); estado.ultimo.seguidor = p; parte('ultimo'); } if (tipo === 'compartilhar') { n.compartilhamentos++; estado.ultimo.compartilhou = p; parte('ultimo'); }
   if (tipo === 'assinar') n.assinantes++;
@@ -106,7 +109,7 @@ export function porRoletas(l) { for (const r of l) { const a = estado.roletas[r.
 /* roleta, batalha, maratona, enquete e leilão: quem cuida é dinamicas-exemplo.js */
 let aoGirar; export const quandoGirar = f => { aoGirar = f; }, girar = id => aoGirar?.(id), avisarParte = parte, avisarEvento = v => { const e = { id: id++, hora: Date.now(), ...v }; emitir({ t: 'evento', v: e }); return e; };
 PRESENTES.forEach((g, i) => { estado.por_presente[g.nome] = { quantidade: [37, 20, 4, 6, 1, 0][i], get imagem() { return g.imagem; } }; });
-for (let i = 0; i < 7; i++) { conversa.push({ id: id++, tipo: 'comentario', ...PESSOAS[(i * 3) % 10], clube: estado.clube.membros.find(x => x.nome === PESSOAS[(i * 3) % 10].nome)?.nivel, texto: FALAS[i], hora: Date.now() }); }
+for (let i = 0; i < 7; i++) { conversa.push({ id: id++, tipo: 'comentario', ...PESSOAS[(i * 3) % 10], selos: selosDoExemplo(PESSOAS[(i * 3) % 10]), clube: estado.clube.membros.find(x => x.nome === PESSOAS[(i * 3) % 10].nome)?.nivel, texto: FALAS[i], hora: Date.now() }); }
 export function preparar() { const g = PRESENTES[4]; estado.ultimo.presente = { ...PESSOAS[2], presente: 'Doughnut', imagem: PRESENTES[2].imagem, quantidade: 3, moedas: 90 }; estado.ultimo.maior = { ...PESSOAS[0], presente: g.nome, imagem: g.imagem, quantidade: 1, moedas: 1000 }; }
 /* enquanto a pessoa testa, a live de exemplo espera: um presente dela não atropela o número do teste */
 let calma = 0; export const segurar = ms => { calma = Math.max(calma, Date.now() + ms); };

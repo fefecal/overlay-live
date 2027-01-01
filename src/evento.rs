@@ -57,6 +57,35 @@ pub struct Resultado {
     pub indice: i32,
 }
 
+/// Os selos que o TikTok põe ao lado do nome e que o app entende.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TipoDeSelo {
+    /// O nível de quem manda presentes, que vale em qualquer live.
+    #[default]
+    Nivel,
+    Clube,
+}
+
+/// Um selo do jeito que o TikTok mandou para aquela pessoa.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Selo {
+    pub tipo: TipoDeSelo,
+    pub nivel: u32,
+    /// O que vem escrito: o número, ou o nome do time. Pode ser nada.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub texto: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imagem: Option<String>,
+    /// Desenho por trás do selo, quando há.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fundo: Option<String>,
+    /// `#rrggbb` ou `#rrggbbaa`, como as páginas leem.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub cor: String,
+}
+
 fn zero(n: &u32) -> bool {
     *n == 0
 }
@@ -95,6 +124,9 @@ pub struct Evento {
     /// Nível no clube de fãs; zero se não é membro ou o TikTok não disse.
     #[serde(skip_serializing_if = "zero")]
     pub clube: u32,
+    /// Os selos do TikTok ao lado do nome.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub selos: Vec<Selo>,
     /// Nível novo nos pontos do canal.
     #[serde(skip_serializing_if = "zero")]
     pub nivel: u32,

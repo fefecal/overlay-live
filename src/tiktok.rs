@@ -6,17 +6,21 @@ use piratetok_live_rs::TikTokLive;
 use piratetok_live_rs::errors::TikTokLiveError;
 use piratetok_live_rs::structs::TikTokLiveEvent;
 use piratetok_live_rs::structs::proto::{
-    CommonMessageData, Image, UserIdentity, WebcastGiftMessage,
+    BadgeStruct, CommonMessageData, Image, UserIdentity, WebcastGiftMessage,
 };
 use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
 
-use crate::evento::{Evento, Origem, Tipo};
+use crate::evento::{Evento, Origem, Selo, Tipo, TipoDeSelo};
 use crate::motor::Estado;
 use crate::nucleo::Comando;
 
 const ESPERA_MIN: Duration = Duration::from_secs(15);
 const ESPERA_MAX: Duration = Duration::from_secs(60);
+
+/// Como o TikTok numera as insígnias da pessoa.
+const INSIGNIA_DE_NIVEL: i32 = 8;
+const INSIGNIA_DO_CLUBE: i32 = 10;
 
 pub enum Noticia {
     Estado(Estado, String),
@@ -159,6 +163,7 @@ fn pessoa(usuario: Option<&UserIdentity>) -> Evento {
         },
         foto: endereco(u.avatar_thumb.as_ref()),
         clube: nivel_do_clube(u),
+        selos: selos(u),
         origem: Origem {
             arroba: u.unique_id.clone(),
             seguidor: u.is_follower || u.follow_info.as_ref().is_some_and(|f| f.follow_status > 0),
@@ -175,15 +180,69 @@ fn pessoa(usuario: Option<&UserIdentity>) -> Evento {
 
 /// O TikTok já mandou o nível em três lugares diferentes; vale o maior.
 fn nivel_do_clube(u: &UserIdentity) -> u32 {
-    /// Insígnia de clube, no meio das outras da pessoa.
-    const CLUBE: i32 = 10;
     let do_clube = u.fans_club.as_ref().and_then(|c| c.data.as_ref());
     let do_clube = do_clube.map_or(0, |d| i64::from(d.level));
     let das_informacoes = u.fans_club_info.as_ref().map_or(0, |i| i.fans_level);
-    let insignias = u.badge_list.iter().filter(|b| b.badge_scene == CLUBE);
+    let insignias = u.badge_list.iter().filter(|b| b.badge_scene == INSIGNIA_DO_CLUBE);
     let da_insignia = insignias.filter_map(|b| b.log_extra.as_ref()?.level.parse::<i64>().ok());
     let maior = da_insignia.fold(do_clube.max(das_informacoes), i64::max);
     maior.clamp(0, 1_000) as u32
+}
+
+/// O nível de quem manda presentes e o clube, nesta ordem, como no TikTok.
+fn selos(u: &UserIdentity) -> Vec<Selo> {
+    let da_lista = |cena, tipo| {
+        let dela = u.badge_list.iter().find(|b| b.badge_scene == cena);
+        dela.map(|b| selo(tipo, b)).filter(|s| s.nivel > 0 || s.imagem.is_some())
+    };
+    let nivel = da_lista(INSIGNIA_DE_NIVEL, TipoDeSelo::Nivel).or_else(|| {
+        let nivel = u.pay_grade.as_ref().map_or(0, |g| g.level).clamp(0, 1_000) as u32;
+        let texto = nivel.to_string();
+        (nivel > 0).then(|| Selo { tipo: TipoDeSelo::Nivel, nivel, texto, ..Default::default() })
+    });
+    let do_clube = nivel_do_clube(u);
+    let clube = da_lista(INSIGNIA_DO_CLUBE, TipoDeSelo::Clube).or_else(|| {
+        let nome = u.fans_club.as_ref().and_then(|c| c.data.as_ref());
+        let texto = nome.map_or(String::new(), |d| curto(&d.club_name));
+        (do_clube > 0).then(|| Selo { tipo: TipoDeSelo::Clube, texto, ..Default::default() })
+    });
+    let clube = clube.map(|s| Selo { nivel: do_clube.max(s.nivel), ..s });
+    nivel.into_iter().chain(clube).collect()
+}
+
+fn selo(tipo: TipoDeSelo, b: &BadgeStruct) -> Selo {
+    let junto = b.combine_badge.as_ref();
+    let texto = junto.map_or(String::new(), |c| curto(&c.str_value));
+    let do_registro = b.log_extra.as_ref().and_then(|l| l.level.parse::<u32>().ok());
+    let escrito = || texto.parse::<u32>().ok().filter(|_| tipo == TipoDeSelo::Nivel);
+    let fundo = junto.and_then(|c| c.background.as_ref().or(c.background_dark_mode.as_ref()));
+    let so_imagem = || b.image_badge.as_ref().and_then(|i| endereco(i.image.as_ref()));
+    Selo {
+        tipo,
+        nivel: do_registro.or_else(escrito).unwrap_or(0).min(1_000),
+        imagem: junto.and_then(|c| endereco(c.icon.as_ref())).or_else(so_imagem),
+        fundo: fundo.and_then(|f| endereco(f.image.as_ref())),
+        cor: fundo.map_or(String::new(), |f| cor(&f.background_color_code)),
+        texto,
+    }
+}
+
+/// O nome do time é escolhido por quem faz a live: aqui só se limita o tamanho.
+fn curto(texto: &str) -> String {
+    texto.trim().chars().take(24).collect()
+}
+
+/// O TikTok escreve a transparência na frente (`#AARRGGBB`), e as páginas a leem no fim.
+fn cor(codigo: &str) -> String {
+    let n = codigo.trim().trim_start_matches('#').to_ascii_lowercase();
+    if !n.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return String::new();
+    }
+    match n.len() {
+        6 => format!("#{n}"),
+        8 => format!("#{}{}", &n[2..], &n[..2]),
+        _ => String::new(),
+    }
 }
 
 fn preencher_presente(e: &mut Evento, m: &WebcastGiftMessage) {
@@ -262,6 +321,50 @@ mod testes {
         };
         assert_eq!(nivel_do_clube(&quem), 7);
         assert_eq!(nivel_do_clube(&UserIdentity::default()), 0);
+    }
+
+    #[test]
+    fn selos_vem_como_o_tiktok_manda() {
+        use piratetok_live_rs::structs::proto::{
+            CombineBadge, CombineBadgeBackground, PayGrade, PrivilegeLogExtra,
+        };
+        let insignia = |badge_scene, level: &str, texto: &str, icone: &str| BadgeStruct {
+            badge_scene,
+            log_extra: Some(PrivilegeLogExtra { level: level.into(), ..Default::default() }),
+            combine_badge: Some(CombineBadge {
+                icon: Some(Image { url_list: vec![icone.into()], ..Default::default() }),
+                str_value: texto.into(),
+                background: Some(CombineBadgeBackground {
+                    background_color_code: "#993F7DF6".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        // Fora de ordem, com uma que o app não mostra e um endereço sem https.
+        let quem = UserIdentity {
+            badge_list: vec![
+                insignia(1, "", "", "https://x/moderador.png"),
+                insignia(10, "24", " LUNÁTICOS ", "http://x/clube.png"),
+                insignia(8, "", "29", "https://x/nivel.png"),
+            ],
+            ..Default::default()
+        };
+        let s = selos(&quem);
+        assert_eq!(s.len(), 2);
+        assert_eq!((s[0].tipo, s[0].nivel, s[0].texto.as_str()), (TipoDeSelo::Nivel, 29, "29"));
+        assert_eq!(s[0].imagem.as_deref(), Some("https://x/nivel.png"));
+        assert_eq!(s[0].cor, "#3f7df699");
+        assert_eq!((s[1].tipo, s[1].nivel), (TipoDeSelo::Clube, 24));
+        assert_eq!((s[1].texto.as_str(), s[1].imagem.as_deref()), ("LUNÁTICOS", None));
+
+        // Sem insígnia, vale o nível que vier solto; sem nada, nenhum selo.
+        let grau = Some(PayGrade { level: 12, ..Default::default() });
+        let s = selos(&UserIdentity { pay_grade: grau, ..Default::default() });
+        assert_eq!((s.len(), s[0].nivel, s[0].texto.as_str()), (1, 12, "12"));
+        assert!(selos(&UserIdentity::default()).is_empty());
+        assert_eq!((cor("#fff"), cor("#12345g"), cor("4A2211")), (String::new(), String::new(), "#4a2211".into()));
     }
 
     #[test]
