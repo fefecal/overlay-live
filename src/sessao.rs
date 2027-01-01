@@ -344,6 +344,13 @@ impl Sessao {
             self.agradecer.remove(0);
         }
         self.agradecer.push(e.into());
+        // O mesmo presente da mesma pessoa é um momento só, com tudo somado.
+        let mut ja = self.momentos.iter_mut();
+        if let Some(m) = ja.find(|m| m.nome == e.nome && m.presente == e.presente) {
+            m.quantidade = m.quantidade.saturating_add(e.quantidade);
+            m.moedas = m.moedas.saturating_add(e.moedas);
+            return;
+        }
         self.momentos.push(e.into());
         if self.momentos.len() > MAX_MOMENTOS {
             let menor = (0..self.momentos.len()).min_by_key(|&i| self.momentos[i].moedas);

@@ -632,6 +632,22 @@ impl Motor {
     }
 
     /// Ponto e vírgula e a marca no começo: é como o Excel em português abre.
+    /// Um arquivo de dados importado serve para o que ele guarda?
+    pub fn le_o_arquivo(nome: &str, dados: &[u8]) -> bool {
+        fn le<T: serde::de::DeserializeOwned>(_: fn(Motor) -> T, dados: &[u8]) -> bool {
+            serde_json::from_slice::<T>(dados).is_ok()
+        }
+        match nome {
+            "sessao.json" => le(|m| m.sessao, dados),
+            "lives.json" => le(|m| m.lives, dados),
+            "periodos.json" => le(|m| m.periodos, dados),
+            "clube.json" => le(|m| m.clube, dados),
+            "conta.json" => le(|m| m.conta, dados),
+            "pontos.json" => le(|m| m.espectadores, dados),
+            _ => false,
+        }
+    }
+
     pub fn planilha(&self) -> String {
         let mut texto = String::from(
             "\u{feff}Começo;Fim;Minutos;Moedas;Presentes;Pico de público;Curtidas;Seguidores;\

@@ -1,10 +1,27 @@
 /* Configurações do app: aparência, peso, testes e o que aparece no menu. Tudo vale na hora e fica guardado em "ajustes". */
 import { h } from './peca.js';
+import { Backup } from './fonte.js';
 export function criarConfiguracoes(k) {
   const { ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir } = k;
   const PREVIAS = [['mouse', 'Só com o mouse em cima', 'Cada miniatura fica parada e anima quando você passa o mouse. Minha tela e Início só animam no botão Ver animado.'], ['sempre', 'Sempre animando', 'As miniaturas se mexem o tempo todo. Pesa bem mais no processador e na memória.'], ['paradas', 'Sempre paradas', 'Nenhuma miniatura anima. Só o overlay que você abrir.']];
   const troca = (nome, itens, valor, ao) => { const g = h('div.troca', { role: 'group', 'aria-label': nome }, itens.map(([v, n]) => h('button', { type: 'button', 'aria-pressed': v === valor, onclick() { g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); ao(v); } }, n))); return g; };
   const campo = (nome, dica, e) => h('div.campo.quebra', null, h('span', null, nome, dica && h('small', null, dica)), e);
+  /* ---------- Backup: exportar salva tudo num arquivo; importar troca o que está aqui, e o app guarda uma cópia antes ---------- */
+  const SO = { overlays: ['overlay', 'overlays'], sons: ['som', 'sons'], imagens: ['imagem', 'imagens'], videos: ['vídeo', 'vídeos'], lives: ['live guardada', 'lives guardadas'] };
+  function confirmarImportar(b) {
+    const tem = Object.entries(SO).filter(([c]) => b.tem?.[c]).map(([c, n]) => `${b.tem[c]} ${n[b.tem[c] === 1 ? 0 : 1]}`).join(', '), erro = h('p.cf-nao', { role: 'alert' });
+    const vai = h('button.bt.forte', { type: 'button', async onclick() { vai.disabled = nao.disabled = true; vai.textContent = 'Importando…'; erro.textContent = ''; try { await Backup.importar(); d.replaceChildren(h('h2', null, 'Abrindo de novo'), h('p', null, 'O app fecha e abre sozinho com o que veio do backup.')); } catch (e) { erro.textContent = e.message; vai.disabled = nao.disabled = false; vai.textContent = 'Importar e reabrir'; } } }, 'Importar e reabrir');
+    const nao = h('button.bt', { type: 'button', onclick: () => d.close() }, 'Cancelar');
+    const d = h('dialog.janela.cf-importa', { 'aria-label': 'Importar o backup' }, h('h2', null, 'Importar este backup?'), h('p', null, h('b', null, b.arquivo)), tem && h('p.dica', null, 'Tem ' + tem + '.'), h('p', null, 'Os overlays, ajustes e pontos que estão no app agora dão lugar aos do backup. Antes, o app guarda uma cópia do que você tem hoje.'), h('p.dica', null, 'Importe só backups seus ou de quem você confia: um backup também traz ações e comandos.'), erro, h('div.linha.cola', null, vai, nao));
+    d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); nao.focus();
+  }
+  function cartaoBackup() {
+    const ocupa = f => async e => { const b = e.currentTarget; b.disabled = true; try { await f(); } catch (x) { avisar(x.message); } b.disabled = false; };
+    const onde = h('p.dica', { 'aria-live': 'polite' }, Backup.copia && 'Backup importado. A cópia do que você tinha antes está em ' + Backup.copia);
+    return h('section.cartao.form.cf-todo.cf-bk', null, h('h2', null, 'Backup'), h('p', null, 'Um arquivo só, com seus overlays, temas, ajustes, pontos, rankings, sons, imagens e vídeos.'),
+      h('div.linha.cola', null, botao('Exportar backup', 'baixar', ocupa(async () => { const c = await Backup.exportar(); if (c) { onde.textContent = 'Salvo em ' + c; avisar('Backup salvo.'); } }), '.forte'), botao('Importar backup', 'enviar', ocupa(async () => { const b = await Backup.escolher(); if (b) confirmarImportar(b); }))), onde,
+      h('p.dica', null, 'Não vão no arquivo: as senhas e chaves das contas (Spotify, LivePix, ElevenLabs, OBS) e as vozes de IA baixadas. Em outro computador, é só conectar as contas de novo.'));
+  }
   return function pagina() {
     const guarda = (c, v) => { ajustes[c] = v; guardarAjustes(); };
     const cores = h('div.cf-cores', { role: 'group', 'aria-label': 'Cor do painel' }, [['azul', 'Azul'], ['verde', 'Verde'], ['ambar', 'Âmbar'], ['rubi', 'Rubi'], ['grafite', 'Grafite']].map(([c, n]) => h('button.k-' + c, { type: 'button', 'aria-pressed': ajustes.cor === c, onclick() { ajustes.cor = c; vestir(); cores.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); } }, h('i'), n)));
@@ -24,6 +41,7 @@ export function criarConfiguracoes(k) {
         h('section.cartao.form', null, h('h2', null, 'A cada live nova'), h('label.campo.liga', null, h('span', null, 'Zerar a contagem', h('small', null, 'Melhor presente, melhor sequência, presentes combinados, rankings e metas desta live começam do zero.')), h('input', { type: 'checkbox', checked: ajustes.zerarLive !== false, onchange: e => guarda('zerarLive', e.target.checked) }), h('i.chave')), h('p.dica', null, 'Cair e voltar na mesma live não zera. Os rankings de hoje, da semana, do mês e de sempre, o clube e os pontos não mudam com isto.')),
         h('section.cartao.form', null, h('h2', null, 'Aparência'), campo('Fundo do app', '', troca('Fundo do app', [['claro', 'Claro'], ['escuro', 'Escuro']], ajustes.tema, v => { ajustes.tema = v; vestir(); })), h('div.campo.larga', null, h('span', null, 'Cor'), cores)),
         h('section.cartao.form', null, h('h2', null, 'Ao abrir e nos testes'), campo('O app abre em', '', troca('O app abre em', [['inicio', 'Início'], ['aovivo', 'Ao vivo']], ajustes.abre, v => guarda('abre', v))), h('label.campo.liga', null, h('span', null, 'Ir para o Ao vivo quando a live começar', h('small', null, 'O app troca de tela sozinho quando percebe a live no ar.')), h('input', { type: 'checkbox', checked: ajustes.irAoVivo !== false, onchange: e => guarda('irAoVivo', e.target.checked) }), h('i.chave')), campo('Fundo das prévias', '', k.fundos()), h('div.campo.larga', null, h('label', { htmlFor: 'cf-vol' }, 'Volume dos testes'), sai, vol)),
+        cartaoBackup(),
         h('section.cartao.form.cf-todo', null, h('h2', null, 'O que aparece no menu'), h('p.dica', null, 'Desligue o que você não usa. A página continua funcionando e aparece na busca do menu. O botão direito em um item do menu faz o mesmo.'), menu),
         h('section.cartao.cf-todo', null, h('h2', null, 'Outros ajustes'), h('div.cf-ir', null, [['#/obs', 'obs', 'Integrações', 'OBS, Discord, Stream Deck e outros programas.'], ['#/teclas', 'teclas', 'Atalhos', 'As teclas que funcionam dentro do jogo.'], ['#/acoes', 'acoes', 'Perfis', 'Um conjunto de ações, voz e tela para cada jogo.'], ['#/temas', 'cor', 'Temas', 'O visual dos overlays que a live vê.']].map(([u, i, n, s]) => h('a', { href: u }, h('span.ico', null, ic(i)), h('span', null, h('b', null, n), h('small', null, s)))))))];
   };

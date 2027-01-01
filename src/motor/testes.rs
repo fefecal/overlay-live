@@ -136,6 +136,20 @@ fn combo_abandonado_termina_sozinho() {
 }
 
 #[test]
+fn melhores_momentos_juntam_o_mesmo_presente_da_mesma_pessoa() {
+    let mut m = Motor::default();
+    let de = |id, quem: &str, qual, n| Evento { nome: quem.into(), ..presente(id, qual, n, 1, true) };
+    m.evento(de("a", "Bia", "Rose", 5), 1_000);
+    m.evento(de("b", "Bia", "Rose", 10), 60_000);
+    m.evento(de("c", "Leo", "Rose", 1), 61_000);
+    m.evento(de("d", "Bia", "GG", 2), 62_000);
+    let l = m.sessao.resumo().momentos;
+    let vistos: Vec<_> =
+        l.iter().map(|x| (x.nome.as_str(), x.presente.as_str(), x.quantidade, x.moedas)).collect();
+    assert_eq!(vistos, [("Bia", "Rose", 15, 15), ("Leo", "Rose", 1, 1), ("Bia", "GG", 2, 2)]);
+}
+
+#[test]
 fn presente_de_teste_nao_mexe_nos_numeros() {
     let mut m = motor();
     let mut e = presente("t", "Lion", 1, 29_999, true);
@@ -3310,4 +3324,28 @@ fn programa_novo_espera_e_a_escolha_fica_guardada() {
     m.decidir_programa(quem("b"), None, 0);
     m.trocar_config("tikfinity", json!({"ligado": true, "automatico": false}), 0).unwrap();
     assert_eq!((aprova(&m, "b"), aprova(&m, "")), (None, None));
+}
+
+#[test]
+fn programa_guarda_o_nome_da_pessoa_e_cada_script_e_um() {
+    let mut m = Motor::novo(Config::default());
+    let quem = |chave: &str| crate::config::Conhecido {
+        chave: chave.into(),
+        ..Default::default()
+    };
+    m.config.tikfinity.automatico = false;
+    m.decidir_programa(quem("node.exe#a"), Some(true), 0);
+    let aprova = |m: &Motor, chave: &str| m.config.tikfinity.aprova(chave);
+    // A resposta antiga, dada ao Node inteiro, ainda vale.
+    assert_eq!(aprova(&m, "node.exe#a~1"), Some(true));
+    m.decidir_programa(quem("node.exe#a~1"), Some(true), 0);
+    assert_eq!((aprova(&m, "node.exe#a~1"), aprova(&m, "node.exe#a~2")), (Some(true), None));
+    m.apelidar_programa("node.exe#a~1", "  BlazeRush ", 0).unwrap();
+    assert!(m.apelidar_programa("outro", "x", 0).is_err());
+    assert!(m.apelidar_programa("", "x", 0).is_err());
+    let guardados = &m.config.tikfinity.aprovados;
+    assert_eq!((guardados.len(), guardados[0].apelido.as_str()), (1, "BlazeRush"));
+    // Bloquear o Node inteiro bloqueia os scripts, menos o que tem resposta própria.
+    m.decidir_programa(quem("node.exe#a"), Some(false), 0);
+    assert_eq!((aprova(&m, "node.exe#a~1"), aprova(&m, "node.exe#a~2")), (Some(true), Some(false)));
 }

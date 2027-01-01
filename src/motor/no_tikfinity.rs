@@ -41,6 +41,15 @@ impl Motor {
         self.config_mudou("tikfinity", agora);
     }
 
+    pub fn apelidar_programa(&mut self, chave: &str, apelido: &str, agora: u64) -> Result<(), String> {
+        if !self.config.tikfinity.apelidar(chave, apelido) {
+            return Err("esse programa ainda não está guardado: aprove ele primeiro".into());
+        }
+        self.salvar_config = true;
+        self.config_mudou("tikfinity", agora);
+        Ok(())
+    }
+
     pub fn chaves(&self) -> Chaves {
         Chaves {
             acoes: !self.fila.pausada,

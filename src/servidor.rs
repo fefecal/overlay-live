@@ -81,6 +81,10 @@ pub async fn servir(ouvinte: TcpListener, contexto: Contexto) -> std::io::Result
         .route("/api/versao", get(versao))
         .route("/api/lives", get(lives))
         .route("/api/lives/planilha", get(planilha).post(salvar_planilha))
+        .route("/api/backup/exportar", post(backup_exportar))
+        .route("/api/backup/escolher", post(backup_escolher))
+        .route("/api/backup/importar", post(backup_importar))
+        .route("/api/backup/novidade", get(backup_novidade))
         .route("/api/disparar/{id}", get(disparar).post(disparar))
         .route("/api/pessoas", get(pessoas))
         .route("/api/pessoas/extrato", get(extrato))
@@ -428,6 +432,93 @@ async fn salvar_planilha(State(c): State<Contexto>) -> Response {
         Ok(caminho) => Json(json!({"caminho": caminho.to_string_lossy()})).into_response(),
         Err(erro) => recusar(&format!("não consegui salvar a planilha: {erro}")),
     }
+}
+
+/// Uma janela de arquivo por vez, e o backup que a pessoa escolheu nela. O
+/// caminho nunca vem da página.
+static ESCOLHIDO: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+async fn guardar_tudo(c: &Contexto, importando: bool) -> Result<(), String> {
+    let (envio, resposta) = oneshot::channel();
+    let _ = c.comandos.send(Comando::Guardar(importando, envio)).await;
+    resposta.await.unwrap_or_else(|_| Err("o app está fechando".into()))
+}
+
+/// Ler e gravar o backup demora, e o motor não pode esperar.
+async fn de_lado(faz: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Response {
+    match tokio::task::spawn_blocking(faz).await {
+        Ok(Ok(valor)) => Json(valor).into_response(),
+        Ok(Err(erro)) => recusar(&erro),
+        Err(_) => recusar("o backup parou no meio"),
+    }
+}
+
+async fn backup_exportar(State(c): State<Contexto>, Json(dados): Json<Value>) -> Response {
+    if let Err(erro) = guardar_tudo(&c, false).await {
+        return recusar(&erro);
+    }
+    de_lado(move || {
+        let Ok(_vez) = ESCOLHIDO.try_lock() else {
+            return Err("a janela do backup já está aberta".into());
+        };
+        let dia = crate::backup::nome_do_dia(dados["dia"].as_str().unwrap_or_default());
+        let Some(destino) = crate::backup::perguntar(Some(&format!("Overlay Live {dia}.zip"))) else {
+            return Ok(Value::Null);
+        };
+        crate::backup::exportar(&c.pasta, &destino, dados["painel"].clone())?;
+        Ok(json!({"caminho": destino.to_string_lossy()}))
+    })
+    .await
+}
+
+async fn backup_escolher() -> Response {
+    de_lado(|| {
+        let Ok(mut escolhido) = ESCOLHIDO.try_lock() else {
+            return Err("a janela do backup já está aberta".into());
+        };
+        *escolhido = None;
+        let Some(arquivo) = crate::backup::perguntar(None) else {
+            return Ok(Value::Null);
+        };
+        let tem = crate::backup::olhar(&arquivo)?;
+        *escolhido = Some(arquivo);
+        Ok(tem)
+    })
+    .await
+}
+
+async fn backup_importar(State(c): State<Contexto>, Json(dados): Json<Value>) -> Response {
+    if let Err(erro) = guardar_tudo(&c, true).await {
+        return recusar(&erro);
+    }
+    let comandos = c.comandos.clone();
+    let resposta = de_lado(move || {
+        let arquivo = ESCOLHIDO.try_lock().ok().and_then(|mut e| e.take());
+        let arquivo = arquivo.ok_or("escolha o arquivo do backup de novo")?;
+        let dia = dados["dia"].as_str().unwrap_or_default();
+        crate::backup::preparar(&c.pasta, &arquivo, dados["painel"].clone(), dia)?;
+        Ok(json!({"reabre": true}))
+    })
+    .await;
+    if resposta.status().is_success() {
+        crate::REABRIR.store(true, Ordering::Relaxed);
+        // Depois da resposta, para a página dizer o que está acontecendo.
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+            #[cfg(windows)]
+            {
+                let _ = comandos;
+                crate::janela::avisar(crate::janela::Aviso::Reabrir);
+            }
+            #[cfg(not(windows))]
+            let _ = comandos.send(Comando::Encerrar).await;
+        });
+    }
+    resposta
+}
+
+async fn backup_novidade(State(c): State<Contexto>) -> Response {
+    Json(crate::backup::novidade(&c.pasta)).into_response()
 }
 
 /// Grava com um nome que ainda não existe: `lives.csv`, `lives (2).csv`...

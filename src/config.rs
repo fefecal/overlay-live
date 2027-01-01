@@ -2907,6 +2907,8 @@ pub struct Conhecido {
     pub chave: String,
     pub nome: String,
     pub arquivo: String,
+    /// O nome que a pessoa deu.
+    pub apelido: String,
 }
 
 impl Default for Tikfinity {
@@ -2920,15 +2922,39 @@ impl Default for Tikfinity {
     }
 }
 
+/// `node.exe#a1~b2|site` vira `node.exe#a1|site`.
+fn sem_o_script(chave: &str) -> String {
+    match chave.split_once('~') {
+        Some((antes, resto)) => {
+            let depois = resto.find('|').map_or("", |i| &resto[i..]);
+            format!("{antes}{depois}")
+        }
+        None => chave.to_owned(),
+    }
+}
+
 impl Tikfinity {
     /// `None`: falta a pessoa dizer.
     pub fn aprova(&self, chave: &str) -> Option<bool> {
-        let tem = |l: &[Conhecido]| !chave.is_empty() && l.iter().any(|c| c.chave == chave);
-        if tem(&self.bloqueados) {
-            Some(false)
-        } else {
-            (self.automatico || tem(&self.aprovados)).then_some(true)
+        // Até a 4.70 o Node inteiro era um programa só: a resposta dada a ele
+        // vale para cada script, até a pessoa dizer outra coisa do script.
+        for chave in [chave, &sem_o_script(chave)] {
+            let tem = |l: &[Conhecido]| !chave.is_empty() && l.iter().any(|c| c.chave == chave);
+            if tem(&self.bloqueados) {
+                return Some(false);
+            }
+            if tem(&self.aprovados) {
+                return Some(true);
+            }
         }
+        self.automatico.then_some(true)
+    }
+
+    /// Vazio volta ao nome do próprio programa. `false`: ele não está guardado.
+    pub fn apelidar(&mut self, chave: &str, apelido: &str) -> bool {
+        let mut todos = self.aprovados.iter_mut().chain(&mut self.bloqueados);
+        let achou = todos.find(|c| !chave.is_empty() && c.chave == chave);
+        achou.map(|c| c.apelido = apelido.trim().chars().take(40).collect()).is_some()
     }
 
     /// Guarda a escolha, ou esquece o programa com `None`.
@@ -2936,6 +2962,11 @@ impl Tikfinity {
         const MAIS: usize = 200;
         for lista in [&mut self.aprovados, &mut self.bloqueados] {
             lista.retain(|c| c.chave != quem.chave);
+        }
+        // O script entrou com o nome dele: o Node sem nome sai da lista.
+        let geral = sem_o_script(&quem.chave);
+        if aprova == Some(true) && geral != quem.chave {
+            self.aprovados.retain(|c| c.chave != geral || !c.apelido.is_empty());
         }
         let lista = match aprova {
             Some(true) => &mut self.aprovados,

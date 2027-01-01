@@ -108,6 +108,8 @@ pub enum Comando {
     /// O que a janela nova do modo leve mostra.
     JanelaLeve(std::sync::mpsc::Sender<Value>),
     Planilha(oneshot::Sender<String>),
+    /// Grava já o que falta. Diz não se a live está no ar e a pessoa quer importar.
+    Guardar(bool, oneshot::Sender<Result<(), String>>),
     /// O OBS se ligou há pouco: ver se as fontes dele chegaram até aqui.
     ConferirObs,
     Encerrar,
@@ -263,6 +265,7 @@ fn conhecido(p: &tikfinity::Programa) -> crate::config::Conhecido {
         chave: p.quem.chave.clone(),
         nome: p.quem.nome.clone(),
         arquivo: p.quem.arquivo.clone(),
+        apelido: String::new(),
     }
 }
 
@@ -532,6 +535,15 @@ impl Nucleo {
             Comando::Planilha(resposta) => {
                 let _ = resposta.send(self.motor.planilha());
             }
+            Comando::Guardar(importando, resposta) => {
+                let no_ar = importando && self.motor.ao_vivo() == Some(true);
+                let _ = resposta.send(if no_ar {
+                    Err("a live está no ar: termine antes de importar".into())
+                } else {
+                    self.disco.salvar(&mut self.motor);
+                    self.disco.salvar_config(&self.motor.config)
+                });
+            }
             Comando::Encerrar => {}
         }
     }
@@ -664,6 +676,10 @@ impl Nucleo {
             Pedido::Acao(nome, dados) if nome == "tikfinity_decidir" => {
                 let chave = dados["chave"].as_str().unwrap_or_default();
                 self.decidir_programa(chave, dados["aprova"].as_bool(), hora);
+            }
+            Pedido::Acao(nome, dados) if nome == "tikfinity_apelidar" => {
+                let texto = |c: &str| dados[c].as_str().unwrap_or_default();
+                self.motor.apelidar_programa(texto("chave"), texto("apelido"), hora)?;
             }
             Pedido::Acao(nome, _) if nome == "tikfinity_testar" => {
                 let ouvindo = self.alguem_ouve();

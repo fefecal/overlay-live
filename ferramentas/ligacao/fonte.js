@@ -59,6 +59,13 @@ const tudoGuardado = () => Promise.all([...sujas.keys()].map(mandar));
 addEventListener('pagehide', () => { for (const k of sujas.keys()) navigator.sendBeacon ? fetch('/api/config/' + k, { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config[k]) }) : 0; });
 
 const daqui = (nome, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('overlay-live-2' + nome)); localStorage.setItem('overlay-live-2' + nome, JSON.stringify(v)); } catch { return null; } };
+/* ---------- Backup: um arquivo só. Os ajustes que moram no painel vão junto, e voltam antes de ele desenhar. ---------- */
+const PREFIXO = 'overlay-live-2', doPainel = () => Object.fromEntries(Object.keys(localStorage).filter(c => c.startsWith(PREFIXO)).map(c => c.slice(PREFIXO.length)).map(n => [n, daqui(n)])), hoje = () => { const d = new Date(), n = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())} ${n(d.getHours())}h${n(d.getMinutes())}`; };
+const frente = () => window.ipc?.postMessage('frente');
+export const Backup = { copia: '',
+  async exportar() { await tudoGuardado(); frente(); return (await pedir('backup/exportar', { dia: hoje(), painel: doPainel() }))?.caminho || ''; },
+  escolher() { frente(); return pedir('backup/escolher'); }, async importar() { await tudoGuardado(); return pedir('backup/importar', { dia: hoje(), painel: doPainel() }); } };
+{ const veio = await pedir('backup/novidade', undefined, 'GET').catch(() => null); if (veio) { for (const [n, v] of Object.entries(veio.painel || {})) daqui(n, v); Backup.copia = veio.copia || ''; } }
 export function ler(nome, padrao) {
   if (nome === 'meus') return config.overlays.length || daqui('comecou') ? structuredClone(config.overlays) : padrao; // quem apagou tudo não recebe os iniciais de novo
   if (nome === 'mimos') return structuredClone(config.mimos || {});
@@ -223,7 +230,7 @@ export const Programas = {
   ler: () => ({ ...config.tikfinity }), gravar: v => { config.tikfinity = { ...config.tikfinity, ...v }; const { ligado, automatico } = config.tikfinity; return gravar('tikfinity', { ligado, automatico }); },
   get agora() { return Live.estado.tikfinity || { estado: 'desligado', ocupa: '', programas: [] }; }, escutar: f => partes(['tikfinity'], f),
   /* true aprova, false bloqueia, null esquece */
-  decidir: (chave, aprova) => acao('tikfinity_decidir', { chave, aprova }), testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
+  decidir: (chave, aprova) => acao('tikfinity_decidir', { chave, aprova }), apelidar: (chave, apelido) => acao('tikfinity_apelidar', { chave, apelido }), testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
 };
 /* LivePix: os códigos só vão. De volta vem se há conta e como está a conexão. */
 export const LivePix = {

@@ -3,6 +3,7 @@
 mod acervo;
 mod alertas;
 mod amazon;
+mod backup;
 mod config;
 mod correio;
 mod disco;
@@ -66,7 +67,7 @@ fn main() {
         ::leve::abrir();
         return;
     }
-    let ouvinte = match TcpListener::bind(("127.0.0.1", servidor::PORTA)) {
+    let ouvinte = match ocupar_a_porta() {
         Ok(ouvinte) => ouvinte,
         Err(erro) => {
             // Outra cópia já está aberta: mostra o painel dela.
@@ -97,6 +98,35 @@ fn main() {
         drop(comandos);
         let _ = motor.join();
         drop(janela);
+        abrir_outra_vez();
+    }
+}
+
+/// Depois de importar, o app abre outra vez, e o de antes ainda pode estar saindo.
+const DE_NOVO: &str = "--de-novo";
+/// Quando o motor terminar, o app abre outra vez.
+static REABRIR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn ocupar_a_porta() -> std::io::Result<TcpListener> {
+    let voltando = std::env::args().any(|a| a == DE_NOVO);
+    let ate = std::time::Instant::now() + std::time::Duration::from_secs(if voltando { 15 } else { 0 });
+    loop {
+        match TcpListener::bind(("127.0.0.1", servidor::PORTA)) {
+            Err(_) if std::time::Instant::now() < ate => {
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
+            pronto => return pronto,
+        }
+    }
+}
+
+/// Só depois de o motor salvar tudo e terminar.
+fn abrir_outra_vez() {
+    if REABRIR.load(std::sync::atomic::Ordering::Relaxed) {
+        let novo = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg(DE_NOVO).spawn());
+        if let Err(erro) = novo {
+            eprintln!("não consegui abrir de novo: {erro}");
+        }
     }
 }
 
@@ -119,6 +149,7 @@ async fn ligar(
     chegando: mpsc::Receiver<Comando>,
 ) -> std::io::Result<()> {
     let pasta = disco::pasta_padrao();
+    backup::aplicar(&pasta);
     let disco = Disco::novo(pasta.clone())?;
     let usuario = disco.config().usuario;
     let voz = voz::Voz::nova(

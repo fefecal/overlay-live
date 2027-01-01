@@ -17,43 +17,97 @@ pub struct Vizinho {
 
 /// Quem está do outro lado de uma conexão que chegou em `porta`.
 pub fn de(outro: SocketAddr, porta: u16) -> Vizinho {
-    sistema::da_conexao(outro, porta).map(ficha).unwrap_or_default()
+    sistema::da_conexao(outro, porta).map(|(c, script)| ficha(c, script)).unwrap_or_default()
 }
 
 /// Quem ocupa uma porta deste computador.
 pub fn na_porta(porta: u16) -> Vizinho {
-    sistema::ouvindo(porta).map(ficha).unwrap_or_default()
+    sistema::ouvindo(porta).map(|(c, script)| ficha(c, script)).unwrap_or_default()
 }
 
-fn ficha(caminho: PathBuf) -> Vizinho {
+fn ficha(caminho: PathBuf, comando: Vec<String>) -> Vizinho {
     let parte = |p: Option<&std::ffi::OsStr>| p.unwrap_or_default().to_string_lossy().into_owned();
     let arquivo = parte(caminho.file_name());
     let nome = match sistema::descricao(&caminho) {
         Some(d) if !d.trim().is_empty() => d.trim().chars().take(60).collect(),
         _ => parte(caminho.file_stem()),
     };
+    let base = chave(&caminho, &arquivo);
+    // O Node, o Python e o Java abrem muitos programas: quem diz qual é o script.
+    let Some(script) = script(&arquivo, &comando) else {
+        return Vizinho { chave: base, nome, arquivo };
+    };
+    let (nome, curto) = nome_do_script(&script);
     Vizinho {
-        chave: chave(&caminho, &arquivo),
+        chave: format!("{base}~{}", resumo(&script)),
         nome,
-        arquivo,
+        arquivo: format!("{arquivo}, {curto}"),
     }
+}
+
+/// O arquivo que um destes programas está rodando. Nada mais da linha de
+/// comando sai daqui: ela pode ter senhas.
+fn script(arquivo: &str, comando: &[String]) -> Option<String> {
+    let arquivo = arquivo.to_lowercase();
+    let quem = arquivo.trim_end_matches(".exe").trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let java = matches!(quem, "java" | "javaw");
+    if !java && !matches!(quem, "node" | "python" | "pythonw" | "bun" | "deno") {
+        return None;
+    }
+    let com_valor = ["-r", "--require", "--import", "--loader", "--experimental-loader", "-x", "-w"];
+    let mut partes = comando.iter().skip(1);
+    while let Some(p) = partes.next() {
+        if java {
+            if p == "-jar" {
+                return partes.next().cloned();
+            }
+        } else if com_valor.contains(&p.to_lowercase().as_str()) {
+            partes.next();
+        } else if !p.starts_with('-') && p != "run" {
+            let fim = p.to_lowercase();
+            let serve = [".js", ".mjs", ".cjs", ".ts", ".py", ".pyw"].iter().any(|f| fim.ends_with(f));
+            return serve.then(|| p.clone());
+        } else if matches!(p.as_str(), "-e" | "--eval" | "-c" | "-m" | "-p") {
+            return None;
+        }
+    }
+    None
+}
+
+/// O nome da pasta diz mais que `index.js`. A da pessoa não entra.
+fn nome_do_script(script: &str) -> (String, String) {
+    let partes: Vec<&str> = script.split(['/', '\\']).filter(|p| !p.is_empty() && *p != ".").collect();
+    let curto = partes.last().copied().unwrap_or(script).to_owned();
+    let comuns = ["dist", "build", "src", "bin", "out", "lib", "app", "scripts"];
+    let pastas = &partes[..partes.len().saturating_sub(1)];
+    let qual = pastas.iter().rposition(|p| !comuns.contains(&p.to_lowercase().as_str()));
+    let pasta = qual.filter(|&i| {
+        let de_gente = i > 0 && matches!(pastas[i - 1].to_lowercase().as_str(), "users" | "home");
+        !de_gente && !pastas[i].ends_with(':') && pastas[i] != ".."
+    });
+    let nome = pasta.map_or(curto.as_str(), |i| pastas[i]).chars().take(60).collect();
+    (nome, curto.chars().take(60).collect())
 }
 
 /// Sem os números: muitos programas mudam de pasta a cada versão.
 fn chave(caminho: &Path, arquivo: &str) -> String {
-    let caminho = caminho.to_string_lossy().to_lowercase();
+    format!("{}#{}", arquivo.to_lowercase(), resumo(&caminho.to_string_lossy()))
+}
+
+fn resumo(caminho: &str) -> String {
+    let caminho = caminho.to_lowercase();
     let sem: String = caminho.chars().filter(|c| !c.is_ascii_digit()).collect();
     let resumo = Sha256::digest(sem);
-    let curto: String = resumo.iter().take(6).map(|b| format!("{b:02x}")).collect();
-    format!("{}#{curto}", arquivo.to_lowercase())
+    resumo.iter().take(6).map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(windows)]
 mod sistema {
+    use std::ffi::c_void;
     use std::net::{IpAddr, SocketAddr};
     use std::path::{Path, PathBuf};
 
-    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree, UNICODE_STRING};
     use windows::Win32::NetworkManagement::IpHelper::{
         GetExtendedTcpTable, TCP_TABLE_OWNER_PID_ALL,
     };
@@ -64,6 +118,7 @@ mod sistema {
         OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
         QueryFullProcessImageNameW,
     };
+    use windows::Win32::UI::Shell::CommandLineToArgvW;
     use windows::core::{HSTRING, PWSTR};
 
     const V4: u32 = 2;
@@ -113,27 +168,65 @@ mod sistema {
             .collect()
     }
 
-    fn caminho(processo: u32) -> Option<PathBuf> {
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtQueryInformationProcess(alca: HANDLE, o_que: u32, onde: *mut c_void, tamanho: u32, leu: *mut u32) -> i32;
+    }
+    /// `ProcessCommandLineInformation`, do Windows 8.1 em diante.
+    const COMANDO: u32 = 60;
+
+    /// As partes da linha de comando. Vazia quando o Windows não conta.
+    fn comando(alca: HANDLE) -> Vec<String> {
+        let mut dados = vec![0_u64; 8_200];
+        let mut leu = 0_u32;
+        let tamanho = (dados.len() * 8) as u32;
+        // SAFETY: `dados` tem `tamanho` bytes e está alinhado. O texto fica
+        // dentro dele, o que se confere antes de ler, e as partes são copiadas.
+        unsafe {
+            if NtQueryInformationProcess(alca, COMANDO, dados.as_mut_ptr().cast(), tamanho, &mut leu) != 0 {
+                return Vec::new();
+            }
+            let texto = &*dados.as_ptr().cast::<UNICODE_STRING>();
+            let (inicio, letras) = (texto.Buffer.0 as usize, usize::from(texto.Length) / 2);
+            let base = dados.as_ptr() as usize;
+            if letras == 0 || inicio < base || inicio + letras * 2 > base + tamanho as usize {
+                return Vec::new();
+            }
+            let texto = String::from_utf16_lossy(std::slice::from_raw_parts(texto.Buffer.0, letras));
+            let mut n = 0;
+            let partes = CommandLineToArgvW(&HSTRING::from(texto), &mut n);
+            if partes.is_null() {
+                return Vec::new();
+            }
+            let todas = std::slice::from_raw_parts(partes, n.max(0) as usize);
+            let copia = todas.iter().map(|p| p.to_string().unwrap_or_default()).collect();
+            let _ = LocalFree(Some(HLOCAL(partes.cast())));
+            copia
+        }
+    }
+
+    fn caminho(processo: u32) -> Option<(PathBuf, Vec<String>)> {
         // SAFETY: a alça é fechada, e o tamanho é o do espaço.
         unsafe {
             let alca = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processo).ok()?;
             let mut letras = [0_u16; 1_024];
             let mut n = letras.len() as u32;
             let leu = QueryFullProcessImageNameW(alca, PROCESS_NAME_WIN32, PWSTR(letras.as_mut_ptr()), &mut n);
+            let comando = comando(alca);
             let _ = CloseHandle(alca);
             leu.ok()?;
-            Some(PathBuf::from(String::from_utf16_lossy(&letras[..n as usize])))
+            Some((PathBuf::from(String::from_utf16_lossy(&letras[..n as usize])), comando))
         }
     }
 
-    pub fn da_conexao(outro: SocketAddr, porta: u16) -> Option<PathBuf> {
+    pub fn da_conexao(outro: SocketAddr, porta: u16) -> Option<(PathBuf, Vec<String>)> {
         let familia = if matches!(outro.ip(), IpAddr::V4(_)) { V4 } else { V6 };
         let linhas = tabela(familia);
         let achou = linhas.iter().find(|l| l.daqui == outro.port() && l.de_la == porta)?;
         caminho(achou.processo)
     }
 
-    pub fn ouvindo(porta: u16) -> Option<PathBuf> {
+    pub fn ouvindo(porta: u16) -> Option<(PathBuf, Vec<String>)> {
         let linhas = tabela(V4).into_iter().chain(tabela(V6));
         let achou = linhas.into_iter().find(|l| l.estado == ESPERANDO && l.daqui == porta)?;
         caminho(achou.processo)
@@ -175,7 +268,7 @@ mod sistema {
     use std::net::SocketAddr;
     use std::path::{Path, PathBuf};
 
-    fn dono(quer: impl Fn(u16, u16, &str) -> bool) -> Option<PathBuf> {
+    fn dono(quer: impl Fn(u16, u16, &str) -> bool) -> Option<(PathBuf, Vec<String>)> {
         let porta = |s: &str| u16::from_str_radix(s.rsplit(':').next()?, 16).ok();
         let soquete = ["/proc/net/tcp", "/proc/net/tcp6"].iter().find_map(|arquivo| {
             let texto = std::fs::read_to_string(arquivo).ok()?;
@@ -190,15 +283,20 @@ mod sistema {
             let dele = abertos.any(|f| {
                 std::fs::read_link(f.path()).is_ok_and(|l| l.to_string_lossy() == soquete)
             });
-            dele.then(|| std::fs::read_link(p.path().join("exe")).ok()).flatten()
+            let comando = || {
+                let tudo = std::fs::read(p.path().join("cmdline")).unwrap_or_default();
+                let tudo = String::from_utf8_lossy(&tudo).into_owned();
+                tudo.split_terminator('\0').map(str::to_owned).collect()
+            };
+            dele.then(|| Some((std::fs::read_link(p.path().join("exe")).ok()?, comando()))).flatten()
         })
     }
 
-    pub fn da_conexao(outro: SocketAddr, porta: u16) -> Option<PathBuf> {
+    pub fn da_conexao(outro: SocketAddr, porta: u16) -> Option<(PathBuf, Vec<String>)> {
         dono(|daqui, de_la, _| daqui == outro.port() && de_la == porta)
     }
 
-    pub fn ouvindo(porta: u16) -> Option<PathBuf> {
+    pub fn ouvindo(porta: u16) -> Option<(PathBuf, Vec<String>)> {
         dono(|daqui, _, estado| daqui == porta && estado == "0A")
     }
 
@@ -218,6 +316,25 @@ mod testes {
         assert!(uma.starts_with("jogo.exe#") && !uma.contains("ana"));
         assert_eq!(uma, outra);
         assert_ne!(uma, chave(Path::new("C:/Outra/Jogo.exe"), "Jogo.exe"));
+    }
+
+    #[test]
+    fn cada_script_do_node_e_um_programa() {
+        let abre = |partes: &[&str]| {
+            let partes = partes.iter().map(|p| (*p).to_owned()).collect();
+            ficha(PathBuf::from("/nodejs/node.exe"), partes)
+        };
+        let mod_ = abre(&["node", "--max-old-space-size=99", "-r", "x.js", r"C:\Users\Ana\blazerush-mod\dist\index.js", "--senha=1"]);
+        assert_eq!((mod_.nome.as_str(), mod_.arquivo.as_str()), ("blazerush-mod", "node.exe, index.js"));
+        let outro = abre(&["node", r"C:\Users\Ana\outro\index.js"]);
+        assert_ne!(mod_.chave, outro.chave);
+        let da_pessoa = abre(&["node", r"C:\Users\Ana\index.js"]);
+        assert_eq!(da_pessoa.nome, "index.js");
+        let solto = abre(&["node", "-e", "1"]);
+        assert_eq!((solto.nome.as_str(), solto.chave.contains('~')), ("node", false));
+        let jar = ["javaw", "-Xmx2G", "-jar", "/mods/servidor.jar"].map(str::to_owned);
+        assert_eq!(script("javaw.exe", &jar).as_deref(), Some("/mods/servidor.jar"));
+        assert_eq!(script("jogo.exe", &jar), None);
     }
 
     #[test]

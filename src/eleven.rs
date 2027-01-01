@@ -506,6 +506,7 @@ fn as_minhas(resposta: &Value) -> Vec<Value> {
             "idade": l["age"], "sotaque": l["accent"], "lingua": l["language"],
             "uso": l["use_case"], "categoria": v["category"],
             "descricao": v["description"], "conta": true,
+            "fabrica": v["category"] == "premade",
             "da_biblioteca": v["category"] == "professional" || !v["sharing"].is_null()}))
     };
     vozes.filter_map(uma).collect()
@@ -634,6 +635,14 @@ mod testes {
         let iguais = json!({"voices": [{"voice_id": "a", "name": "Ana"},
             {"voice_id": "b", "name": "Ana"}]});
         assert_eq!(as_vozes(&iguais)[1].0.nome, "ElevenLabs Ana 2");
+    }
+
+    #[test]
+    fn voz_de_fabrica_vem_marcada() {
+        let r = json!({"voices": [{"voice_id": "Ab1", "name": "Sarah", "category": "premade"},
+            {"voice_id": "Ab2", "name": "Eu", "category": "cloned"}]});
+        let v = as_minhas(&r);
+        assert_eq!((&v[0]["fabrica"], &v[1]["fabrica"]), (&json!(true), &json!(false)));
     }
 
     #[test]

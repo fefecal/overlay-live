@@ -33,6 +33,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, ReleaseCapture, VK_LBUTTON, VK_RBUTTON,
 };
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetCursorPos, GetSystemMetrics, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
     HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsIconic, MB_ICONERROR, MB_OK, MessageBoxW,
@@ -141,6 +142,8 @@ pub enum Aviso {
     /// Todas as teclas de atalho, no lugar das de antes.
     Atalhos(Vec<Atalho>),
     Menu(MenuEvent),
+    /// Os dados mudaram por baixo: fecha tudo e abre outra vez.
+    Reabrir,
 }
 
 static AVISOS: std::sync::OnceLock<EventLoopProxy<Aviso>> = std::sync::OnceLock::new();
@@ -333,6 +336,18 @@ pub fn bandeja(comandos: Sender<Comando>, motor: JoinHandle<()>) {
                     None => novos.into_iter().map(|a| a.tecla).collect(),
                 };
                 let _ = comandos.try_send(Comando::TeclasRecusadas(recusadas));
+            }
+            Event::UserEvent(Aviso::Reabrir) => {
+                icone = None;
+                leve = None;
+                nova.fechar();
+                fechar_painel(&mut painel);
+                let _ = comandos.blocking_send(Comando::Encerrar);
+                if let Some(motor) = motor.take() {
+                    let _ = motor.join();
+                }
+                crate::abrir_outra_vez();
+                *controle = ControlFlow::Exit;
             }
             Event::UserEvent(Aviso::Menu(evento)) => match evento.id.as_ref() {
                 "abrir" => avisar(Aviso::AbrirPainel),
@@ -1035,6 +1050,13 @@ pub fn painel() {
                 }
                 "fechar" => *controle = ControlFlow::Exit,
                 "janela" => mostrar_estado(&pagina, &janela),
+                // A janela de salvar é do processo do motor: sem licença, abriria atrás desta.
+                "frente" => {
+                    // SAFETY: só dá a licença, que vale até o próximo clique.
+                    unsafe {
+                        let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                }
                 pedido => mexer_na_janela(&janela, pedido),
             },
             Event::WindowEvent {
