@@ -1,12 +1,13 @@
 //! Atende, no endereço do TikFinity, os jogos e programas feitos para ele. O
 //! formato foi conferido com mensagens que o TikFinity mandou numa live real.
 
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::Router;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
@@ -18,6 +19,7 @@ use tokio::time::sleep;
 
 use crate::evento::{Evento, Tipo};
 use crate::nucleo::Comando;
+use crate::vizinho::{self, Vizinho};
 
 /// Está escrita dentro dos programas dos outros: não dá para escolher.
 const PORTA: u16 = 21213;
@@ -42,13 +44,24 @@ pub enum Estado {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Situacao {
     pub estado: Estado,
-    /// Quantos programas estão ouvindo, fora o Stream Deck.
-    pub programas: usize,
+    /// Quem está no endereço, quando é outro programa.
+    pub ocupa: String,
+    pub programas: Vec<Conectado>,
+}
+
+/// Uma linha da lista. Duas conexões do mesmo programa são uma só.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Conectado {
+    pub chave: String,
+    pub nome: String,
+    pub arquivo: String,
     pub stream_deck: bool,
+    /// Espera a pessoa aprovar, e até lá não recebe nada.
+    pub espera: bool,
 }
 
 pub enum Recado {
-    Estado(Estado),
+    Estado(Estado, String),
     Entrou(Programa),
     Saiu(u64),
     Pediu(u64, Value),
@@ -56,6 +69,7 @@ pub enum Recado {
 
 pub struct Programa {
     pub id: u64,
+    pub quem: Vizinho,
     pub stream_deck: bool,
     pub fila: Sender<Utf8Bytes>,
 }
@@ -68,16 +82,17 @@ struct Quem {
 
 /// Espera o endereço ficar livre e atende até ser descartado.
 pub async fn atender(comandos: Sender<Comando>) {
-    let dizer = async |estado| {
+    let dizer = async |estado, quem| {
         let _ = comandos
-            .send(Comando::Tikfinity(Recado::Estado(estado)))
+            .send(Comando::Tikfinity(Recado::Estado(estado, quem)))
             .await;
     };
     loop {
         match TcpListener::bind(("127.0.0.1", PORTA)).await {
             Ok(ouvinte) => {
-                dizer(Estado::Ligado).await;
+                dizer(Estado::Ligado, String::new()).await;
                 let rotas = Router::new().fallback(abrir).with_state(comandos.clone());
+                let rotas = rotas.into_make_service_with_connect_info::<SocketAddr>();
                 // Quem procura "localhost" pode tentar primeiro pelo IPv6.
                 match TcpListener::bind(("::1", PORTA)).await {
                     Ok(v6) => {
@@ -89,7 +104,10 @@ pub async fn atender(comandos: Sender<Comando>) {
                     Err(_) => drop(axum::serve(ouvinte, rotas).await),
                 }
             }
-            Err(_) => dizer(Estado::Ocupado).await,
+            Err(_) => {
+                let quem = tokio::task::spawn_blocking(|| vizinho::na_porta(PORTA)).await;
+                dizer(Estado::Ocupado, quem.unwrap_or_default().nome).await;
+            }
         }
         sleep(TENTAR_DE_NOVO).await;
     }
@@ -97,28 +115,62 @@ pub async fn atender(comandos: Sender<Comando>) {
 
 async fn abrir(
     State(comandos): State<Sender<Comando>>,
+    ConnectInfo(de): ConnectInfo<SocketAddr>,
     Query(quem): Query<Quem>,
     cabecalhos: HeaderMap,
     pedido: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response {
     let Ok(pedido) = pedido else {
-        return "Overlay Live, no lugar do TikFinity".into_response();
+        return "Overlay Live".into_response();
     };
     // Todo navegador diz de que site veio. Um site pode ouvir a live, como no
     // TikFinity, mas só um programa daqui pode mandar rodar uma ação.
-    let site = cabecalhos.contains_key(header::ORIGIN);
+    let site = cabecalhos.get(header::ORIGIN).map(|o| {
+        let o = o.to_str().unwrap_or_default();
+        let o = o.split_once("://").map_or(o, |o| o.1);
+        o.chars().take(60).collect::<String>()
+    });
     let stream_deck = quem.service == STREAM_DECK;
+    let achado = tokio::task::spawn_blocking(move || vizinho::de(de, PORTA)).await;
+    let quem = apresentar(achado.unwrap_or_default(), site.as_deref(), stream_deck);
+    let site = site.is_some();
     pedido
         .max_message_size(64 * 1_024)
-        .on_upgrade(move |ws| conversar(ws, stream_deck, site, comandos))
+        .on_upgrade(move |ws| conversar(ws, quem, stream_deck, site, comandos))
 }
 
-async fn conversar(ws: WebSocket, stream_deck: bool, site: bool, comandos: Sender<Comando>) {
+/// Um navegador abre muitos sites, e cada um é aprovado por si.
+fn apresentar(mut quem: Vizinho, site: Option<&str>, stream_deck: bool) -> Vizinho {
+    if stream_deck {
+        quem.nome = "Stream Deck".into();
+        if !quem.chave.is_empty() {
+            quem.chave += "|streamdeck";
+        }
+    }
+    if let Some(site) = site {
+        if !quem.chave.is_empty() {
+            quem.chave += &format!("|{site}");
+        }
+        quem.nome = match (site, quem.nome.as_str()) {
+            ("" | "null", "") => "Uma página do navegador".into(),
+            ("" | "null", navegador) => format!("Uma página no {navegador}"),
+            (site, "") => site.to_owned(),
+            (site, navegador) => format!("{site}, no {navegador}"),
+        };
+    }
+    if quem.nome.is_empty() {
+        quem.nome = "Programa sem nome".into();
+    }
+    quem
+}
+
+async fn conversar(ws: WebSocket, quem: Vizinho, stream_deck: bool, site: bool, comandos: Sender<Comando>) {
     let id = fastrand::u64(..);
     let (fila, mut chegando) = mpsc::channel(FILA);
     let dizer = async |recado| comandos.send(Comando::Tikfinity(recado)).await.is_ok();
     let programa = Programa {
         id,
+        quem,
         stream_deck,
         fila,
     };

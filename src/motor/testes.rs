@@ -3285,3 +3285,29 @@ fn a_meta_de_pix_so_leva_o_simbolo_quando_ele_esta_ligado() {
     assert_eq!(m.metas()[0]["antes"], "R$ ");
     assert!(m.metas()[1].get("antes").is_none());
 }
+
+#[test]
+fn programa_novo_espera_e_a_escolha_fica_guardada() {
+    let mut m = Motor::novo(Config::default());
+    let quem = |chave: &str| crate::config::Conhecido {
+        chave: chave.into(),
+        ..Default::default()
+    };
+    let aprova = |m: &Motor, chave: &str| m.config.tikfinity.aprova(chave);
+    // Conectou, entrou: perguntar é escolha da pessoa.
+    assert_eq!(aprova(&m, "a"), Some(true));
+    m.config.tikfinity.automatico = false;
+    assert_eq!(aprova(&m, "a"), None);
+    m.decidir_programa(quem("a"), Some(true), 0);
+    m.decidir_programa(quem("b"), Some(false), 0);
+    assert!(m.salvar_config);
+    // O painel manda só as chaves de ligar: as listas não se perdem.
+    let liga = json!({"ligado": true, "automatico": true, "aprovados": [], "bloqueados": []});
+    m.trocar_config("tikfinity", liga, 0).unwrap();
+    assert_eq!((aprova(&m, "a"), aprova(&m, "b")), (Some(true), Some(false)));
+    // Sozinho entra quem é novo, e até quem o Windows não disse quem é.
+    assert_eq!((aprova(&m, "c"), aprova(&m, "")), (Some(true), Some(true)));
+    m.decidir_programa(quem("b"), None, 0);
+    m.trocar_config("tikfinity", json!({"ligado": true, "automatico": false}), 0).unwrap();
+    assert_eq!((aprova(&m, "b"), aprova(&m, "")), (None, None));
+}

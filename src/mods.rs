@@ -12,7 +12,7 @@ const MAX_RESPOSTA: usize = 2 * 1_024 * 1_024;
 
 const NAO_ACHEI: &str = "Não achei nenhum jogo ou mod nessa porta. Abra o jogo com o mod ligado e \
      confira o número.";
-const NAO_ENTENDI: &str = "O programa dessa porta não fala como os mods do TikFinity.";
+const NAO_ENTENDI: &str = "O programa dessa porta não mostrou nenhuma ação que o app entenda.";
 
 /// O nome do mod e as ações dele, por categoria.
 pub async fn listar(porta: u16) -> Result<Value, String> {

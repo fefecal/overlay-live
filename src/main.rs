@@ -31,6 +31,7 @@ mod teclado;
 mod tikfinity;
 mod tiktok;
 mod uso;
+mod vizinho;
 mod voicemod;
 mod voz;
 mod vozia;

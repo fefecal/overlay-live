@@ -191,7 +191,10 @@ impl<C, P> Drop for Ligacao<C, P> {
 
 struct Atendimento {
     estado: tikfinity::Estado,
+    ocupa: String,
     programas: Vec<tikfinity::Programa>,
+    /// Conectados, mas sem receber nada até a pessoa aprovar.
+    esperando: Vec<tikfinity::Programa>,
     /// O que os programas já sabem, para só avisar o que muda.
     chaves: Chaves,
     ao_vivo: bool,
@@ -207,18 +210,59 @@ impl Atendimento {
     }
 
     fn situacao(&self) -> tikfinity::Situacao {
-        let decks = self.programas.iter().filter(|p| p.stream_deck).count();
+        let mut programas: Vec<tikfinity::Conectado> = Vec::new();
+        let todos = self.esperando.iter().map(|p| (p, true));
+        for (p, espera) in todos.chain(self.programas.iter().map(|p| (p, false))) {
+            let chave = Self::chave(p);
+            if !programas.iter().any(|c| c.chave == chave) {
+                programas.push(tikfinity::Conectado {
+                    chave,
+                    nome: p.quem.nome.clone(),
+                    arquivo: p.quem.arquivo.clone(),
+                    stream_deck: p.stream_deck,
+                    espera,
+                });
+            }
+        }
         tikfinity::Situacao {
             estado: self.estado,
-            programas: self.programas.len() - decks,
-            stream_deck: decks > 0,
+            ocupa: self.ocupa.clone(),
+            programas,
         }
+    }
+
+    /// Quem o Windows não disse quem é vale só por esta conexão.
+    fn chave(p: &tikfinity::Programa) -> String {
+        match p.quem.chave.as_str() {
+            "" => format!("?{:x}", p.id),
+            chave => chave.to_owned(),
+        }
+    }
+
+    /// Deixa entrar quem foi aprovado, com o que já se sabe da live.
+    fn receber(&mut self, programa: tikfinity::Programa, assistindo: u64) {
+        for mensagem in [
+            self.chaves.mensagem(),
+            tikfinity::ao_vivo(self.ao_vivo),
+            tikfinity::publico(if self.ao_vivo { assistindo } else { 0 }),
+        ] {
+            let _ = programa.fila.try_send(mensagem.into());
+        }
+        self.programas.push(programa);
     }
 }
 
 impl Drop for Atendimento {
     fn drop(&mut self) {
         self.tarefa.abort();
+    }
+}
+
+fn conhecido(p: &tikfinity::Programa) -> crate::config::Conhecido {
+    crate::config::Conhecido {
+        chave: p.quem.chave.clone(),
+        nome: p.quem.nome.clone(),
+        arquivo: p.quem.arquivo.clone(),
     }
 }
 
@@ -558,6 +602,7 @@ impl Nucleo {
                 }
                 if secao == "tikfinity" {
                     self.ligar_tikfinity();
+                    self.rever_programas(hora);
                 }
                 #[cfg(windows)]
                 if secao == "local" {
@@ -611,6 +656,10 @@ impl Nucleo {
                     Some(l) => drop(l.pedidos.try_send(livepix::Pedido::Ler)),
                     None => self.ligar_livepix(self.disco.conta_do_livepix()),
                 }
+            }
+            Pedido::Acao(nome, dados) if nome == "tikfinity_decidir" => {
+                let chave = dados["chave"].as_str().unwrap_or_default();
+                self.decidir_programa(chave, dados["aprova"].as_bool(), hora);
             }
             Pedido::Acao(nome, _) if nome == "tikfinity_testar" => {
                 let ouvindo = self.alguem_ouve();
@@ -759,7 +808,9 @@ impl Nucleo {
         }
         self.tikfinity = ligado.then(|| Atendimento {
             estado: tikfinity::Estado::default(),
+            ocupa: String::new(),
             programas: Vec::new(),
+            esperando: Vec::new(),
             chaves: Chaves::default(),
             ao_vivo: false,
             tarefa: tokio::spawn(tikfinity::atender(self.comandos.clone())).abort_handle(),
@@ -770,19 +821,17 @@ impl Nucleo {
         // Pode chegar um último depois de desligar: o programa é solto aqui.
         let Some(a) = &mut self.tikfinity else { return };
         match recado {
-            tikfinity::Recado::Estado(estado) => a.estado = estado,
+            tikfinity::Recado::Estado(estado, quem) => (a.estado, a.ocupa) = (estado, quem),
             tikfinity::Recado::Entrou(programa) => {
-                let assistindo = self.motor.sessao.numeros.assistindo;
-                for mensagem in [
-                    a.chaves.mensagem(),
-                    tikfinity::ao_vivo(a.ao_vivo),
-                    tikfinity::publico(if a.ao_vivo { assistindo } else { 0 }),
-                ] {
-                    let _ = programa.fila.try_send(mensagem.into());
-                }
-                a.programas.push(programa);
+                a.esperando.push(programa);
+                self.rever_programas(hora);
             }
-            tikfinity::Recado::Saiu(id) => a.programas.retain(|p| p.id != id),
+            tikfinity::Recado::Saiu(id) => {
+                a.programas.retain(|p| p.id != id);
+                a.esperando.retain(|p| p.id != id);
+            }
+            // Quem espera aprovação não manda nada no app.
+            tikfinity::Recado::Pediu(id, _) if !a.programas.iter().any(|p| p.id == id) => {}
             tikfinity::Recado::Pediu(id, pedido) => {
                 match self.motor.pedido_do_tikfinity(&pedido, hora) {
                     Ok(Some(resposta)) => {
@@ -796,6 +845,58 @@ impl Nucleo {
                     }
                 }
             }
+        }
+    }
+
+    /// Separa de novo quem entra, quem espera e quem fica de fora.
+    fn rever_programas(&mut self, hora: u64) {
+        let Some(a) = &mut self.tikfinity else { return };
+        let assistindo = self.motor.sessao.numeros.assistindo;
+        let mut novos = Vec::new();
+        // Solto, o programa é desconectado.
+        a.programas.retain(|p| self.motor.config.tikfinity.aprova(&p.quem.chave) != Some(false));
+        for p in std::mem::take(&mut a.esperando) {
+            match self.motor.config.tikfinity.aprova(&p.quem.chave) {
+                Some(true) => {
+                    novos.push(conhecido(&p));
+                    a.receber(p, assistindo);
+                }
+                Some(false) => {}
+                None => a.esperando.push(p),
+            }
+        }
+        for quem in novos {
+            let guardados = &self.motor.config.tikfinity.aprovados;
+            if !quem.chave.is_empty() && !guardados.iter().any(|c| c.chave == quem.chave) {
+                self.motor.decidir_programa(quem, Some(true), hora);
+            }
+        }
+    }
+
+    /// `None` esquece: o programa volta a pedir.
+    fn decidir_programa(&mut self, chave: &str, aprova: Option<bool>, hora: u64) {
+        let config = &self.motor.config.tikfinity;
+        let guardados = config.aprovados.iter().chain(&config.bloqueados);
+        let mut quem = guardados.into_iter().find(|c| c.chave == chave).cloned();
+        let assistindo = self.motor.sessao.numeros.assistindo;
+        if let Some(a) = &mut self.tikfinity {
+            let deste = |p: &tikfinity::Programa| Atendimento::chave(p) == chave;
+            quem = quem.or_else(|| {
+                let todos = a.esperando.iter().chain(&a.programas);
+                todos.into_iter().find(|p| deste(p)).map(conhecido)
+            });
+            let (dele, outros) = std::mem::take(&mut a.esperando).into_iter().partition(deste);
+            a.esperando = outros;
+            let mut dele: Vec<_> = dele;
+            if aprova == Some(true) {
+                dele.drain(..).for_each(|p| a.receber(p, assistindo));
+            } else {
+                // Solto aqui, ele desconecta, e volta a pedir se foi esquecido.
+                a.programas.retain(|p| !deste(p));
+            }
+        }
+        if let Some(quem) = quem {
+            self.motor.decidir_programa(quem, aprova, hora);
         }
     }
 

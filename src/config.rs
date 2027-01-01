@@ -312,7 +312,13 @@ impl Config {
             "teclas" => ler(&mut self.teclas, valor),
             "metas" => lista(&mut self.metas, valor, |m: &MetaDaTela| &m.id),
             "contadores" => lista(&mut self.contadores, valor, |c: &Contador| &c.id),
-            "tikfinity" => ler(&mut self.tikfinity, valor),
+            "tikfinity" => {
+                let mut novo = Tikfinity::default();
+                ler(&mut novo, valor)?;
+                let antes = &mut self.tikfinity;
+                (antes.ligado, antes.automatico) = (novo.ligado, novo.automatico);
+                Ok(())
+            }
             "livepix" => ler(&mut self.livepix, valor),
             "voicemod" => {
                 let antes = self.voicemod.chave.clone();
@@ -2880,10 +2886,64 @@ impl Default for Elevenlabs {
 
 /// Atender os programas feitos para o TikFinity. Não muda com o perfil, e começa
 /// desligado para não tirar o lugar de um TikFinity em uso.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tikfinity {
     pub ligado: bool,
+    /// Programa novo entra sem perguntar. Os bloqueados seguem de fora.
+    pub automatico: bool,
+    /// Mudam um a um, por `decidir`, e nunca pela configuração inteira.
+    pub aprovados: Vec<Conhecido>,
+    pub bloqueados: Vec<Conhecido>,
+}
+
+/// Um programa que a pessoa já aprovou ou bloqueou: ver `vizinho::Vizinho`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Conhecido {
+    pub chave: String,
+    pub nome: String,
+    pub arquivo: String,
+}
+
+impl Default for Tikfinity {
+    fn default() -> Self {
+        Self {
+            ligado: false,
+            automatico: true,
+            aprovados: Vec::new(),
+            bloqueados: Vec::new(),
+        }
+    }
+}
+
+impl Tikfinity {
+    /// `None`: falta a pessoa dizer.
+    pub fn aprova(&self, chave: &str) -> Option<bool> {
+        let tem = |l: &[Conhecido]| !chave.is_empty() && l.iter().any(|c| c.chave == chave);
+        if tem(&self.bloqueados) {
+            Some(false)
+        } else {
+            (self.automatico || tem(&self.aprovados)).then_some(true)
+        }
+    }
+
+    /// Guarda a escolha, ou esquece o programa com `None`.
+    pub fn decidir(&mut self, quem: Conhecido, aprova: Option<bool>) {
+        const MAIS: usize = 200;
+        for lista in [&mut self.aprovados, &mut self.bloqueados] {
+            lista.retain(|c| c.chave != quem.chave);
+        }
+        let lista = match aprova {
+            Some(true) => &mut self.aprovados,
+            Some(false) => &mut self.bloqueados,
+            None => return,
+        };
+        if !quem.chave.is_empty() {
+            lista.truncate(MAIS - 1);
+            lista.insert(0, quem);
+        }
+    }
 }
 
 /// Ligação com o obs-websocket. Não muda com o perfil.

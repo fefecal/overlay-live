@@ -218,11 +218,12 @@ export const Integra = {
   ler: () => ({ discord: { ...config.discord }, chave: config.integra.chave }), disparar: id => `${location.origin}/api/disparar/${encodeURIComponent(id)}?chave=${config.integra.chave}`, gravar: ({ discord: { tem_endereco, ...d } }) => gravar('discord', d),
   acao: (nome, dados) => tudoGuardado().then(() => acao(nome, dados)), get abertos() { return Live.estado.fontes?.abertos || []; }, escutar: f => partes(['fontes', 'obs'], f),
 };
-/* Jogos, mods e botões feitos para o TikFinity. */
+/* Jogos, mods e botões que ouvem a live. */
 export const Programas = {
-  ler: () => ({ ...config.tikfinity }), gravar: v => { config.tikfinity = { ...config.tikfinity, ...v }; return gravar('tikfinity', config.tikfinity); },
-  get agora() { return Live.estado.tikfinity || { estado: 'desligado', programas: 0, stream_deck: false }; }, escutar: f => partes(['tikfinity'], f),
-  testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
+  ler: () => ({ ...config.tikfinity }), gravar: v => { config.tikfinity = { ...config.tikfinity, ...v }; const { ligado, automatico } = config.tikfinity; return gravar('tikfinity', { ligado, automatico }); },
+  get agora() { return Live.estado.tikfinity || { estado: 'desligado', ocupa: '', programas: [] }; }, escutar: f => partes(['tikfinity'], f),
+  /* true aprova, false bloqueia, null esquece */
+  decidir: (chave, aprova) => acao('tikfinity_decidir', { chave, aprova }), testar: () => acao('tikfinity_testar'), mods: porta => pedir('mods/' + porta, undefined, 'GET'),
 };
 /* LivePix: os códigos só vão. De volta vem se há conta e como está a conexão. */
 export const LivePix = {

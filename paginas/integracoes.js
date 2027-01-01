@@ -3,6 +3,17 @@ import { Acoes, Cenas, Integra, Obs, Programas, link } from './fonte.js';
 import { medidas } from './cena.js';
 import { utensilios } from './metas-tela.js';
 /* Integrações: OBS, Discord, Stream Deck e outros programas. O que cada nome de fonte.js faz está no LEIA-ME.md, "Etapa 7". */
+/* Em qualquer página: um programa novo pede para entrar, e a resposta fica guardada. */
+export function pedidosDeConexao({ ic, avisar }) {
+  const cx = h('div.pede-cx', { role: 'region', 'aria-label': 'Programas pedindo para entrar' }); let visto = '';
+  const pintar = () => {
+    const l = (Programas.agora.programas || []).filter(x => x.espera), novo = JSON.stringify(l.map(x => x.chave)); if (novo === visto) return; visto = novo; cx.hidden = !l.length;
+    const diz = (x, sim) => Promise.resolve(Programas.decidir(x.chave, sim)).catch(e => avisar(e?.message || 'Não deu certo. Tente de novo.')), b = (nome, i, f, forte = '') => h('button.bt' + forte, { type: 'button', onclick: f }, ic(i), h('span', null, nome));
+    cx.replaceChildren(...l.slice(0, 3).map(x => h('div.pede', { role: 'status' }, h('b', null, x.nome), h('p', null, 'Este programa quer receber os eventos da sua live. ', x.arquivo && h('small', null, x.arquivo)), h('div', null, b('Bloquear', 'fechar', () => diz(x, false)), b('Aprovar', 'certo', () => diz(x, true), '.forte')))));
+  };
+  pintar(); Programas.escutar(pintar); return cx;
+}
+
 export function criarConexoesTela(k, { janela, chave, acoesTela }) {
   const { ic, botao, soIcone, avisar, cabeca, meus, copiar, medida, ajustes } = k, { ligar } = utensilios(k), tenta = async (f, bom) => { try { const r = await f(); const t = typeof bom === 'function' ? bom(r) : bom; if (t) avisar(t); } catch (e) { avisar(e?.message || 'Não deu certo. Tente de novo.'); } };
   const copiarTexto = async (t, oQue) => { try { await navigator.clipboard.writeText(t); avisar(`${oQue} copiado.`); } catch { const a = h('textarea', { rows: 3, readOnly: true, value: t, 'aria-label': oQue }); janela('Copie daqui', a); a.select(); } };
@@ -26,19 +37,26 @@ export function criarConexoesTela(k, { janela, chave, acoesTela }) {
     /* ---------- Stream Deck ---------- */
     const deck = h('div.in-links'), pintarDeck = () => { const r = Acoes.ler().filter(x => x.ligada); deck.replaceChildren(...r.map(x => h('div.in-l', null, h('span.ico', null, ic(acoesTela.icone(x))), h('div', null, h('b.corta', null, x.nome || 'Sem nome'), h('small.corta', null, x.acoes.map(acoesTela.fazTxt).join(', '))), botao('Copiar endereço', 'copiar', () => copiarTexto(Integra.disparar(x.id), 'Endereço')))), r.length ? '' : h('p.nada', null, 'Nenhuma ação ligada. ', h('a', { href: '#/acoes' }, 'Criar uma'))); };
     const trocarChave = () => { const j = janela('Trocar a chave?', h('div.form', null, h('p', null, 'Os endereços que você já copiou param de funcionar e precisam ser copiados de novo.'), h('div.linha', null, h('span'), botao('Trocar a chave', 'certo', () => { j.close(); tenta(() => Integra.acao('chave_nova'), 'Chave trocada.'); }, '.forte')))); };
-    const stream = h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Stream Deck'), botao('Trocar a chave', null, trocarChave)), h('p.dica', null, 'No Stream Deck, use o botão Site (Website), cole o endereço e marque para abrir em segundo plano. Ele roda a ação na hora. Quem já usa o plugin do TikFinity pode continuar nele: ligue a opção Jogos e programas do TikFinity.'), deck);
-    /* ---------- jogos e programas feitos para o TikFinity ---------- */
-    const pgQ = h('div.in-obs'), pgSelo = h('span.selo-obs.bt'), pgChave = chave(Programas.ler().ligado, v => Programas.gravar({ ligado: v }), 'Conectar jogos e programas'), quantos = n => `${n} ${n === 1 ? 'programa conectado' : 'programas conectados'}`;
+    const stream = h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Stream Deck'), botao('Trocar a chave', null, trocarChave)), h('p.dica', null, 'No Stream Deck, use o botão Site (Website), cole o endereço e marque para abrir em segundo plano. Ele roda a ação na hora. Quem já usa no Stream Deck um plugin de outro app de live pode continuar com ele: ligue a Conexão com jogos e programas.'), deck);
+    /* ---------- jogos e programas que ouvem a live ---------- */
+    const pgQ = h('div.in-obs'), pgSelo = h('span.selo-obs.bt'), pgChave = chave(Programas.ler().ligado, v => Programas.gravar({ ligado: v }), 'Conectar jogos e programas');
+    const diz = (x, aprova) => tenta(() => Programas.decidir(x.chave, aprova)), linhaPg = (x, sinal, texto, ...bts) => h('div.in-l.in-pg', null, h('i' + sinal), h('div', null, h('b.corta', { title: x.nome }, x.nome), h('small', null, [x.arquivo, texto].filter(Boolean).join(' · '))), ...bts);
     const pintarPg = () => {
-      const on = Programas.ler().ligado, m = Programas.agora, tem = m.programas + m.stream_deck > 0, ligado = on && m.estado === 'ligado'; pgSelo.hidden = !ligado; pgSelo.className = 'bt selo-obs ' + (tem ? 'ligado' : 'conectando'); pgSelo.replaceChildren(h('i'), h('span', null, tem ? 'Conectado' : 'Esperando'));
+      const c = Programas.ler(), on = c.ligado, m = Programas.agora, l = m.programas, ligado = on && m.estado === 'ligado', dentro = l.filter(x => !x.espera), pede = l.filter(x => x.espera), fora = (c.aprovados || []).filter(x => !l.some(y => y.chave === x.chave)), negados = c.bloqueados || [];
+      pgSelo.hidden = !ligado; pgSelo.className = 'bt selo-obs ' + (dentro.length ? 'ligado' : 'conectando'); pgSelo.replaceChildren(h('i'), h('span', null, pede.length ? 'Falta aprovar' : dentro.length ? dentro.length + (dentro.length > 1 ? ' conectados' : ' conectado') : 'Esperando'));
       pgQ.replaceChildren(...[
-        !on && h('p.dica', null, 'O seu jogo, mod ou botão feito para o TikFinity passa a receber a live daqui. Não precisa mudar nada nele.'),
-        on && m.estado === 'ocupado' && h('p.falha', { role: 'status' }, 'Outro programa está nesse lugar, quase sempre o TikFinity. Feche ele e o Overlay Live entra sozinho.'),
-        ligado && !tem && h('p.dica', null, 'Abra o jogo ou o programa. Ele aparece aqui em alguns segundos. O TikFinity precisa ficar fechado.'),
-        ligado && tem && h('div.in-links', null, m.programas > 0 && h('div.in-l', null, h('i.on'), h('div', null, h('b', null, quantos(m.programas)), h('small', null, 'Recebendo presentes, curtidas, seguidores e comentários'))), m.stream_deck && h('div.in-l', null, h('i.on'), h('div', null, h('b', null, 'Stream Deck'), h('small', null, 'Os botões do TikFinity rodam as suas ações e sons')))),
-        ligado && m.programas > 0 && h('div.in-l.alto', null, h('div', null, h('b', null, 'Ver se o jogo reage'), h('small', null, 'Manda uma Rosa e um seguidor de teste. O jogo recebe como se fosse de verdade.')), botao('Mandar um teste', 'enviar', () => tenta(() => Programas.testar(), 'Mandei. Olhe o jogo.')))].filter(Boolean));
+        !on && h('p.dica', null, 'Jogos, mods e botões que reagem à live recebem os presentes e os comentários daqui. Não precisa mudar nada neles.'),
+        on && m.estado === 'ocupado' && h('p.falha', { role: 'status' }, `${m.ocupa || 'Outro programa de live'} já está usando essa conexão. Feche ele e o Overlay Live entra sozinho.`),
+        on && h('div.campo', null, h('span', null, 'Aprovação automática', h('small', null, c.automatico ? 'Conectou, entrou. Só fica de fora quem você bloquear.' : 'O app pergunta antes de deixar um programa novo entrar, e guarda a resposta.')), chave(c.automatico, v => tenta(() => Programas.gravar({ automatico: v })), 'Aprovação automática')),
+        ligado && !l.length && h('p.dica', null, 'Nenhum programa conectado agora. Abra o jogo ou o programa e ele aparece aqui em alguns segundos.'),
+        on && l.length + fora.length + negados.length > 0 && h('div.in-links', null,
+          ...pede.map(x => linhaPg(x, '.quer', 'Quer receber a sua live', botao('Bloquear', 'fechar', () => diz(x, false)), botao('Aprovar', 'certo', () => diz(x, true), '.forte'))),
+          ...dentro.map(x => linhaPg(x, '.on', x.stream_deck ? 'Os botões rodam as suas ações e sons' : 'Recebendo a live', botao('Bloquear', 'fechar', () => diz(x, false)))),
+          ...fora.map(x => linhaPg(x, '', 'Aprovado, fechado agora', botao('Esquecer', 'lixo', () => diz(x, null)))),
+          ...negados.map(x => linhaPg(x, '', 'Bloqueado', botao('Esquecer', 'lixo', () => diz(x, null)), botao('Aprovar', 'certo', () => diz(x, true))))),
+        ligado && dentro.some(x => !x.stream_deck) && h('div.in-l.alto', null, h('div', null, h('b', null, 'Ver se o jogo reage'), h('small', null, 'Manda uma Rosa e um seguidor de teste. O jogo recebe como se fosse de verdade.')), botao('Mandar um teste', 'enviar', () => tenta(() => Programas.testar(), 'Mandei. Olhe o jogo.')))].filter(Boolean));
     };
-    const programas = h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Jogos e programas do TikFinity'), pgSelo, pgChave), pgQ);
+    const programas = h('section.cartao.form', null, h('div.linha', null, h('h2', null, 'Conexão com jogos e programas'), pgSelo, pgChave), pgQ);
     /* ---------- mods que esperam a ordem do app ---------- */
     const porta = h('input', { type: 'number', id: 'in-p', min: 1, max: 65535, value: 8832 }), mdQ = h('div.in-obs', { role: 'status' });
     const acaoDoMod = (p, c, a) => acoesTela.nova({ nome: a.nome, gatilho: { tipo: 'presente', presente: '', min_moedas: 1 }, acoes: [{ tipo: 'pedido', metodo: 'POST', endereco: `http://127.0.0.1:${p}/api/features/actions/exec`, corpo: `{"categoryId":${JSON.stringify(c.id)},"actionId":${JSON.stringify(a.id)},"context":{"userId":"{usuario}","username":"{arroba}","nickname":"{nome}","giftId":"{presente_id}","giftName":"{presente_ingles}","coins":{moedas},"repeatCount":{quantidade},"comment":"{comentario}","triggerTypeId":3}}` }] });

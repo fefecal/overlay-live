@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::{Estado, Motor, Parte};
+use crate::config::Conhecido;
 use crate::tikfinity::Situacao;
 
 /// O que esses programas mostram ligado ou desligado.
@@ -31,6 +32,13 @@ impl Motor {
             self.tikfinity = situacao;
             self.sujar(Parte::Tikfinity);
         }
+    }
+
+    /// A escolha da pessoa sobre um programa, guardada para as próximas vezes.
+    pub fn decidir_programa(&mut self, quem: Conhecido, aprova: Option<bool>, agora: u64) {
+        self.config.tikfinity.decidir(quem, aprova);
+        self.salvar_config = true;
+        self.config_mudou("tikfinity", agora);
     }
 
     pub fn chaves(&self) -> Chaves {
@@ -97,7 +105,7 @@ impl Motor {
                 self.trocar_config("voz", voz, agora)?;
                 self.salvar_config = true;
             }
-            _ => return Err("esse botão do Stream Deck só funciona com o TikFinity".into()),
+            _ => return Err("o Overlay Live não tem o que esse botão do Stream Deck pede".into()),
         }
         Ok(None)
     }
