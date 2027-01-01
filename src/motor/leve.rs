@@ -63,7 +63,7 @@ impl Motor {
                     Tipo::Compartilhar => ("compartilhou".to_owned(), foto(&e.foto)),
                     _ => ("assinou o canal".to_owned(), foto(&e.foto)),
                 };
-                json!({"id": e.id, "tipo": e.tipo, "nome": e.nome, "usuario": e.usuario,
+                json!({"id": e.id, "tipo": e.tipo, "nome": e.nome, "selos": e.selos, "usuario": e.usuario,
                     "que": que, "imagem": imagem, "moedas": e.moedas})
             };
             decentes.take(NA_LISTA).map(linha).collect()

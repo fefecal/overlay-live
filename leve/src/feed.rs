@@ -5,12 +5,12 @@ use std::time::Duration;
 use gpui::{
     Animation, AnimationExt, AnyElement, Context, IntoElement, ListOffset, MouseButton,
     ObjectFit, ParentElement, Pixels, Point, SpringAnimation, Styled, StyledImage, div,
-    ease_out_quint, img, list, prelude::*, px,
+    ease_out_quint, img, list, prelude::*, px, rgb,
 };
 use serde_json::json;
 
-use crate::cores::mistura;
-use crate::dados::Linha;
+use crate::cores::{cor_do_selo, mistura};
+use crate::dados::{Linha, Selo};
 use crate::icones::icone;
 use crate::partes::{FORTE, Jeito, aba, bolinha, botao, cartao, faixa, numero, quique, so_icone, sombra};
 use crate::tela::{Faz, ItemDoMenu, LISTAS, Menu, NOVA, Qual, Tela};
@@ -165,6 +165,36 @@ impl Tela {
             .into_any_element()
     }
 
+    /// Um selo do TikTok, como aparece no chat de lá.
+    fn selo(&mut self, s: &Selo) -> AnyElement {
+        let (clube, branco) = (s.tipo == "clube", rgb(0xffffff).into());
+        let desenho = match self.imagens.ver(&s.imagem) {
+            Some(pronta) => img(pronta).size(px(13.)).flex_none().object_fit(ObjectFit::Contain).into_any_element(),
+            None => icone(if clube { "coracao" } else { "estrela" }, 11., branco).into_any_element(),
+        };
+        // No clube, o texto é o nome do time; sem nome, o desenho já diz o nível.
+        let escrito = match s.texto.as_str() {
+            "" if clube && !s.imagem.is_empty() => String::new(),
+            "" => s.nivel.to_string(),
+            texto => texto.to_owned(),
+        };
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(3.))
+            .h(px(16.))
+            .px(px(4.))
+            .rounded(px(4.))
+            .bg(cor_do_selo(&s.cor, clube))
+            .text_color(branco)
+            .text_size(px(10.5))
+            .font_weight(FORTE)
+            .child(desenho)
+            .when(!escrito.is_empty(), |e| e.child(div().max_w(px(72.)).truncate().child(escrito)))
+            .into_any_element()
+    }
+
     fn linha(&mut self, qual: Qual, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let c = self.c;
         let Some(l) = qual.em(&self.d).get(i).cloned() else {
@@ -173,6 +203,7 @@ impl Tela {
         let grande = l.moedas >= 1_000 && matches!(qual, Qual::Presentes | Qual::Agradecer);
         let presente = matches!(qual, Qual::Presentes | Qual::Agradecer);
         let imagem = self.imagem(&l.imagem, &l.nome, 30., !presente);
+        let selos: Vec<AnyElement> = l.selos.iter().map(|s| self.selo(s)).collect();
         let fundo = if grande { mistura(c.sup, c.ouro, 0.11) } else { c.sup };
         let passa = mistura(fundo, c.texto, 0.045);
         // Comentário é para ler inteiro; no resto, uma linha basta.
@@ -182,10 +213,13 @@ impl Tela {
             .min_w_0()
             .child(
                 div()
-                    .truncate()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
                     .font_weight(FORTE)
                     .when(qual == Qual::Chat, |e| e.text_size(px(12.)).text_color(c.suave).line_height(px(16.)))
-                    .child(l.nome.clone()),
+                    .children(selos)
+                    .child(div().flex_1().min_w_0().truncate().child(l.nome.clone())),
             )
             .child(if qual == Qual::Chat { que } else { que.truncate() }.child(l.que.clone()));
         let lado = match qual {

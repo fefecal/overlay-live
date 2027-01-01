@@ -32,7 +32,7 @@ use crate::tela::Tela;
 
 #[cfg(test)]
 const ICONES_USADOS: &[&str] = &[
-    "ajustes", "alfinete", "aovivo", "batalha", "certo", "cima", "comentario", "copiar", "desfazer", "enquete", "estrela", "externo", "fechar", "grupo", "historico", "jogos", "link", "lixo", "mais", "menos", "menu", "mudo", "musica", "olho", "parar", "pausa", "pontos", "presentes", "pular", "refazer", "relogio", "roleta", "seguir", "semolho", "tela", "tirinha", "tocar", "usuarios", "volume",
+    "ajustes", "alfinete", "aovivo", "batalha", "certo", "cima", "comentario", "copiar", "coracao", "desfazer", "enquete", "estrela", "externo", "fechar", "grupo", "historico", "jogos", "link", "lixo", "mais", "menos", "menu", "mudo", "musica", "olho", "parar", "pausa", "pontos", "presentes", "pular", "refazer", "relogio", "roleta", "seguir", "semolho", "tela", "tirinha", "tocar", "usuarios", "volume",
 ];
 
 /// Uma linha para o app. Se ele fechou, não há a quem contar.

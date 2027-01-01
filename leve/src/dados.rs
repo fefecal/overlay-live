@@ -3,6 +3,18 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+/// Um selo do TikTok ao lado do nome: o nível de presentes ou o clube de fãs.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Selo {
+    pub tipo: String,
+    pub nivel: u32,
+    pub texto: String,
+    pub imagem: String,
+    /// `#rrggbb` ou `#rrggbbaa`.
+    pub cor: String,
+}
+
 /// Uma linha de lista: quem, o que fez e a imagem.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -10,6 +22,7 @@ pub struct Linha {
     pub id: String,
     pub tipo: String,
     pub nome: String,
+    pub selos: Vec<Selo>,
     pub usuario: String,
     pub que: String,
     /// Há quanto tempo, quando importa.

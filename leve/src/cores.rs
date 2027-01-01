@@ -67,6 +67,18 @@ impl Cores {
     }
 }
 
+/// O fundo de um selo do TikTok, por cima do escuro do chat de lá.
+pub fn cor_do_selo(codigo: &str, clube: bool) -> Hsla {
+    let reserva = if clube { 0x8f3a2c } else { 0x3566c9 };
+    let n = codigo.strip_prefix('#').unwrap_or_default();
+    let (cor, forca) = match (n.len(), u32::from_str_radix(n, 16)) {
+        (6, Ok(cor)) => (cor, 1.),
+        (8, Ok(cor)) => (cor >> 8, (cor & 0xff) as f32 / 255.),
+        _ => (reserva, 1.),
+    };
+    mistura(rgb(0x15161d).into(), rgb(cor).into(), forca)
+}
+
 /// O caminho de uma cor a outra; `t` vai de 0 a 1.
 pub fn mistura(a: Hsla, b: Hsla, t: f32) -> Hsla {
     let (a, b, t) = (Rgba::from(a), Rgba::from(b), t.clamp(0., 1.));

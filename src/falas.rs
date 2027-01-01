@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::config::{self, ModoBloqueio, Risada};
-use crate::evento::{Evento, Tipo};
+use crate::evento::{Evento, Selo, Tipo};
 use crate::jeitos;
 use crate::proibidas;
 use crate::risada;
@@ -40,6 +40,8 @@ pub struct Fala {
     pub tipo: Tipo,
     pub usuario: String,
     pub nome: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub selos: Vec<Selo>,
     pub foto: Option<String>,
     pub imagem: Option<String>,
     pub texto: String,
@@ -406,6 +408,7 @@ mod testes {
             id: 0,
             tipo,
             usuario: "ana".into(),
+            selos: Vec::new(),
             nome: "Ana".into(),
             foto: None,
             imagem: None,

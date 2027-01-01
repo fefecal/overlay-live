@@ -878,7 +878,8 @@ impl Dados {
     /// Todas as imagens que alguma lista ainda mostra.
     fn imagens(&self) -> HashSet<&str> {
         let linhas = [&self.chat, &self.presentes, &self.chegaram, &self.agradecer, &self.fila];
-        let linhas = linhas.into_iter().flatten().chain(&self.agora).map(|l| &l.imagem);
+        let linhas = linhas.into_iter().flatten().chain(&self.agora);
+        let linhas = linhas.flat_map(|l| l.selos.iter().map(|s| &s.imagem).chain([&l.imagem]));
         let musicas = self.pedidos.iter().map(|p| &p.imagem);
         let musicas = musicas.chain(self.tocando.iter().map(|t| &t.imagem));
         linhas.chain(musicas).map(String::as_str).collect()
