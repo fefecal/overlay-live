@@ -9,7 +9,7 @@ export const MENU = [
 ];
 /* [nome, frase, abas]; cada aba: [id, nome, a página que abre] */
 export const PAGINAS = {
-  aovivo: ['Ao vivo', 'Chat, presentes e os botões da live, numa tela só.', [['durante', 'Durante a live', 'aovivo'], ['antes', 'Antes da live', 'inicio']]],
+  aovivo: ['Ao vivo', 'Chat, presentes e os botões da live, numa tela só.', [['', '', 'aovivo']]],
   resumo: ['Resumo da live', 'Como foi cada live, para comparar e para postar.', [['', '', 'historico']]],
   tela: ['Minha tela', 'Tudo o que a live vê.', [['arrumar', 'Arrumar', 'tela'], ['lista', 'Lista', 'meus'], ['galeria', 'Galeria', 'galeria'], ['temas', 'Temas', 'temas'], ['cenas', 'Cenas', 'cenas']]],
   alertas: ['Alertas', 'O que aparece quando chega um presente ou um seguidor.', [['cada', 'Um presente', 'alertas-cada'], ['valor', 'Por valor', 'alertas-valor'], ['gente', 'Seguidores e curtidas', 'alertas-gente'], ['fila', 'Combo e fila', 'alertas-fila']]],
@@ -33,7 +33,7 @@ export const ASSUNTO = Object.fromEntries(Object.entries(DE).flatMap(([a, l]) =>
 export const ORDEM = Object.keys(DE), DO_GRUPO = g => DE[g].split(' ');
 
 /* os endereços de antes continuam levando para o lugar certo: os que já estão no app, nos atalhos da tela e no que a pessoa guardou */
-export const ANTES = { inicio: 'aovivo/antes', historico: 'resumo', meus: 'tela/lista', galeria: 'tela/galeria', temas: 'tela/temas', cenas: 'tela/cenas', presentes: 'alertas/cada', clube: 'rankings/clube', pontos: 'rankings/pontos', comandos: 'chat/comandos', teclas: 'acoes/atalhos', obs: 'integracoes', roleta: 'dinamicas/roleta', batalha: 'dinamicas/batalhas', enquete: 'dinamicas/enquetes', especiais: 'dinamicas/leilao', maratona: 'dinamicas/maratona', jogos: 'dinamicas/jogos', minecraft: 'dinamicas/minecraft', tela: 'tela/arrumar', alertas: 'alertas/valor', rankings: 'rankings/ranking', acoes: 'acoes/acoes', chat: 'chat/comandos', dinamicas: 'dinamicas/roleta', aovivo: 'aovivo/durante' };
+export const ANTES = { inicio: 'aovivo', historico: 'resumo', meus: 'tela/lista', galeria: 'tela/galeria', temas: 'tela/temas', cenas: 'tela/cenas', presentes: 'alertas/cada', clube: 'rankings/clube', pontos: 'rankings/pontos', comandos: 'chat/comandos', teclas: 'acoes/atalhos', obs: 'integracoes', roleta: 'dinamicas/roleta', batalha: 'dinamicas/batalhas', enquete: 'dinamicas/enquetes', especiais: 'dinamicas/leilao', maratona: 'dinamicas/maratona', jogos: 'dinamicas/jogos', minecraft: 'dinamicas/minecraft', tela: 'tela/arrumar', alertas: 'alertas/valor', rankings: 'rankings/ranking', acoes: 'acoes/acoes', chat: 'chat/comandos', dinamicas: 'dinamicas/roleta' };
 const IGUAIS = {};
 /* '#/tela/lista' -> { p: 'tela', aba: 'lista', abre: 'meus' } */
 export function lerEndereco(hash) {

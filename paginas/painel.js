@@ -9,6 +9,7 @@ import { ligarKit, mudou } from './kit.js';
 import { abrirConfigurar, campo, donoDe, fecharConfigurar } from './configurar.js';
 import * as MT from './minha-tela.js';
 import * as AL from './alertas-nova.js';
+import * as AV from './aovivo-nova.js';
 import * as MTS from './metas-nova.js';
 import { comMenu, maisDe, botoesDe } from './menu.js';
 import { adiantar } from './tempo.js';
@@ -146,32 +147,16 @@ function abrirSimulador(v = !document.body.classList.contains('com-sim')) {
 }
 /* janela minimizada ou coberta: nada anima */
 document.addEventListener('visibilitychange', () => vivas.forEach(v => { if (document.hidden) v.dormir?.(); else if (v.visivel) v.acordar?.(); }));
-let batendo = 0; Exemplo.ouvir(m => { vivas.forEach(v => v.receber(m)); });
-Live.ouvir(m => { if (m.t === 'evento') atividade(m.v); if (m.t === 'historico') refazerAtividade(); if (m.t === 'parte' && m.n === 'numeros' && !batendo) batendo = setTimeout(() => { batendo = 0; numerosVivos(); }, 300); });
+Exemplo.ouvir(m => { vivas.forEach(v => v.receber(m)); });
 const faixaDe = (o, cls, op) => { const v = previa(o, op); v.el.className += ' cena c-' + ajustes.fundo + ' ' + cls; return v; };
 
 /* ---------- Moldura do app: o menu, o alto e as abas ficam em moldura.js ---------- */
 const contagem = () => {};
 /* a live começou: mostra o Ao vivo, uma vez por live */
-let noAr = false; Live.ouvir(() => { const e = Live.estado.conexao?.estado; if (e === 'ao_vivo') { if (!noAr && ajustes.irAoVivo !== false && !/^#\/aovivo(\/durante)?$/.test(location.hash) && !document.querySelector('dialog[open]')) location.hash = '#/aovivo/durante'; noAr = true; } else if (e === 'desligado' || e === 'fora_do_ar') noAr = false; });
+let noAr = false; Live.ouvir(() => { const e = Live.estado.conexao?.estado; if (e === 'ao_vivo') { if (!noAr && ajustes.irAoVivo !== false && !location.hash.startsWith('#/aovivo') && !document.querySelector('dialog[open]')) location.hash = '#/aovivo'; noAr = true; } else if (e === 'desligado' || e === 'fora_do_ar') noAr = false; });
 function vestir() { const d = document.documentElement.dataset; d.tema = ajustes.tema; d.cor = ajustes.cor; d.clima = ajustes.clima; guardarAjustes(); }
-const ML = criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versao, conexao: CX, testar: () => abrirSimulador(), copiarTudo: () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]), tipos: () => TIPOS.filter(t => MOD[t]).map(t => [t, MOD[t].nome]) });
+const ML = criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versao, conexao: CX, testar: () => abrirSimulador(), copiarTudo: () => copiarTudo(), tipos: () => TIPOS.filter(t => MOD[t]).map(t => [t, MOD[t].nome]) });
 const cabeca = (t, s, ...lado) => h('div.cabeca', null, h('div', null, h('h1', null, t), s && h('p', null, s)), lado.length ? h('div.acoes', null, lado.flat()) : '');
-
-/* ---------- Início ---------- */
-const FEZ = { pix: e => (e.presente === 'Assinatura' ? 'virou assinante' : 'mandou ' + (e.presente || 'Pix')) + (e.valor ? ` de ${e.valor}` : ''), presente: e => `mandou ${e.quantidade > 1 ? num(e.quantidade) + '× ' : ''}${nomePresente(e.presente)}`, seguir: () => 'seguiu você', compartilhar: () => 'compartilhou', curtidas: e => `curtiu ${num(e.quantidade)} vezes`, meta: e => e.meta.quando === 'premio' ? `liberou: ${e.texto}` : `completou ${e.meta.nome}`, clube: e => e.entrou ? 'entrou para o clube' : `subiu para o nível ${e.clube} do clube`, doador: e => `subiu para o nível ${e.doador} de doador`, roleta: e => `tirou ${e.texto}`, batalha: () => 'venceu a batalha', enquete: e => `Enquete: venceu ${e.texto}`, leilao: e => `levou: ${e.texto}`, maratona: () => 'A maratona chegou a zero', salvar: e => ['Reset: o tempo acabou', 'salvou do reset', 'mandou o reset', 'ajudou a salvar'][e.resultado?.indice] || 'Reset ou Salvar', nivel: e => `subiu para o nível ${e.nivel}`, comentario: e => e.texto, assinar: () => 'assinou o canal', aviso: e => e.texto, jogo: e => e.resultado?.indice < 0 ? 'O chefe venceu' : 'venceu ' + ({ chefe: 'o chefão', corrida: 'a corrida', arena: 'a arena', palavra: 'a palavra secreta', quiz: 'o quiz' }[e.resultado?.id] || 'o jogo') };
-const linhaDe = e => h('li.a-' + e.tipo, { 'data-id': e.id }, e.foto ? h('img', { src: e.foto, alt: '' }) : h('i.semfoto', null, [...e.nome || '?'][0].toUpperCase()), h('b', null, e.nome), h('span', null, FEZ[e.tipo]?.(e) || ''), e.moedas ? h('em', null, num(e.moedas)) : '');
-const refazerAtividade = () => { const l = $('#atividade'); if (!l) return; l.replaceChildren(); Live.historico.forEach(atividade); if (!l.children.length) l.append(h('li.vazia', null, 'Quando a live começar, os presentes, seguidores e comentários aparecem aqui.')); };
-function atividade(e) { const l = $('#atividade'); if (!l) return; l.querySelector('.vazia')?.remove(); if (!FEZ[e.tipo]) return; const antes = l.querySelector(`[data-id="${e.id}"]`), n = linhaDe(e); antes ? antes.replaceWith(n) : l.prepend(n); while (l.children.length > 14) l.lastChild.remove(); }
-function numerosVivos() { document.querySelectorAll('[data-num]').forEach(e => { e.textContent = num(Live.estado.numeros[e.dataset.num]); }); }
-function inicio() {
-  const mini = palco({ mini: true }), sem = h('p.nada', null, 'Nada ligado ainda. Escolha algo na galeria.');
-  const passos = [['1', 'Escolha na galeria', 'Pegue os overlays e deixe do seu jeito.', '#/galeria'], ['2', 'Arrume a sua tela', 'Arraste cada um para o lugar certo.', '#/tela'], ['3', 'Cole o link no OBS', 'Um link para cada overlay, ou um só com todos juntos.', '#/meus']];
-  return [cabeca('Início', 'O que está na sua live agora.', CX.estados()), CX.bloco(),
-    h('section.numeros', null, [['assistindo', 'Assistindo'], ['moedas', 'Moedas'], ['curtidas', 'Curtidas'], ['seguidores', 'Novos seguidores']].map(([k, n]) => h('div', null, h('span', null, n), h('b', { 'data-num': k }, num(Live.estado.numeros[k]))))),
-    h('div.inicio', null, h('section.cartao.ativ', null, h('h2', null, 'Atividade'), h('ul', { id: 'atividade' })), h('section.cartao.na-tela', null, h('div.linha', null, h('h2', { style: 'white-space:nowrap' }, 'Na tela'), meus.some(o => o.na_tela) ? botao('Ver animado', 'tocar', () => mini.tocar(), '.pequeno') : '', h('a', { href: '#/tela' }, 'Arrumar')), meus.some(o => o.na_tela) ? mini.el : sem),
-      h('section.passos', null, passos.map(([n, t, s, u]) => h('a', { href: u }, h('b', null, t), h('span', null, s)))))];
-}
 
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function fundos(ao) { const g = h('div.troca', { role: 'group', 'aria-label': 'Fundo das prévias' }, [['jogo', 'Jogo'], ['camera', 'Câmera'], ['vazio', 'Vazio']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': ajustes.fundo === k, onclick() { ajustes.fundo = k; guardarAjustes(); g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === this)); document.querySelectorAll('.cena').forEach(c => { c.classList.remove('c-jogo', 'c-camera', 'c-vazio'); c.classList.add('c-' + k); }); } }, n))); return g; }
@@ -217,13 +202,14 @@ function sons() {
 
 /* ---------- Áreas das próximas etapas ---------- */
 /* ---------- Rotas ---------- */
-const PG = criarPaginas({ ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, semAcento, cenas: () => CN.faixa(), meus: () => meus, adicionar, copiarDe, trocarMeus: l => { meus = l; salvar(); }, abrirSimulador: () => abrirSimulador(true), numerosAoVivo: () => { const n = h('div.av-nums', null, [['assistindo', 'assistindo'], ['moedas', 'moedas'], ['curtidas', 'curtidas'], ['seguidores', 'seguidores']].map(([k, t]) => h('span', null, h('b', { 'data-num': k }), ' ' + t))); setTimeout(numerosVivos, 0); return n; } });
+const PG = criarPaginas({ ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, semAcento, meus: () => meus, adicionar, copiarDe, trocarMeus: l => { meus = l; salvar(); }, abrirSimulador: () => abrirSimulador(true) });
 Acoes.aoMexer?.(({ overlay, fazer, volta }) => { const o = meus.find(x => x.id === overlay); if (!o) return; const antes = o.na_tela; o.na_tela = fazer === 'alterna' ? !antes : fazer === 'mostra'; vivo?.refazer(); if (volta) setTimeout(() => { o.na_tela = antes; vivo?.refazer(); }, volta * 1e3); });
 const alertaDeMentira = () => { const a = amostra('presente'); vez++; return { ...a, estilo: a.estilo, texto: `mandou ${nomePresente(a.presente)}`, fim: Date.now() + 5200 }; };
-const K7 = { TIPOS, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
+const copiarTudo = () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]);
+const K7 = { TIPOS, palco, conexao: CX, copiarTudo, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
 const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), VM = criarVoicemodTela(K7, PG), RES = criarResumo(K7, PG), JG = PG.jogos;
 ligarKit(K7, PG);
-const PAGINAS = { inicio, 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: MTS.pagina, rankings: PG.rankings, clube: PG.clube, maratona: PG.maratona, roleta: PG.roleta, batalha: PG.batalha, enquete: PG.enquete, especiais: PG.especiais, pontos: PG.pontos, comandos: PG.comandos, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: PG.aovivo, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.pagina, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.pagina, minecraft: JG.minecraft };
+const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: MTS.pagina, rankings: PG.rankings, clube: PG.clube, maratona: PG.maratona, roleta: PG.roleta, batalha: PG.batalha, enquete: PG.enquete, especiais: PG.especiais, pontos: PG.pontos, comandos: PG.comandos, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.pagina, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.pagina, minecraft: JG.minecraft };
 const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS: MENU, lado: () => ML.pintarMenu(), trocarPrevias: () => { marcarAnda(); vivas.forEach(v => v.vestirModo?.()); }, previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa', { lista: true }),
   /* baixo desempenho das cenas em 3D: vale para todos os palcos de alerta */
   peso: { cenas: Object.entries(CENAS).filter(([, c]) => c.prepara).map(([id, c]) => [id, c.nome]),
@@ -243,7 +229,7 @@ const soltarOrfas = () => { const l = [...orfas].filter(i => !i.isConnected); or
 let fundo = '', nova = false;
 function montarPagina(u, r) {
   rolagem[fundo] = ML.rola()?.scrollTop || 0; [...vivas].forEach(v => v !== vivo && v.largar()); vivas = new Set(vivo ? [vivo] : []); fundo = u;
-  const p = PAGINAS[r.abre](r); nova = !Array.isArray(p); ML.montar(r, p); setTimeout(soltarOrfas, 400); ML.rola().scrollTop = rolagem[fundo] || 0; refazerAtividade();
+  const p = PAGINAS[r.abre](r); nova = !Array.isArray(p); ML.montar(r, p); setTimeout(soltarOrfas, 400); ML.rola().scrollTop = rolagem[fundo] || 0;
 }
 function ir() {
   const [, area = '', x] = location.hash.split('/'); pararSom(); document.querySelectorAll('dialog.janela[open]').forEach(d => d.close()); document.body.classList.remove('lado-aberto');
@@ -251,7 +237,7 @@ function ir() {
     const novo = area === 'criar', o = novo ? MOD[x] && MT.rascunhoDe(x) : meus.find(y => y.id === x); if (!o) return void (location.hash = '#/tela/lista');
     if (!fundo) { const u = novo ? 'tela/galeria' : donoDe(o); montarPagina(u, lerEndereco('#/' + u)); } return abrirConfigurar(o, novo, fundo);
   }
-  const r = lerEndereco(location.hash) || lerEndereco('#/' + (ajustes.abre || 'aovivo')), u = location.hash.replace(/^#[/]?/, '') || enderecoDe(r.p, r.aba).slice(2), veio = fecharConfigurar(); if (veio && nova && u === fundo) return mudou(); montarPagina(u, r);
+  const r = lerEndereco(location.hash) || lerEndereco('#/aovivo'), u = location.hash.replace(/^#[/]?/, '') || enderecoDe(r.p, r.aba).slice(2), veio = fecharConfigurar(); if (veio && nova && u === fundo) return mudou(); montarPagina(u, r);
 }
 (async () => {
   Exemplo.estado.painel = true; Exemplo.estado.meus = () => meus; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); vestir(); ML.lado(); ML.topo(); marcarAnda(); addEventListener('hashchange', ir); ir(); document.body.append(pedidosDeConexao(K7)); Exemplo.ligar();

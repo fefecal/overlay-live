@@ -2727,3 +2727,17 @@ select::picker-icon{transition:rotate .26s var(--mola),margin .2s}
 @container pg (max-width:760px){.cfg-d>.no-obs,.cfg-d>.cartao{order:2}}
 b>i.lg{all:unset;white-space:pre}
 @media (max-width:760px){.cx-topo b>i.lg{display:none}}
+
+/* ao vivo */
+.av2-ct,.av2-lado,.av2-v,.av2-corpo>*{min-width:0}.av2-ct{grid-template-columns:minmax(0,1fr)}
+.av2-col{position:relative}.av2-nv{position:absolute;left:50%;bottom:10px;translate:-50% 0;box-shadow:var(--sombra)}.av2-nv[hidden]{display:none}.av2-nv .ic{rotate:-90deg}
+.av2-t{position:relative;padding:4px 2px}.av2-t[hidden]{display:none}.av2-t :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.av2-t small{color:var(--suave);font-size:11px;font-weight:450;line-height:1;font-variant-numeric:tabular-nums}.av2-t{gap:3px}
+.av2-pads .bt-img{width:18px;height:18px;object-fit:contain;margin-right:4px;vertical-align:middle}.av2-pads b{font-weight:550}.av2-pads>.bt{grid-column:1/-1}
+.av2-ob{display:grid;gap:8px}.av2-fila li small{white-space:normal}.av2-ro li p a{color:inherit;font-weight:550;text-decoration:none}.av2-ro li p a:hover{text-decoration:underline}.av2-ro li p small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}.av2-ro em{font-variant-numeric:tabular-nums}
+.av2-fila li.nada{color:var(--suave);font-size:13px}.av2-cts .dica,.av2-ob .dica{margin:0}
+img.x-capa{object-fit:cover}span.x-capa{display:grid;place-items:center;background:var(--campo);color:var(--suave)}.x-toca[hidden],.av2-ped[hidden],.av2-cena[hidden]{display:none}
+.av2-lv button{height:auto;min-height:44px;padding:8px 12px}.av2-lv span{display:grid}.av2-lv b{font-weight:550}.av2-lv small{color:var(--suave);font-size:12px;white-space:normal}
+.av2-esp[data-estado=ao_vivo] .x-radar{background:color-mix(in srgb,var(--vivo) 14%,transparent)}.av2-esp[data-estado=ao_vivo] :is(.x-radar:after,.x-radar i){background:var(--vivo);border-color:var(--vivo)}.av2-esp[data-estado=ao_vivo] .x-radar i{background:none}
+.av2-esp:is([data-estado=desligado],[data-estado=erro],[data-estado=fechado]) .x-radar i{display:none}.av2-esp:is([data-estado=desligado],[data-estado=fechado]) .x-radar{background:var(--campo)}.av2-esp:is([data-estado=desligado],[data-estado=fechado]) .x-radar:after{background:var(--suave)}.av2-esp[data-estado=erro] .x-radar{background:color-mix(in srgb,var(--perigo) 12%,transparent)}.av2-esp[data-estado=erro] .x-radar:after{background:var(--perigo)}
+.av2-esp>div{flex:1;min-width:0}.av2-a .moldura-tela{position:relative;height:auto;min-height:0;width:100%;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--linha)}.av2-a .moldura-tela .tela,.av2-a .moldura-tela .dentro{position:absolute;inset:0}.av2-a .moldura-tela .dentro{inset:auto;left:0;top:0;transform-origin:0 0}.av2-a .moldura-tela .posta{position:absolute;transform-origin:0 0}
+body.av-pequena{grid-template-columns:minmax(0,1fr)}.av-pequena #topo>:is(.sanduiche,.bu,.simula,.tudo){display:none!important}.av-pequena .pg{padding:8px 10px}.av-pequena .cab{min-height:32px;margin-bottom:6px}
