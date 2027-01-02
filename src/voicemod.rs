@@ -76,6 +76,8 @@ pub enum Pedido {
     Sortear,
     /// Ligar ou desligar o efeito de voz.
     Efeito(bool),
+    /// Ligar ou desligar a própria voz no fone.
+    Fone,
     /// Ler os sons e as vozes de novo.
     Ler,
     Icone(Icone),
@@ -95,6 +97,7 @@ impl Pedido {
             Self::PararSons => vec![("stopAllMemeSounds", json!({}))],
             Self::Voz(id) => vec![("loadVoice", json!({"voiceID": id}))],
             Self::Sortear => vec![("selectRandomVoice", json!({}))],
+            Self::Fone => vec![("toggleHearMyVoice", json!({}))],
             // Só há como alternar, então antes pergunta como está.
             Self::Efeito(_) => vec![("getVoiceChangerStatus", json!({}))],
             // Um `getBitmap` com os dois campos é recusado.

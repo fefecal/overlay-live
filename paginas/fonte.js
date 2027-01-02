@@ -163,7 +163,7 @@ export const Voz = {
     gravar({ chave, ...v }) { const { tem_chave, ...c } = { ...config.elevenlabs, ...v }; config.elevenlabs = { ...c, tem_chave: chave === undefined ? tem_chave : !!chave }; return pedir('config/elevenlabs', { ...c, ...(chave !== undefined && { chave }) }, 'PUT').catch(falhou); },
   },
   abrirSite: site => pedir('abrir', { site }),
-  escutar: f => comBaixa(f, () => Voz.falas, Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'voz_ia', 'elevenlabs', 'amazon'].includes(m.n))) f(Voz.falas); })),
+  escutar: f => comBaixa(f, () => Voz.falas, Live.ouvir(m => { if (m.t === 'config' || (m.t === 'parte' && ['falas', 'falas_lidas', 'voz_ia', 'elevenlabs', 'amazon'].includes(m.n))) f(Voz.falas); })),
   acao: (nome, dados) => acao(nome, dados),
   /* quem apareceu há pouco, do mais recente para o mais antigo */
   gente() { const m = new Map(); for (const e of [...Live.historico].reverse()) if (e.usuario && !m.has(e.usuario)) m.set(e.usuario, { usuario: e.usuario, nome: e.nome, foto: e.foto }); return [...m.values()]; },

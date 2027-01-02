@@ -1180,6 +1180,8 @@ pub enum NoVoicemod {
     /// O efeito de voz, sem trocar qual.
     Liga,
     Desliga,
+    /// Ouvir no fone a própria voz mudada, ou parar.
+    Fone,
 }
 
 fn um_a_mais() -> i64 {

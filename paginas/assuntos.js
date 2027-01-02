@@ -17,8 +17,8 @@ export const PAGINAS = {
   chat: ['Chat', 'O que o chat pode pedir, e como ele aparece na tela.', [['comandos', 'Comandos', 'comandos'], ['na-tela', 'Na tela', 'chat-na-tela']]],
   rankings: ['Ranking e pontos', 'Quem mais participa e o que ganha com isso.', [['ranking', 'Ranking', 'rankings'], ['clube', 'Clube e selos', 'clube'], ['pontos', 'Pontos e níveis', 'pontos']]],
   dinamicas: ['Dinâmicas e jogos', 'O que você abre no meio da live.', [['roleta', 'Roleta', 'roleta'], ['batalhas', 'Batalha', 'batalha'], ['enquetes', 'Enquete', 'enquete'], ['leilao', 'Leilão e especiais', 'especiais'], ['salvar', 'Reset ou Salvar', 'salvar'], ['maratona', 'Maratona', 'maratona'], ['jogos', 'Jogos do chat', 'jogos'], ['minecraft', 'Minecraft', 'minecraft']]],
-  sons: ['Sons', 'Os sons que você toca na hora ou põe em um presente.', [['', '', 'sons']]],
-  voz: ['Voz do chat', 'Lê os comentários e agradece os presentes.', [['', '', 'voz']]],
+  sons: ['Sons', 'Os sons que você toca na hora ou põe em um presente.', [['mesa', 'Mesa de som', 'sons'], ['meus', 'Meus sons', 'sons-meus'], ['biblioteca', 'Biblioteca', 'sons-livres'], ['alertas', 'Som dos alertas', 'sons-alertas']]],
+  voz: ['Voz do chat', 'Lê os comentários e agradece os presentes.', [['voz', 'Voz', 'voz'], ['leitura', 'O que ela lê', 'voz-leitura'], ['obrigado', 'Agradecimentos', 'voz-obrigado'], ['contas', 'Pessoas e contas', 'voz-contas']]],
   musica: ['Música', 'O chat pede, você aprova e a música toca.', [['', '', 'musica']]],
   voicemod: ['Voicemod', 'Os seus sons e vozes do Voicemod, prontos para usar na live.', [['', '', 'voicemod']]],
   acoes: ['Ações e atalhos', 'Quando acontecer isto, ou você apertar aquela tecla, faça aquilo.', [['acoes', 'Ações', 'acoes'], ['atalhos', 'Atalhos', 'teclas']]],
@@ -33,7 +33,7 @@ export const ASSUNTO = Object.fromEntries(Object.entries(DE).flatMap(([a, l]) =>
 export const ORDEM = Object.keys(DE), DO_GRUPO = g => DE[g].split(' ');
 
 /* os endereços de antes continuam levando para o lugar certo: os que já estão no app, nos atalhos da tela e no que a pessoa guardou */
-export const ANTES = { inicio: 'aovivo', historico: 'resumo', meus: 'tela/lista', galeria: 'tela/galeria', temas: 'tela/temas', cenas: 'tela/cenas', presentes: 'alertas/cada', clube: 'rankings/clube', pontos: 'rankings/pontos', comandos: 'chat/comandos', teclas: 'acoes/atalhos', obs: 'integracoes', roleta: 'dinamicas/roleta', batalha: 'dinamicas/batalhas', enquete: 'dinamicas/enquetes', especiais: 'dinamicas/leilao', maratona: 'dinamicas/maratona', jogos: 'dinamicas/jogos', minecraft: 'dinamicas/minecraft', tela: 'tela/arrumar', alertas: 'alertas/valor', rankings: 'rankings/ranking', acoes: 'acoes/acoes', chat: 'chat/comandos', dinamicas: 'dinamicas/roleta' };
+export const ANTES = { inicio: 'aovivo', historico: 'resumo', meus: 'tela/lista', galeria: 'tela/galeria', temas: 'tela/temas', cenas: 'tela/cenas', presentes: 'alertas/cada', clube: 'rankings/clube', pontos: 'rankings/pontos', comandos: 'chat/comandos', teclas: 'acoes/atalhos', obs: 'integracoes', roleta: 'dinamicas/roleta', batalha: 'dinamicas/batalhas', enquete: 'dinamicas/enquetes', especiais: 'dinamicas/leilao', maratona: 'dinamicas/maratona', jogos: 'dinamicas/jogos', minecraft: 'dinamicas/minecraft', tela: 'tela/arrumar', alertas: 'alertas/valor', rankings: 'rankings/ranking', acoes: 'acoes/acoes', chat: 'chat/comandos', dinamicas: 'dinamicas/roleta', sons: 'sons/mesa', voz: 'voz/voz' };
 const IGUAIS = {};
 /* '#/tela/lista' -> { p: 'tela', aba: 'lista', abre: 'meus' } */
 export function lerEndereco(hash) {

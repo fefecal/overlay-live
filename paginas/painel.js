@@ -14,16 +14,20 @@ import * as AV from './aovivo-nova.js';
 import * as CH from './chat-nova.js';
 import * as DN from './dinamicas-nova.js';
 import * as JG from './jogos-nova.js';
+import * as MU from './musica-nova.js';
+import * as VM from './voicemod-nova.js';
+import * as VZ from './voz-nova.js';
+import * as SO from './sons-nova.js';
 import * as PU from './publico-nova.js';
 import * as MTS from './metas-nova.js';
-import { comMenu } from './menu.js';
+import './menu.js';
 import { adiantar } from './tempo.js';
 import { criarRetratos } from './retrato.js';
 import { lugarDe } from './cena.js';
 import { buscar } from './emocao.js';
 import { criarConfiguracoes } from './configuracoes.js';
 import { CENAS } from './overlays/momento.js';
-import { TIPOS, INICIAIS, Exemplo, Live, NoObs, ler, guardar, link, catalogo, tocar, pararSom, aoMudar, aoFalhar } from './fonte.js';
+import { TIPOS, INICIAIS, Exemplo, Live, NoObs, ler, guardar, link, tocar, pararSom, aoMudar, aoFalhar } from './fonte.js';
 import { versao } from './ligacao.js';
 import { folga } from './folga.js';
 import ICONES from './icones.js';
@@ -32,7 +36,6 @@ import './overlays/fala.js';
 import { bytesDoSom, Acoes, Metas, Contadores } from './fonte.js';
 import { criarCenasTela } from './cenas-tela.js';
 import { criarConexoesTela, pedidosDeConexao } from './integracoes.js';
-import { criarVoicemodTela } from './voicemod.js';
 import { criarResumo } from './resumo.js';
 import { criarConexao } from './conexao.js';
 
@@ -190,21 +193,6 @@ function palco({ mini, som } = {}) { // só para olhar (Início e simulador): o 
   comImagens().then(refazer); return { el: box, vivo: v, refazer, tocar() { ate = Date.now() + 8000; clearTimeout(td); erguer(); td = setTimeout(() => box.isConnected && refazer(), 8050); } };
 }
 
-/* ---------- Sons ---------- */
-let filtroSom = { grupo: 'Todos', busca: '' };
-function sons() {
-  const lista = h('div.sons'), abas = h('div.abas', { role: 'group', 'aria-label': 'Categorias de som' }); let todos = [], tocando;
-  const parar = () => { tocando?.classList.remove('toca'); tocando = null; };
-  const pintar = () => {
-    abas.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === filtroSom.grupo)); const l = todos.filter(s => (filtroSom.grupo === 'Todos' || (filtroSom.grupo === 'Favoritos' ? ajustes.favoritos.includes(s.id) : s.grupo === filtroSom.grupo)) && semAcento(s.nome + ' ' + s.grupo).includes(semAcento(filtroSom.busca)));
-    lista.replaceChildren(...l.map(s => { const fav = soIcone('Favorito', 'estrela', () => { const i = ajustes.favoritos.indexOf(s.id); i < 0 ? ajustes.favoritos.push(s.id) : ajustes.favoritos.splice(i, 1); guardarAjustes(); fav.setAttribute('aria-pressed', i < 0); if (filtroSom.grupo === 'Favoritos') pintar(); }, '.fav'); fav.setAttribute('aria-pressed', ajustes.favoritos.includes(s.id));
-      const d = h('div.som', { style: `--d:${s.segundos}s` }, h('button.toque', { type: 'button', 'aria-label': 'Ouvir ' + s.nome, async onclick() { if (tocando === d) { pararSom(); return parar(); } parar(); tocando = d; try { await tocar(s.id, ajustes.volume, () => tocando === d && parar()); if (tocando === d) d.classList.add('toca'); } catch { parar(); avisar('Não deu para tocar esse som aqui.'); } } }, ic('tocar'), ic('parar')), h('div', null, h('b', null, s.nome), h('small', null, `${s.grupo} · ${String(s.segundos).replace('.', ',')} s`)), soIcone('Pôr na mesa de som', 'mais', () => PG.porNaMesa(s.id, s.nome)), fav, h('i.anda')); return comMenu(d, () => [['Ouvir', 'tocar', () => d.querySelector('.toque').click()], ['Pôr na mesa de som', 'mais', () => PG.porNaMesa(s.id, s.nome)], [ajustes.favoritos.includes(s.id) ? 'Tirar dos favoritos' : 'Favorito', 'estrela', () => fav.click()]], s.nome); })); if (!l.length) lista.append(h('p.nada', null, filtroSom.grupo === 'Favoritos' ? 'Toque na estrela de um som para guardar aqui.' : 'Nenhum som com esse nome.'));
-  };
-  catalogo().then(l => { todos = l; abas.append(...['Todos', 'Favoritos', ...new Set(l.map(s => s.grupo))].map(g => h('button', { type: 'button', 'data-g': g, onclick() { filtroSom.grupo = g; pintar(); } }, g))); pintar(); });
-  const busca = h('input', { type: 'search', placeholder: 'Buscar som', 'aria-label': 'Buscar som', value: filtroSom.busca, oninput: e => { filtroSom.busca = e.target.value; pintar(); } });
-  return [h('div.barra', null, abas, h('label.busca', null, ic('busca'), busca)), lista];
-}
-
 /* ---------- Áreas das próximas etapas ---------- */
 /* ---------- Rotas ---------- */
 const PG = criarPaginas({ ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, semAcento, meus: () => meus, adicionar, copiarDe, trocarMeus: l => { meus = l; salvar(); }, abrirSimulador: () => abrirSimulador(true) });
@@ -212,9 +200,9 @@ Acoes.aoMexer?.(({ overlay, fazer, volta }) => { const o = meus.find(x => x.id =
 const alertaDeMentira = () => { const a = amostra('presente'); vez++; return { ...a, estilo: a.estilo, texto: `mandou ${nomePresente(a.presente)}`, fim: Date.now() + 5200 }; };
 const copiarTudo = () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]);
 const K7 = { TIPOS, palco, conexao: CX, copiarTudo, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
-const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), VM = criarVoicemodTela(K7, PG), RES = criarResumo(K7, PG);
+const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), RES = criarResumo(K7, PG);
 ligarKit(K7, PG);
-const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.pagina, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
+const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: SO.mesa, 'sons-meus': SO.meus, 'sons-livres': SO.biblioteca, 'sons-alertas': SO.dosAlertas, voz: VZ.voz, 'voz-leitura': VZ.leitura, 'voz-obrigado': VZ.obrigado, 'voz-contas': VZ.contas, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: MU.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.voicemod, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
 const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS: MENU, lado: () => ML.pintarMenu(), trocarPrevias: () => { marcarAnda(); vivas.forEach(v => v.vestirModo?.()); }, previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa', { lista: true }),
   /* baixo desempenho das cenas em 3D: vale para todos os palcos de alerta */
   peso: { cenas: Object.entries(CENAS).filter(([, c]) => c.prepara).map(([id, c]) => [id, c.nome]),

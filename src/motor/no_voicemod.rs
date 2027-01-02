@@ -94,6 +94,7 @@ impl Motor {
             }
             NoVoicemod::Liga => self.efeito_de_voz(true),
             NoVoicemod::Desliga => self.efeito_de_voz(false),
+            NoVoicemod::Fone => self.pedir_ao_voicemod(Pedido::Fone),
         }
         Ok(())
     }
@@ -185,6 +186,7 @@ impl Motor {
             NoVoicemod::Sorteia => "Sorteou uma voz no Voicemod".into(),
             NoVoicemod::Liga => "Ligou o efeito de voz".into(),
             NoVoicemod::Desliga => "Desligou o efeito de voz".into(),
+            NoVoicemod::Fone => "Mudou a sua voz no fone".into(),
         }
     }
 }

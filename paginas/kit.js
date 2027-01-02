@@ -70,12 +70,13 @@ export function flutua(ancora, dentro, { larg = 260, lado = 'baixo', titulo = ''
   (ancora.closest('dialog') || document.body).append(el); ancora.setAttribute('aria-expanded', 'true');
   const poe = () => { const r = ancora.getBoundingClientRect(), b = { width: el.offsetWidth, height: el.offsetHeight }, cabe = lado === 'baixo' && r.bottom + b.height + 10 > innerHeight && r.top > b.height; let x = lado === 'dir' ? r.right + 10 : r.left + r.width / 2 - larg / 2, y = lado === 'dir' ? r.top - 6 : cabe ? r.top - b.height - 6 : r.bottom + 6;
   x = Math.max(8, Math.min(x, innerWidth - larg - 8)); y = Math.max(8, Math.min(y, innerHeight - b.height - 8)); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transformOrigin = `${Math.max(0, r.left + r.width / 2 - x)}px ${y < r.top ? '100%' : '0'}`; }; poe();
-  const fora = e => { if (!el.contains(e.target) && !ancora.contains(e.target)) fecharSolta(); }, tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharSolta(true); } }, some = () => fecharSolta();
+  const fora = e => { const d = e.target.closest?.('dialog'); if (d && !d.contains(el)) return; /* uma janela aberta daqui por cima não fecha esta */ if (!el.contains(e.target) && !ancora.contains(e.target)) fecharSolta(); }, tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharSolta(true); } }, some = () => fecharSolta();
   addEventListener('pointerdown', fora, true); addEventListener('keydown', tecla, true); addEventListener('hashchange', some); addEventListener('resize', poe);
   solta = volta => { solta = null; removeEventListener('pointerdown', fora, true); removeEventListener('keydown', tecla, true); removeEventListener('hashchange', some); removeEventListener('resize', poe); ancora.removeAttribute('aria-expanded'); el.classList.add('sai'); setTimeout(() => el.remove(), 130); volta && ancora.focus({ preventScroll: true }); }; solta.de = ancora;
   el.querySelector('button,input,a')?.focus({ preventScroll: true }); return el;
 }
 export function duplo(on, nomes, icones, ao, cls = '') {
+  on = !!on;
   const b = h('button.so.x-duplo' + cls + (icones[0] === icones[1] && !cls ? '.est' : ''), { type: 'button', onclick() { on = !on; por(); vira(nomes.join(), on); ao?.(on, b); } }, ic(icones[0]), ic(icones[1])), por = () => { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', nomes[+on]); b.dataset.dica = nomes[+on]; }; por(); if (acabou(nomes.join(), !!on)) b.classList.add('virou'); b.por = x => { on = x; por(); }; return b;
 }
 export const info = t => h('button.x-info', { type: 'button', 'aria-label': t, 'data-dica': t, 'data-larga': 1 }, 'i');
@@ -268,6 +269,10 @@ export function ondeAparece(tipos, { titulo: t = 'Aparece em' } = {}) {
 }
 /* a linha de cima de cada página: o que está ligado agora e o próximo passo. f devolve [ligado, frase, próximo passo] */
 export function situacao(f) { const el = h('p.situ', { role: 'status' }); el.por = () => { const [on, t, passo] = f(), k = !!on + t + (passo || ''); if (el._k === k) return; el._k = k; el.replaceChildren(h('i' + (on ? '.on' : '')), h('b', null, t), passo ? h('span', null, passo) : ''); }; el.por(); return el; }
+/* refaz só quando o que aparece mudou */
+export const seMudou = (e, k, f) => { k = JSON.stringify(k); if (e._k === k) return false; e._k = k; e.replaceChildren(...[f()].flat().filter(Boolean)); return true; };
+/* um pedido ao motor: se ele recusar, o motivo aparece */
+export const tenta = (f, bom) => async () => { try { await f(); if (bom) avisar(bom); return true; } catch (e) { avisar(e?.message || 'Não deu certo. Tente de novo.'); return false; } };
 /* ouvir o motor enquanto a página existe */
 export const escutando = (el, escutar, f) => enquanto(el, vivo => escutar(() => vivo() && f()));
 /* o volume geral, igual em todo lugar */
