@@ -210,6 +210,7 @@ const ent = x => x * x;
 function parar(n) { const T = n._t, s = n._s; if (!s.parado) return; const g = T.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, T.w, T.a); g.setTransform(1, 0, 0, 1, M + n._l, M); cena(g, s, 0); }
 
 export default {
+  semCaixa: true, semTarja: true,
   nome: 'Pote de presentes', grupo: 'Presentes', tamanho: ({ o }) => [W + (o.quando === 'junta' ? 2 * LADO : 0), A], usa: ['evento', 'por_presente', 'toca', 'alerta'], resumo: 'Os presentes da live caem, rolam e vão se acumulando. Quando enche, transborda e o monte cresce em volta.',
   estilos: estilos(), opcoes: [
     { id: 'forma', nome: 'Recipiente', tipo: 'escolha', itens: Object.entries(FORMAS).map(([k, f]) => [k, f.nome]), padrao: 'pote' }, { id: 'titulo', nome: 'Texto da etiqueta', tipo: 'texto', padrao: 'Pote da live' }, { id: 'quando', nome: 'Quando encher', tipo: 'escolha', itens: [['junta', 'Transbordar e continuar juntando em volta'], ['dentro', 'Continuar juntando só dentro do pote'], ['festa', 'Festejar e começar de novo']], padrao: 'junta', refaz: true }, { id: 'lembra', nome: 'Ao abrir, já mostrar os presentes desta live', tipo: 'liga', padrao: true }, { id: 'cheio', nome: 'Texto da festa', tipo: 'texto', padrao: 'Pote cheio!', se: o => o.quando === 'festa' },

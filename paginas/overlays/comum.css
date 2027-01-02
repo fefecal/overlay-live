@@ -291,3 +291,8 @@
 
 /* dois alertas ao mesmo tempo: o de cima ocupa a mesma área e o cartão do de baixo some enquanto isso */
 .por-cima{position:absolute!important;inset:0}.no-canto{scale:.52;transform-origin:100% 0}.por-baixo .dizer,.por-baixo .combo{opacity:0;transition:opacity .25s}
+
+/* arena sem caixa: enquanto o convite ou o pódio está na tela, os lutadores dão lugar, senão um texto cai em cima do outro */
+.arena.semcx .ls:has(+.cartao:not([hidden])){opacity:0}
+/* Fliperama compacto e sem caixa: as linhas da conversa encostam */
+.porte .e-pixel.semcx.chat .msg{padding-block:.08em}

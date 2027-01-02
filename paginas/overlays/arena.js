@@ -10,6 +10,7 @@ const amostra = c => { const l = pessoas(c, 9).map((p, i) => lutador(p, { vida: 
 /* em roda; com muita gente, duas rodas */
 const lugares = q => { if (q === 1) return { d: 260, l: [[CX, CY]] }; if (q === 2) return { d: 250, l: [[CX - 180, CY], [CX + 180, CY]] }; const fora = q > 11 ? Math.ceil(q * .66) : q, dentro = q - fora, d = Math.max(92, Math.min(200, 2 * Math.PI * 318 / fora * .7)), roda = (n, r, a0) => Array.from({ length: n }, (_, i) => { const a = a0 + i / n * 6.283; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r * .98]; }); return { d, l: [...roda(fora, 318 - Math.max(0, d - 120) * .5, -1.57), ...roda(dentro, 150, -1.2)] }; };
 export default {
+  semCaixa: true, semTarja: true,
   nome: 'Arena', grupo: 'Jogos', tamanho: [W, A], usa: ['jogo', 'toca'], resumo: 'Quem escreve !lutar entra na briga, e só um fica de pé. Presente cura e deixa mais forte.',
   estilos: estilos(), testes: ['Alguém entra', 'Briga', 'Presente que cura', 'Final', 'Alguém vence'],
   opcoes: [{ id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Arena do chat' }, { id: 'treme', nome: 'Força dos golpes', tipo: 'faixa', min: 0, max: 100, padrao: 70, unidade: '%' }, { id: 'som', nome: 'Sons do jogo', tipo: 'liga', padrao: true }],

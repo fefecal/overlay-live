@@ -99,6 +99,7 @@ const cofre = {
 export const CENAS = { foguete, frasco, vulcao, chefe, cofre };
 
 export default {
+  semCaixa: true, semTarja: true,
   nome: 'Meta em cena', grupo: 'Metas', tamanho: [W, TOTAL], usa: ['numeros', 'metas', 'evento', 'toca'], resumo: 'Foguete, poção, vulcão, chefão ou cofre: cada presente mexe na cena e bater a meta é o final dela.',
   estilos: estilos(),
   opcoes: [{ id: 'cena', nome: 'Cena', tipo: 'escolha', itens: Object.entries(CENAS).map(([k, v]) => [k, v.nome]), padrao: 'foguete' }, ...comTextos(OPCOES_META), { id: 'voa', nome: 'O presente voa até a cena', tipo: 'liga', padrao: true }],

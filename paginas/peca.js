@@ -1,5 +1,6 @@
 import { opcoesBrilho, brilhar } from './brilho.js';
 import { vigiar } from './mimo-anim.js';
+import { FAMILIAS, ANTES } from './familias.js';
 /* Um overlay da galeria, igual no OBS e nas prévias do painel. O módulo (overlays/{tipo}.js) só diz:
      nome, grupo, tamanho: [largura, altura], usa: [assuntos do motor]
      estilos: { id: { nome, opcoes: { padrões deste estilo } } }
@@ -16,7 +17,7 @@ export const h = (tag, props, ...filhos) => {
    op.pe: de pé, enche de baixo para cima. op.liso: sem blocos nem corte. op.bloco: [menor, maior, vão] em px, para quem não é tema. */
 const BLOCOS = { 'e-pixel': [16, 28, 4], 'e-tatico': [8, 13, 3] };
 function moldeDaBarra(e, { pe, bloco } = {}) {
-  const tema = e.getRootNode().firstElementChild?.classList, r = bloco || (tema && Object.entries(BLOCOS).find(([k]) => tema.contains(k))?.[1]), torta = !pe && tema?.contains('e-estadio');
+  const R = e.getRootNode(), tema = (R.querySelector?.('.peca') || R.firstElementChild)?.classList, r = bloco || (tema && Object.entries(BLOCOS).find(([k]) => tema.contains(k))?.[1]), torta = !pe && tema?.contains('e-estadio');
   if (!r && !torta) return {}; const pai = e.parentElement, l = pe ? pai.clientHeight : pai.clientWidth, lado = pe ? 'height' : 'width';
   if (l && e._l !== l) { e._l = l; e.style[lado] = ''; const L = pe ? e.offsetHeight : e.offsetWidth; e._n = 0; e._c = torta ? Math.min(40, e.offsetHeight * .46) / L * 100 : 0;
     if (r) { let melhor = 1e9; for (let b = r[1]; b >= r[0]; b--) { const n = Math.floor((L + r[2]) / b), sobra = L + r[2] - n * b; if (n > 1 && sobra < melhor) { melhor = sobra; e._n = n; e._b = b; } } if (e._n) { e._t = e._n * e._b - r[2]; e.style[lado] = e._t + 'px'; e.style.setProperty('--bl', e._b + 'px'); e.style.setProperty('--vao', r[2] + 'px'); } } }
@@ -28,7 +29,7 @@ function recorte(m, q, pe) {
   const resto = m.n ? (q >= 1 ? 0 : m.t - emBlocos(q, m.n) * m.b + (q > 0 ? 1.5 : 0)) + 'px' : (1 - q) * 100 + '%'; return pe ? `inset(${resto} 0px 0px 0px round var(--re,0px))` : `inset(0px ${resto} 0px 0px round var(--re,0px))`;
 }
 export function encher(e, q, op = {}) {
-  if (!e) return; const m = op.liso ? {} : moldeDaBarra(e, op), c = recorte(m, q, op.pe); if (e._r === c) return;
+  if (!e) return; const m = op.liso ? {} : moldeDaBarra(e, op), c = recorte(m, q, op.pe); if (e._r === c) return; /* os temas desenhados põem um enfeite na ponta */ if (e.closest('.tx')) e.parentElement?.style.setProperty('--qb', Math.max(0, Math.min(1, q || 0)).toFixed(4));
   /* ainda fora da página: não dá para medir os blocos; acerta sozinha quando aparecer */
   if (m.espera) { e._q = [q, op]; if (!e._ro) { e._ro = new ResizeObserver(() => { if (e.parentElement?.clientWidth) { e._ro.disconnect(); e._ro = null; e._seco = 1; encher(e, ...e._q); } }); e._ro.observe(e.parentElement); } }
   /* já deu para medir: a espera antiga acabou, senão ela voltaria a barra para o valor velho */
@@ -79,9 +80,21 @@ const COMUNS = [
 ];
 /* os de informação podem ficar sem a caixa do tema: só letras e figuras, ocupando menos da live */
 const TARJA = { id: 'tarja', nome: 'Tarja do tema atrás das letras', tipo: 'liga', padrao: true };
+/* compacto: a mesma peça, menor. Os temas desenhados já nascem assim, para a live cheia caber na tela; nos outros o padrão continua cheio */
+const PORTE = { id: 'porte', nome: 'Tamanho', tipo: 'escolha', itens: [['compacto', 'Compacto'], ['medio', 'Médio'], ['cheio', 'Cheio']], padrao: 'cheio' };
+/* quanto cada tipo encolhe: quem já é pequeno ou é para ler de perto encolhe menos */
+/* palco dos alertas: encolhe para o meio e a área dele no OBS continua a mesma */
+const NO_MEIO = new Set(['momento', 'alerta']);
+const MENOR = { chat: .9, numeros: .86, cronometro: .86, placar: .86, ultimo: .84, meta: .84, redes: .86, texto: .84, fala: .84, alerta: .8, momento: .62 };
+export const menor = (tipo, o) => o?.porte === 'compacto' ? MENOR[tipo] || .8 : o?.porte === 'medio' ? (1 + (MENOR[tipo] || .8)) / 2 : 1;
 const SEM_CAIXA = { id: 'caixa_t', nome: 'Caixa atrás', tipo: 'liga', padrao: true };
-export const opcoesDe = mod => [...mod.enxuto || mod.semCaixa ? [SEM_CAIXA, ...mod.semTarja ? [] : [TARJA]] : [], ...mod.opcoes || [], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns), ...opcoesBrilho(mod)];
-export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).map(o => [o.id, o.padrao])), ...mod.estilos[estilo]?.opcoes });
+/* o visual à parte está ligado? O tema Metálico, nos tipos que têm um Metálico só deles, é sempre esse */
+export const aParte = (mod, estilo, v) => !!mod.aparte && (estilo === 'metalico' || Object.entries(mod.aparte.liga).every(([k, x]) => v?.[k] === x));
+const vesteParte = (mod, op) => ({ ...mod.aparte.veste, ...(mod.aparte.itens.find(([n]) => n === FAMILIAS.metalico.paletas.find(p => p[1] === op?.cor)?.[0]) || mod.aparte.itens[0])[1] });
+export const opcoesDe = mod => [...mod.enxuto || mod.semCaixa ? [mod.aparte ? { ...SEM_CAIXA, se: v => !aParte(mod, '', v) } : SEM_CAIXA, ...mod.semTarja ? [] : [TARJA]] : [], ...mod.opcoes || [], ...mod.semComuns ? [] : [PORTE], ...COMUNS.filter(c => !mod.opcoes?.some(o => o.id === c.id) && !mod.semComuns), ...opcoesBrilho(mod)];
+export const padroes = (mod, estilo) => ({ ...Object.fromEntries(opcoesDe(mod).map(o => [o.id, o.padrao])), ...mod.estilos[estilo]?.opcoes, ...(mod.aparte && estilo === 'metalico' && { ...ANTES.limpo, porte: 'cheio', ...vesteParte(mod), ...mod.aparte.liga }) });
+/* o que a peça mostra de verdade. No visual à parte os padrões são os de sempre, não os do tema guardado embaixo: nem tamanho, nem placa, nem letra entram sozinhos */
+export const valoresDe = (mod, estilo, op) => { const v = { ...padroes(mod, estilo), ...op }; if (!aParte(mod, estilo, v)) return v; return { ...v, porte: 'cheio', ...ANTES[estilo], ...(estilo === 'metalico' && { ...ANTES.limpo, ...vesteParte(mod, op) }), ...op, caixa_t: true, ...mod.aparte.liga }; };
 
 // Um só relógio para todas as peças, e só enquanto alguma conta tempo
 const contando = new Set(); let batida;
@@ -98,28 +111,33 @@ function cabeTitulos(no) {
 }
 export function montar(overlay, mod, estado, conversa = []) {
   const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); const base = estado.painel ? [...mod.folhas, PARADA] : mod.folhas; let deTema = ''; raiz.adoptedStyleSheets = base;
+  /* o visual à parte (o Metálico dos presentes e rankings) não acompanha o desenho do tema que ficou guardado embaixo dele */ const tema = () => aParte(mod, c.estilo, o) ? null : FAMILIAS[c.estilo];
   let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
-  const tamanho = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho;
-  const pintar = () => { brilhar(no, o); mod.pintar?.(no, c); brilhar(no, o); no.classList.toggle('semcx', o.caixa_t === false); no.classList.toggle('tarja', o.tarja !== false); const [w, a] = tamanho(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); cabeTitulos(no); const n = no; requestAnimationFrame(() => cabeTitulos(n)); document.fonts?.ready.then(() => cabeTitulos(n)); clearTimeout(n._cabeTit); n._cabeTit = setTimeout(() => cabeTitulos(n), 600); };
+  const cheio = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho, tamanho = () => { const k = menor(overlay.tipo, o), t = cheio(); return k === 1 || NO_MEIO.has(overlay.tipo) ? t : t.map(v => Math.round(v * k)); };
+  /* o compacto mora numa caixa do tamanho de sempre, encolhida; a peça dentro dela não percebe. Sem compacto não existe caixa nenhuma */
+  let porte; const casa = () => { const k = menor(overlay.tipo, o); if (k === 1) { if (porte) { raiz.replaceChildren(...porte.childNodes); porte = null; } return raiz; } if (!porte) { porte = h('div.porte'); porte.append(...[...raiz.childNodes]); raiz.append(porte); } const [w, a] = cheio(); const css = `position:relative;width:${w}px;height:${a}px;transform:scale(${k});transform-origin:${NO_MEIO.has(overlay.tipo) ? '50% 50%' : '0 0'}`; if (porte._css !== css) porte.style.cssText = porte._css = css; return porte; };
+  /* letras e materiais desenhados, só nos temas que pedem */
+  let tinta, tintaDe = ''; const vestida = () => { const q = tema()?.tinta || ''; if (!q) { tinta?.largar(); tinta = null; tintaDe = ''; return; } import(tema().refeito ? '/tinta-refeitos.js' : '/tinta.js').then(T => { if (!no || (tema()?.tinta || '') !== q) return; if (!tinta || tintaDe !== q || tinta.no !== no) { tinta?.largar(); tinta = T.vestir(raiz, no, q, o); tintaDe = q; if (tinta) tinta.no = no; } if (tinta && raiz.adoptedStyleSheets.length > base.length) tinta.passar(o); }).catch(() => { /* sem o desenho, a letra comum do tema continua legível */ }); };
+  const pintar = () => { brilhar(no, o); mod.pintar?.(no, c); brilhar(no, o); /* nos temas desenhados o fundo é sempre pequeno: placas do tamanho do texto (pl), nunca a caixa inteira. Os tipos com "forma" arrumam as próprias placas */ const leve = !!tema()?.tinta && c.estilo !== 'metalico' && !mod.forma && !!(mod.enxuto || mod.semCaixa); no.classList.toggle('pl', leve && o.caixa_t !== false); no.classList.toggle('semcx', o.caixa_t === false || leve); no.classList.toggle('tarja', o.tarja !== false); const [w, a] = tamanho(); casa(); Object.assign(el.style, { display: 'block', width: w + 'px', height: a + 'px' }); cabeTitulos(no); const n = no; requestAnimationFrame(() => cabeTitulos(n)); document.fonts?.ready.then(() => cabeTitulos(n)); clearTimeout(n._cabeTit); n._cabeTit = setTimeout(() => cabeTitulos(n), 600); };
   function atualizar(novo) {
-    overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = { ...padroes(mod, c.estilo), ...novo.opcoes }; mod.acertar?.(o, novo.opcoes || {});
+    overlay = novo; c.estilo = mod.estilos[novo.estilo] ? novo.estilo : Object.keys(mod.estilos)[0]; o = valoresDe(mod, c.estilo, novo.opcoes); mod.acertar?.(o, novo.opcoes || {});
     const lista = opcoesDe(mod); for (const x of lista) if (x.css) el.style.setProperty(x.css, x.id === 'letra' ? `"${o[x.id]}",system-ui,sans-serif` : o[x.id] + (x.unidade || ''));
-    const ft = mod.estilos[c.estilo]?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = [...base, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; if (ft) folha(ft).then(s => { if (deTema === ft) raiz.adoptedStyleSheets = [...base, s, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; }); }
+    const ft = tema()?.folha || ''; if (ft !== deTema) { deTema = ft; raiz.adoptedStyleSheets = [...base, ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; if (ft) Promise.all([tema().tinta && folha('tema-tinta'), folha(ft)]).then(l => { if (deTema === ft) { raiz.adoptedStyleSheets = [...base, ...l.filter(Boolean), ...raiz.adoptedStyleSheets.filter(x => x.mimos)]; vestida(); } }); }
     /* trocar a letra também refaz: as de metal são desenhadas e não se redesenham sozinhas */
     const agora = JSON.stringify([c.estilo, o.letra, ...lista.filter(x => x.refaz).map(x => o[x.id])]);
-    if (agora !== chave) { if (chave) semExtra(); chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + c.estilo); raiz.replaceChildren(no); }
-    pintar();
+    if (agora !== chave) { if (chave) semExtra(); chave = agora; no = mod.criar(c); no.classList.add('peca', 'e-' + (tema()?.tinta || (c.estilo === 'metalico' && mod.aparte ? 'limpo' : c.estilo))); no.classList.toggle('tx', !!tema()?.tinta); casa().replaceChildren(no); }
+    pintar(); vestida();
   }
   /* um alerta que entra por cima do presente que está na tela: outra camada da mesma peça, que some quando termina. Os dois tocam inteiros */
   let extra, tiraExtra; const semExtra = () => { clearTimeout(tiraExtra); if (extra) { no.classList.remove('por-baixo'); mod.largar?.(extra, c); extra.remove(); extra = null; } };
   function porCima(a) {
     if (!mod.alerta) return; if (!a || (a.overlay && a.overlay !== overlay.id)) { extra && mod.alerta(extra, c, null); return; } if (a.saindo && !extra) return;
-    if (!extra) { extra = mod.criar(c); extra.classList.add('peca', 'e-' + c.estilo, 'por-cima'); raiz.append(extra); if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; brilhar(extra, o); mod.pintar?.(extra, c); extra.classList.toggle('semcx', o.caixa_t === false); extra.classList.toggle('tarja', o.tarja !== false); }
+    if (!extra) { extra = mod.criar(c); extra.classList.add('peca', 'e-' + (tema()?.tinta || (c.estilo === 'metalico' && mod.aparte ? 'limpo' : c.estilo)), 'por-cima'); casa().append(extra); if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; brilhar(extra, o); mod.pintar?.(extra, c); extra.classList.toggle('semcx', o.caixa_t === false); extra.classList.toggle('tarja', o.tarja !== false); extra.classList.toggle('tx', !!tema()?.tinta); }
     const tudo = a.escopo === 'meta' || !!a.teste; /* a cena da Meta da live ocupa a tela; o que a pessoa solta por tecla aparece menor, no canto, e o presente continua à vista */ extra.classList.toggle('no-canto', !tudo); no.classList.toggle('por-baixo', tudo && !a.saindo); mod.alerta(extra, c, { ...a, cima: true, ...a.imagem_propria && { imagem: a.imagem_propria } }); clearTimeout(tiraExtra); tiraExtra = setTimeout(semExtra, Math.max(1500, (a.fim || 0) - Date.now() + (a.saindo ? 900 : 4000)));
   }
   const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
   return {
-    el, atualizar, tamanho, mod, ocupada: () => !!mod.ocupada?.(no),
+    el, atualizar, tamanho, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: cheio, mod, ocupada: () => !!mod.ocupada?.(no),
     receber(m) {
       if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
@@ -140,7 +158,7 @@ export function montar(overlay, mod, estado, conversa = []) {
       el.toggleAttribute('data-foto', true); for (const a of anda) try { a.cancel(); } catch { /* acabou no caminho */ }
       for (const t of raiz.querySelectorAll('canvas')) { const w = t.offsetWidth, h = t.offsetHeight, q = Math.min(1, k * w / t.width); if (!w || !h || !t.width || !t.getContext('2d')) continue; const m = t.cloneNode(false); m.width = Math.max(1, t.width * q); m.height = Math.max(1, t.height * q); m.style.width = w + 'px'; m.style.height = h + 'px'; const g = m.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, m.width, m.height); t.replaceWith(m); t.width = t.height = 0; }
     },
-    tirar() { semExtra(); mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
+    tirar() { tinta?.largar(); semExtra(); mimos.largar(); contando.delete(segundo); mod.largar?.(no, c); el.remove(); },
   };
 }
 

@@ -45,14 +45,21 @@ li{position:relative;display:flex;align-items:center;gap:18px;height:88px;font-s
 .desfile{overflow:hidden}.desfile.gira{-webkit-mask:linear-gradient(#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(#0000,#000 14%,#000 86%,#0000)}.desfile.gira ol{animation:desfila var(--volta,20s) linear infinite;will-change:transform}@keyframes desfila{to{transform:translateY(-50%)}}
 .e-vidro.f-lista .desfile li,.e-impacto.f-lista .desfile li{margin:0 0 10px}
 
-/* pódio enxuto: 2º, 1º e 3º lado a lado, sem degrau */
+/* pódio enxuto: 2º, 1º e 3º lado a lado, sem degrau. Nome e número têm altura fixa: assim um nome comprido, que sai menor, não tira a foto do lugar */
+.f-medalhas.f-podiolivre{--an:min(44px,40px*var(--k));--av:min(38px,34px*var(--k))}
 .f-medalhas.f-podiolivre ol{display:flex;justify-content:center;align-items:flex-end;gap:8px}
-.f-medalhas.f-podiolivre li{display:flex;flex-direction:column;justify-content:flex-end;width:196px;min-width:0;height:auto;gap:8px}
-.f-medalhas.f-podiolivre .p1{order:2;padding-bottom:44px}.f-medalhas.f-podiolivre .p2{order:1}.f-medalhas.f-podiolivre .p3{order:3}
-.f-medalhas.f-podiolivre .rosto-c{margin:0 0 6px}.f-medalhas.f-podiolivre .p1 .rosto-c{width:128px;height:128px}.f-medalhas.f-podiolivre .p1 .cara{width:128px!important;height:128px!important}
-.f-medalhas.f-podiolivre .nome{align-self:center;max-width:190px;font-size:calc(32px*var(--k)*var(--cabe,1))}.f-medalhas.f-podiolivre .val{align-self:center;font-size:calc(28px*var(--k))}
+.f-medalhas.f-podiolivre li[class]{display:grid!important;grid-template-columns:196px!important;grid-template-rows:auto var(--an);align-content:end;justify-items:center;width:196px!important;min-width:0;height:auto;padding:0!important;gap:8px 0;flex:none}
+.f-medalhas.f-podiolivre li.p1[class]{order:2;padding-bottom:44px!important}.f-medalhas.f-podiolivre li.p2{order:1}.f-medalhas.f-podiolivre li.p3{order:3}
+.f-medalhas.f-podiolivre li>.rosto-c{grid-area:1/1;margin:0 0 6px}.f-medalhas.f-podiolivre .p1>.rosto-c,.f-medalhas.f-podiolivre .p1>.rosto-c>.cara{width:128px!important;height:128px!important}.f-medalhas.f-podiolivre .p1 .chama-1{left:-56px;top:-85px;width:239px;height:239px}
+.ranking.f-medalhas.f-podiolivre li>.nome.nome.nome{grid-area:2/1;justify-self:center;align-self:center;max-width:190px;box-sizing:border-box;margin:0;padding-block:0;font-size:calc(31px*var(--k));line-height:var(--an)}.tx.ranking.f-medalhas.f-podiolivre li>.nome.nome.nome{--aperta:.62;overflow:visible;font-size:calc(31px*var(--k))!important}
+.f-medalhas.f-podiolivre li>.val.val.val{grid-area:3/1;justify-self:center;align-self:center;margin:0;font-size:calc(28px*var(--k));line-height:var(--av)}
+.f-medalhas.f-podiolivre.com-num li[class]>.pos{grid-area:1/1;position:relative;align-self:end;justify-self:center;left:-44px;top:auto;bottom:4px}.f-medalhas.f-podiolivre.com-num li.p1>.pos{left:-60px;bottom:8px}.f-medalhas.f-podiolivre.sem-foto.com-num li[class]>.pos{left:0}
+.ranking.f-medalhas.f-podiolivre li>.nome.nome.nome.corta-n{overflow:hidden;text-overflow:ellipsis}
 .f-medalhas.f-podiolivre .unid{position:absolute;display:none}
-.f-medalhas.f-podiolivre .tit{text-align:center}
+.f-medalhas.f-podiolivre .tit{text-align:center}.f-medalhas.f-podiolivre.com-coroa .tit.tit{margin-bottom:38px!important}
+/* as fotos do pódio e do lado a lado têm o mesmo tamanho em todo tema */
+.ranking.f-podio li .cara{width:112px;height:112px;font-size:50px}.ranking.f-podio li.p1 .cara{width:144px;height:144px}.ranking.f-fila li .cara{width:120px;height:120px;font-size:54px}
 .e-estadio.f-podiolivre .tit::after{margin-inline:auto}
 /* sem a caixa, o "Novo primeiro lugar" também herdava contorno escuro em letra escura */
 .semcx:not(.e-limpo) .tomou :is(small,b){color:#fff!important;-webkit-text-fill-color:#fff;-webkit-text-stroke:min(.14em,9px) #0c0d12!important;paint-order:stroke fill;text-shadow:0 3px 8px #000a!important;opacity:1}
+.tx.ranking:is(.f-podio,.f-fila) .nome{--aperta:.72}

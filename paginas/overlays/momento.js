@@ -1,5 +1,5 @@
 import { encaixa, h, num, txt, foto, nomePresente } from '../peca.js';
-import { estilos } from '../familias.js';
+import { estilos, FAMILIAS } from '../familias.js';
 import { Tela, TEMPOS, R, lim, vai, sai3, ent3, mola, passa, nivel, paleta, buscar, caixaPresente, hexa, luz } from '../emocao.js';
 import * as Som from '../som-cena.js';
 import { GRANDES, durou, marcoGrande, alvoDo, marcosDe, comecar, desenhar, musicar } from '../marcos.js';
@@ -24,7 +24,7 @@ function estoura(T, s, x = X, y = Y) { // o clímax, igual em força para todas 
   const { n, q } = s, c = cores(s); T.cx = x; T.cy = y; T.corClarao = s.C[0]; T.clarao = Math.max(T.clarao, [.12, .3, .55, .85, 1][n - 1] * s.clarao); T.treme = [0, 5, 13, 24, 38][n - 1] * s.tremor;
   for (let i = 0; i < [1, 1, 2, 3, 4][n - 1]; i++) T.anel(x, y, 240 + n * 75 + i * 70, i % 2 ? s.C[1] : s.C[0], 6 + n * 4, .55 + n * .07, i * .11); T.estouro(x, y, [12, 28, 60, 110, 160][n - 1] * q, c, 380 + n * 170); if (n > 2) T.moedas(x, y, [0, 0, 14, 34, 60][n - 1] * q, 800 + n * 90); if (n > 3) T.papeis(x, y, 60 * q, [...c, s.cor], 1250);
 }
-const inteiro = (T, s, t, o = {}) => T.figura(s.im, o.x ?? X, (o.y ?? Y) + solto(s, t), s.tam * (o.k ?? 1) * (1 + s.pulso * .22), { ...o, ang: (o.ang || 0) + s.pulso * .1 * (s.bate % 2 ? 1 : -1), branco: Math.max(o.branco || 0, s.pulso * .7) });
+const inteiro = (T, s, t, o = {}) => T.figura(s.im, o.x ?? X, (o.y ?? Y) + solto(s, t), s.tam * (o.k ?? 1) * (T.objeto ? .8 : 1) * (1 + s.pulso * .22), { ...o, ang: (o.ang || 0) + s.pulso * .1 * (s.bate % 2 ? 1 : -1), branco: Math.max(o.branco || 0, s.pulso * .7) });
 /* as cenas em 3D quando não há placa de vídeo */
 const antigas = {
   estilhaco: { nome: 'Estilhaço', frase: 'Os pedaços voltam, montam e explodem', quadro(T, s, t) {
@@ -65,7 +65,7 @@ export const CENAS = {
   }, centro: 560 },
   portal: { nome: 'Portal', frase: 'Um anel de energia abre e puxa tudo', quadro(T, s, t) {
     const { g } = T, p = vai(t, 0, s.Ti), c = cores(s), fx = ent3(s.x), r = (sai3(p) * (170 + s.tam * .28) + Math.max(0, mola(vai(t, s.Ti, s.Ti + .7))) * 40) * (1 - fx) + s.pulso * 26, giro = t * 2 + ent3(p) * 9 + s.x * 9; s.uma('suga', 0, () => T.suga(X, Y, 34 * s.n * s.q, c, 600, s.Ti)); if (s.x) s.uma('volta', 0, () => T.suga(X, Y, 14 * s.n * s.q, c, 460, SAI));
-    if (r > 2) { T.brilho(X, Y, r * 1.5, s.C[0], .6 * (p + .2)); g.save(); g.globalAlpha = .62 * p; g.fillStyle = '#05060d'; g.beginPath(); g.arc(X, Y, r * .97, 0, 7); g.fill(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let i = 0; i < 9; i++) { g.globalAlpha = .4 + .6 * p; g.strokeStyle = c[i % 3]; g.lineWidth = (3 + (i % 3) * 5) * (1 + s.pulso); const a = giro * (i % 2 ? 1 : -.7) + i * 1.9; g.beginPath(); g.ellipse(X, Y, Math.max(0, r + Math.sin(t * 5 + i) * 11), Math.max(0, r + Math.cos(t * 4 + i * 2) * 11), 0, a, a + 1 + (i % 4) * .5); g.stroke(); } g.restore(); if (t > s.Ti && R() < .3) { const a = R(6.28); T.por({ x: X + Math.cos(a) * r, y: Y + Math.sin(a) * r, vx: -Math.sin(a) * 220, vy: Math.cos(a) * 220, cor: c[s.k % 3], luz: 1, r: R(8, 20), v: .9 }); } }
+    if (r > 2 && !T.objeto) { T.brilho(X, Y, r * 1.5, s.C[0], .6 * (p + .2)); g.save(); g.globalAlpha = .62 * p; g.fillStyle = '#05060d'; g.beginPath(); g.arc(X, Y, r * .97, 0, 7); T.limpo || g.fill(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let i = 0; i < 9; i++) { g.globalAlpha = .4 + .6 * p; g.strokeStyle = c[i % 3]; g.lineWidth = (3 + (i % 3) * 5) * (1 + s.pulso); const a = giro * (i % 2 ? 1 : -.7) + i * 1.9; g.beginPath(); g.ellipse(X, Y, Math.max(0, r + Math.sin(t * 5 + i) * 11), Math.max(0, r + Math.cos(t * 4 + i * 2) * 11), 0, a, a + 1 + (i % 4) * .5); g.stroke(); } g.restore(); if (t > s.Ti && R() < .3) { const a = R(6.28); T.por({ x: X + Math.cos(a) * r, y: Y + Math.sin(a) * r, vx: -Math.sin(a) * 220, vy: Math.cos(a) * 220, cor: c[s.k % 3], luz: 1, r: R(8, 20), v: .9 }); } }
     const k = t < s.Ti ? ent3(p) * .5 : passa(.5, 1, mola(vai(t, s.Ti, s.Ti + .7))); inteiro(T, s, t, { k: k * (1 - fx), ang: (1 - p) * 5 + fx * 7, branco: t < s.Ti ? 1 : 1 - vai(t, s.Ti, s.Ti + .4) }); if (s.x > .93) s.uma('fim', 0, () => { T.anel(X, Y, 300, s.C[0], 20, .4); T.estouro(X, Y, 16, c, 380); });
   } },
   palco: { nome: 'Palco', frase: 'Holofotes procuram e param no presente', quadro(T, s, t) {
@@ -95,6 +95,7 @@ export const cartaDe = a => {
   return [f];
 };
 export default {
+  semCaixa: true, semTarja: true, forma: { porte: 'medio', caixa_t: true, fotos: false, escurece: 0 },
   nome: 'Palco de alertas', grupo: 'Alertas', tamanho: [1080, 1080], usa: ['alerta', 'toca'], somProprio: true, resumo: 'A animação de cada presente, do toque rápido à coroação, conforme os seus alertas.',
   estilos: estilos(),
   opcoes: [
@@ -105,6 +106,7 @@ export default {
   ],
   criar(c) {
     const n = h('div.momento', null, h('div.dizer.caixa', { hidden: true }, h('span.cara'), h('div.dados', null, h('b.nome'), h('span.acao.corta')), h('b.moedas')), h('div.recado', { hidden: true }), h('div.carta', { hidden: true }), h('div.combo', { hidden: true }, h('b'), h('small', null, 'combo')));
+    /* nos temas desenhados as moedas ficam na linha do presente, embaixo do nome */ if (FAMILIAS[c.estilo]?.tinta && c.estilo !== 'metalico') n.querySelector('.dados').append(n.querySelector('.moedas'));
     n._t = new Tela(1080, 1080, (g, dt) => n._s ? quadro(n, c, dt) : false); n._t.borda = 130; n.prepend(n._t.el); return n;
   },
   pintar(n, c) { n._c = c; if (n._s) n._s.cor = c.o.cor; },
@@ -143,6 +145,7 @@ async function andar(n, c) {
 }
 function comecarAlerta(n, c, a, im, rosto, chegou) {
     let s = n._s;
+    /* sem caixa, a cena não pinta fundo atrás do presente */ n._t.limpo = c.o.caixa_t === false || n.classList.contains('tx'); /* o tema desenhado já põe o objeto dele atrás do presente */ n._t.objeto = n.classList.contains('tx') && c.o.caixa_t !== false && c.estilo !== 'metalico';
     const nv = a.nivel || a.tipo === 'presente' ? a.nivel || nivel(a.moedas) : a.tipo === 'assinar' ? 3 : 2, k = c.o.cena !== 'auto' ? c.o.cena : a.estilo, cena = CENAS[k] || CENAS.toque, dura = a.fim ? (a.fim - chegou) / 1000 /* na prévia e nos presentes, o tempo de montar a cena não encurta a animação */ : TEMPOS[nv - 1][1], Ti = Math.min(cena === CENAS.toque ? .32 : cena.tensao || Math.max(.9, TEMPOS[nv - 1][0]), dura * .4), figura = im || (fica(a) || !rosto ? caixaPresente : caraRedonda(rosto));
     if (s) { const T = n._t; T.p.length = T.aneis.length = 0; T.treme = T.clarao = 0; } s = n._s = { a: { ...a }, atraso: Date.now() - chegou, n: nv, cena, Ti, t: 0, x: 0, k: 0, fim: Math.max(Ti + .8, dura - SAI), im: figura, foto: rosto, C: (c.o.coresdele && im && paleta(im)) || [c.o.cor, c.o.cor2], cor: c.o.cor, letra: c.o.letra, tam: (cena === CENAS.toque ? 250 : 300) + nv * 42, q: c.o.quanto / 100, tremor: c.o.tremor / 100, clarao: c.o.clarao / 60, pulso: 0, bate: 0, feito: new Set(), uma(id, em, f) { if (s.t >= em && !s.feito.has(id)) { s.feito.add(id); s.ouvidos?.has(id) ? Som.semSom(f) : f(); } } };
     const d = n.querySelector('.dizer'), nome = d.querySelector('.nome'); n.classList.remove('marcando', 'desce'); d.hidden = true; d.classList.remove('sai'); n.querySelector('.combo').hidden = true; n.dataset.n = nv; n.style.setProperty('--c1', s.C[0]); d.querySelector('.cara').hidden = !c.o.fotos || cena === CENAS.coroa || !im; d.querySelector('.cara').replaceChildren(foto(a.nome, a.foto)); encaixa(nome); nome.replaceChildren(...[...(a.nome || '')].slice(0, 26).map((l, i) => h('i', { style: `--i:${i}` }, l === ' ' ? '\u00a0' : l))); nome.style.fontSize = (a.nome || '').length > 13 ? '.8em' : ''; txt(d, '.acao', frase(a.texto, a)); txt(d, '.moedas', a.valor || ''); d.querySelector('.moedas').classList.toggle('pix', !!a.valor); d.querySelector('.moedas').hidden = !a.valor && (!c.o.moedas || !a.moedas); encaixa(nome); cartao(n, c, a); const deMensagem = a.opcoes?.visual === 'mensagem', rec = n.querySelector('.recado'); rec.hidden = true; rec.classList.remove('sai'); rec.textContent = deMensagem ? '' : a.mensagem || ''; n.querySelector('.carta').hidden = true; if (deMensagem) { s.cena = VAZIA; s.carta = true; n.querySelector('.carta').replaceChildren(...cartaDe(a, c.o.fotos)); }

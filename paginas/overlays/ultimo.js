@@ -2,7 +2,7 @@ import { h, num, txt, foto, trocarFoto, imagem, nomePresente } from '../peca.js'
 import { estilos } from '../familias.js';
 export default {
   /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
-  enxuto: true, novo: { caixa_t: false },
+  enxuto: true, novo: { caixa_t: false }, forma: { porte: 'medio', caixa_t: true },
   nome: 'Último acontecimento', grupo: 'Destaques', tamanho: ({ o }) => o.formato === 'cartaz' ? [420, 480] : [680, 130], usa: ['ultimo'], resumo: 'Último seguidor, último presente ou o maior presente da live.',
   estilos: estilos(),
   opcoes: [

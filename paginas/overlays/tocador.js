@@ -5,6 +5,7 @@ import musica from './musica.js';
    nem canto arredondado. Por isso o quadro fica fora da caixa do tema e nunca é animado, coberto ou tirado da página. */
 const V = { p: [480, 270], m: [640, 360], g: [854, 480] };
 export default {
+  semCaixa: true, semTarja: true,
   nome: 'Tocador do YouTube', grupo: 'Comunidade', usa: ['musica', 'comandos'], resumo: 'Toca os pedidos do YouTube, com o vídeo à mostra e quem pediu do lado.',
   tamanho: ({ o }) => { const [w, a] = V[o.video]; return o.formato === 'lado' ? [w + 440, a + 12] : [w + 12, a + 212]; },
   estilos: estilos(), testes: ['Trocar de vídeo'],

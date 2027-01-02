@@ -18,7 +18,7 @@ function ajustar() {
   if (junto) { // posições gravadas em 1080x1920 ou 1920x1080
     const deitada = innerWidth > innerHeight; palco.style.transform = `scale(${innerWidth / (deitada ? 1920 : 1080)})`;
     for (const o of lista) { const p = pecas.get(o.id); if (p) Object.assign(p.el.style, { position: 'absolute', left: 0, top: 0, transform: lugarDe(o, p.tamanho(), deitada ? 'h' : 'v'), transformOrigin: '0 0' }); }
-  } else for (const o of lista) { const p = pecas.get(o.id); if (!p) continue; const f = folga(o.tipo), [w, h] = p.tamanho(); palco.style.transform = `scale(${Math.min(innerWidth / (w + 2 * f), innerHeight / (h + 2 * f))}) translate(${f}px,${f}px)`; }
+  } else for (const o of lista) { const p = pecas.get(o.id); if (!p) continue; const f = folga(o.tipo), [w, h] = p.quadro(); palco.style.transform = `scale(${Math.min(innerWidth / (w + 2 * f), innerHeight / (h + 2 * f))}) translate(${f}px,${f}px)`; }
 }
 
 /* Uma ação pode esconder ou mostrar um overlay por um tempo, sem mudar o que a pessoa escolheu. */

@@ -1,0 +1,79 @@
+/* Base dos temas desenhados (.tx): letras vindas de tinta.js, sem chapa atrás. Só é lida por quem usa um deles.
+   --mat diz o material do texto: ouro, prata, bronze, aco, vida. Com none o texto fica liso. */
+.lt{position:relative;display:inline-block;white-space:pre;-webkit-text-fill-color:#0000!important;-webkit-text-stroke:0 #0000!important;text-shadow:none!important}
+.lt>canvas{position:absolute!important;inset:auto;max-width:none;pointer-events:none;z-index:0;-webkit-mask:none!important;mask:none!important}
+.lt::after{-webkit-text-fill-color:#fff}
+.tx{--tg:none;--tgh:none;--tgb:0 solid #0000;--tgs:none;--tghs:none;--tgr:0px;--tgclip:none;--tghclip:none;--tgts:none;--tgc:var(--cor);--tgi:var(--texto);--tgv:var(--cor);--tinta:var(--escuro);--escuro:#0b0d14;--claro:#fff;--sombra:0 2px 4px #000a;--liso:"Figtree",system-ui,sans-serif;font-weight:400}
+/* texto corrido: letra lisa da casa, para ler em cima do jogo */
+.tx :is(.acao,.det,.dito,.ajuda,.rodape,.dica,.dica-q,.sub,.nv,.fala>span,.recado,.fila,.pe){font-family:var(--liso);font-weight:800;letter-spacing:0;text-transform:none}
+.tx.tarja.tarja:not(.v-tema) :is(.tit,.perg,.per,.item,.palavra .cha,.chefe .cab .nome){padding-inline:0;border:0}
+.tx.tarja.palavra.palavra .cha{padding-inline:0;border:0}
+.tx :is(.corta,.nome,.tit):has(.lt){overflow:visible!important;text-overflow:clip!important}
+/* quem é quem */
+.tx :is(.tit,.cha,.perg,.per,.item,.onde,.vs,.rod,.cab>.nome,.recorde){--mat:ouro}
+.tx :is(.nome,.qual,.art,.deu,.op>.t,.op>.tx,.vale,.dig,.dois){--mat:prata}
+.tx :is(.val,.pts,.conta,.vezes,.quantos,.tempo,.falta,.moedas,.mais,.pal,.medalha b,.v,.op>em,.item>.q){--mat:ouro}
+.tx :is(.cab .val,.alvo,.x){--mat:prata}
+.tx li.p1 :is(.nome,.val,.pos){--mat:ouro}.tx li.p2 :is(.nome,.pos){--mat:prata}.tx li.p3 :is(.nome,.pos){--mat:bronze}.tx li:not(.p1,.p2,.p3) :is(.nome,.pos){--mat:aco}.tx li:not(.p1) .val{--mat:prata}
+/* em cima de chapa de cor a letra é lisa */
+.tx :is(.festa,.tomou,.carimbo,.selo,.degrau,.podio,.larga,.inicial,.disco,.lu,.lugar) :is(b,small,span,.nome,.val,.tit){--mat:none}.tx :is(.inicial,.q,.grau,.fo,.lug,.le,.nv){--mat:none}
+.tx.meta.f-faixa *{--mat:none}
+.tx.semcx,.tx.semcx *{-webkit-text-stroke-color:var(--tinta)}
+/* sem caixa, a folga das pontas não serve para nada */
+.tx.semcx.meta:not(.f-faixa,.f-termometro,.f-anel,.f-numeros,.f-marcos){padding:0 8px}.tx.semcx.ultimo:not(.f-cartaz){padding:0 10px;gap:16px}
+.tx .miolo{gap:14px}.tx.meta :is(.listras,.volume){display:none}.tx.meta:not(.f-anel,.f-faixa) .trilho{height:34px}
+/* chat: nome numa linha só, recado logo depois */
+.tx.chat{gap:8px}.tx .msg{padding:.26em .62em}.tx.chat{-webkit-mask:linear-gradient(#0000,#000 84px);mask:linear-gradient(#0000,#000 84px)}.tx .fala>b:not(:has(.lt)){overflow:clip;text-overflow:ellipsis}.tx .fala>b{display:inline-block;max-width:min(8.5em,62%);white-space:nowrap;vertical-align:baseline;--aperta:.88;--mat:ouro;font-weight:400;margin-right:.12em}.tx .fala>span{font-weight:600}
+/* alerta: sem placa, o nome grande embaixo do presente */
+.tx.momento .dizer{flex-wrap:wrap;justify-content:center;gap:0 20px;min-width:0;max-width:1060px;padding:0;top:712px;background:none;border:0;box-shadow:none;clip-path:none}.tx.momento .dizer::before,.tx.momento .dizer::after{display:none}
+.tx.momento .dados{flex:0 1 auto;text-align:center}.tx.momento .nome{font-size:calc(108px*var(--k))}.tx.momento .acao{font-size:44px;color:#fff;-webkit-text-stroke:9px var(--escuro);paint-order:stroke fill;text-shadow:0 3px 6px #0009}.tx.momento .moedas{flex-basis:100%;justify-content:center;font-size:calc(66px*var(--k));line-height:1.15}.tx.momento .cara{width:120px;height:120px}
+.tx.momento .combo{--mat:ouro;right:150px;filter:none}.tx.momento .combo b{font-family:var(--letra);font-size:calc(150px*var(--k));-webkit-text-stroke:0}
+.tx.por-cima .dizer{top:690px}
+.tx .placa{left:30px;right:40px;top:120px;height:216px}
+/* lutador e arena têm moldura própria para a foto */
+.tx:is(.confronto,.arena) .cara::after,.tx:is(.confronto,.arena) .cara::before{display:none!important}.tx:is(.confronto,.arena) .cara>.foto{width:100%!important;height:100%!important;margin:0!important}
+.tx.contagem .tit{max-width:100%}
+/* rankings e presentes: o nome aperta um pouco e depois corta com reticências, em vez de virar letra miúda */
+.tx.ranking.enx .nome{font-size:calc(43px*var(--k))!important}.tx.ranking.enx .nome,.tx:is(.ranking,.joia).enx :is(.nome,.nome-m) .liso{max-width:360px;display:inline-block;vertical-align:bottom}.tx.tarja.ranking.enx li{width:auto;min-width:0;padding-right:0}
+.tx.momento .nome{letter-spacing:.04em}
+.tx.ranking.enx .tit{font-size:calc(46px*var(--k)*var(--cabe,1))!important;height:auto!important;margin-bottom:22px!important}
+.tx.meta .mais{--mat:ouro;font-size:calc(50px*var(--k));translate:-20px 92px;-webkit-text-stroke:0}
+/* o objeto do tema atrás do presente; sai nos dois maiores, que já tomam a cena */
+.tx.momento::before{content:"";position:absolute;left:220px;top:90px;width:640px;height:640px;background:var(--tx-fundo) center/100% 100% no-repeat;opacity:0;transform:scale(.5);transition:opacity .25s,transform .25s;pointer-events:none}
+.tx.momento:has(.dizer:not([hidden],.sai)):not([data-n="4"],[data-n="5"])::before{opacity:1;transform:none;transition:opacity .2s .3s,transform .7s .3s cubic-bezier(.2,1.5,.4,1)}.tx.momento[data-n="1"]:has(.dizer:not([hidden],.sai))::before{transform:scale(.8)}
+.tx.momento.sem-halo::before{display:none}
+:where(.tx .cara){position:relative}
+.tx.contagem .tit{max-width:92%!important}.tx.missao .nome-premio{font-size:24px}
+.tx :is(.clube,.nivel) .dito,.tx:is(.clube,.nivel) .dito{font-size:30px}
+/* letra por letra (título e nome do alerta): cada uma traz o próprio contorno, então ganham ar para uma não cobrir a outra */
+.tx .pal b{margin-inline:.055em}.tx.momento .nome i{margin-inline:.012em}.tx .pal b{--mat:ouro}
+/* relógio da maratona: cada casa dá espaço para o contorno do algarismo */
+.tx .f-vivo .casa,.tx.f-vivo .casa{width:1.22ch;overflow:visible;-webkit-mask:none;mask:none;clip-path:inset(.02em -.14em)}.tx.f-vivo .dig{font-size:calc(112px*var(--k))}.tx.f-vivo .dig i{color:var(--texto);opacity:.9}.tx.f-vivo .tit{font-size:calc(32px*var(--k))}
+.tx.f-vivo .gigante{--mat:fogo;font-size:calc(190px*var(--k));line-height:1.05;top:128px}
+/* sem fundo: nada atrás da letra, em overlay nenhum. O contorno dela é que segura a leitura */
+.tx.semcx.caixa,.tx.semcx .caixa{clip-path:none!important;filter:none}
+.tx.semcx.chat{gap:2px}.tx.semcx .msg{padding:.1em 0!important}.tx.semcx .fala>span{color:#fff!important;font-weight:800!important;-webkit-text-stroke:min(.2em,7px) var(--escuro)!important;paint-order:stroke fill;text-shadow:0 2px 4px #0009}
+.tx.semcx .fala>b{--mat:ouro!important;background:none!important;box-shadow:none!important;padding:0!important}.tx.semcx .msg:nth-child(even) .fala>b{--mat:vida!important}
+/* o objeto do tema atrás do presente vira só um clarão da chegada */
+.tx.momento.semcx:has(.dizer:not([hidden],.sai)):not([data-n="4"],[data-n="5"])::before{animation:tx-clarao 1.25s .2s both;transition:none}@keyframes tx-clarao{0%{opacity:0;transform:scale(.3)}22%{opacity:1;transform:scale(.92)}60%{opacity:1;transform:scale(.86)}100%{opacity:0;transform:scale(1.05)}}
+.tx.joia .nome-m{--mat:prata}.tx.joia .val-m{--mat:ouro}.tx.joia :is(.nome-m,.tit) .liso{max-width:none!important}
+/* vida do chefe é vermelha em qualquer tema */
+.tx.chefe .cheio{background:linear-gradient(180deg,#ff8f80,#e5283a 52%,#a80f20)!important;animation:none}
+/* com os selos do TikTok antes do nome */
+.tx .fala>b:has(.tts){max-width:min(100%,15em)}.tx .tts,.tx .tts *{--mat:none;-webkit-text-stroke:0!important}
+/* montagem: como este tema arruma cada overlay. As placas são do tamanho do texto e somem com o fundo desligado */
+.tx:not(.e-metalico).ultimo.f-faixa.caixa,.tx:not(.e-metalico).meta.f-barra.caixa{background:none;box-shadow:none;border:0;clip-path:none;border-radius:0}
+.tx:not(.e-metalico).meta.f-barra{padding:0 8px}.tx:not(.e-metalico).ultimo.f-faixa{padding:0 10px;gap:18px;width:max-content;max-width:680px}
+.tx:not(.e-metalico).ultimo.f-faixa .dados{flex:0 1 auto}
+.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) .tit{font-size:calc(32px*var(--k)*var(--cabe,1))!important;margin:0 0 20px!important}.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) li{min-width:0;padding-right:0}.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) .nome{--aperta:.74}.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) .nome.nome{max-width:360px}.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) :is(.val,.barra){grid-area:auto}
+.tx:not(.e-metalico).ranking.enx:not(.f-podiolivre) li>.pos{left:0;bottom:0;width:auto;height:auto;min-width:0;background:none;box-shadow:none;border-radius:0;color:var(--texto);font-size:calc(38px*var(--k));line-height:1;z-index:3}
+.tx:not(.e-metalico).chat .fala{min-width:0}.tx:not(.e-metalico).chat .fala>b{max-width:13.5em;--aperta:.8;margin-right:0}.tx:not(.e-metalico).chat .fala>span{display:block}.tx:not(.e-metalico).chat .msg{min-width:0}
+.tx:not(.e-metalico).momento .dados{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 18px;flex:0 1 auto;max-width:940px}.tx:not(.e-metalico).momento .dados::before{content:"";order:1;flex:0 0 100%;height:0}.tx:not(.e-metalico).momento :is(.acao,.moedas){order:2}.tx:not(.e-metalico).momento .nome{flex:0 1 auto;text-align:center}.tx:not(.e-metalico).momento .acao{font-family:var(--letra);--mat:ouro;font-weight:400;font-size:calc(44px*var(--k));-webkit-text-stroke:0;color:var(--cor);width:auto}.tx:not(.e-metalico).momento .moedas{flex:0 1 auto;font-size:calc(50px*var(--k))}.tx:not(.e-metalico).momento .dizer{align-items:center;gap:0 18px}
+.tx:not(.e-metalico).momento:not(.semcx):has(.dizer:not([hidden],.sai))[data-n="4"]::before{opacity:1;transform:none;transition:opacity .2s .3s,transform .7s .3s cubic-bezier(.2,1.5,.4,1)}
+.tx:not(.e-metalico).ultimo.f-faixa.semcx .cara{margin-right:0}
+/* os outros overlays: etiqueta do título, placa do nome e das linhas */
+.tx:not(.e-metalico):is(.dest,.seq,.presentes,.musica,.tocador) .dados,.tx:not(.e-metalico).batalha .info,.tx:not(.e-metalico).leilao .resto,.tx:not(.e-metalico):is(.clube,.nivel) .quem{grid-template-columns:minmax(0,1fr)}.tx:not(.e-metalico).leilao .resto .nome{min-width:0}
+.tx:not(.e-metalico).pl.pl.pl:is(.crono,.placar,.seq,.dest,.corrida,.missao,.viva,.buraco,.arena,.contagem,.maratona,.chuva,.loja) .tit,.tx:not(.e-metalico).pl.pl.pl.enquete .perg,.tx:not(.e-metalico).pl.pl.pl.quiz .rod,.tx:not(.e-metalico).pl.pl.pl:is(.palavra,.leilao) .cha,.tx:not(.e-metalico).pl.pl.pl.chefe .cab .nome,.tx:not(.e-metalico).pl.pl.pl.joia .tit .liso{flex:0 1 auto!important;width:max-content;max-width:100%;justify-self:start;margin:0;opacity:1}.tx:not(.e-metalico).pl.crono .tit,.tx:not(.e-metalico).pl.contagem .tit,.tx:not(.e-metalico).pl.maratona .tit{justify-self:center}.tx:not(.e-metalico).pl .cab{justify-content:space-between;align-items:center;gap:14px}
+.tx:not(.e-metalico).pl.pl.pl:is(.seq,.dest) .nome,.tx:not(.e-metalico).pl.pl.pl.joia .nome-m .liso,.tx:not(.e-metalico).pl.pl.pl.batalha .nome,.tx:not(.e-metalico).pl.pl.pl:is(.clube,.nivel) .quem .nome{justify-self:start;max-width:100%}.tx:not(.e-metalico).pl.batalha .dir .nome{justify-self:end}
+.tx:not(.e-metalico).pl:is(.numeros,.redes){width:max-content!important;max-width:100%;margin-inline:auto}.tx:not(.e-metalico).pl.numeros{height:76px;margin-top:12px}.tx:not(.e-metalico).pl.redes{height:80px;margin-top:15px;gap:12px}.tx:not(.e-metalico).pl.numeros .tit{flex:none}
+.tx:not(.e-metalico).pl.pl.pl.loja .tit{align-self:flex-start}.tx:not(.e-metalico).pl.loja .pal{background:var(--cor)!important;color:var(--fundo)!important}.tx:not(.e-metalico).loja .preco{--mat:none;color:#fff!important;-webkit-text-stroke:0;text-shadow:0 2px 3px #000c,0 0 2px #000}.tx:not(.e-metalico).pl.tocador .info{padding:14px 26px}.tx:not(.e-metalico).pl:is(.chuva,.loja) .pal,.tx:not(.e-metalico).pl.chuva .pal *{--mat:none!important;-webkit-text-stroke:0!important;text-shadow:none!important}.tx:not(.e-metalico).pl.pl.pl.pl.pl.quiz .op .le *{color:inherit!important}.tx:not(.e-metalico).pl.enquete{gap:12px}.tx:not(.e-metalico).pl:is(.enquete,.quiz) .op{overflow:hidden}.tx:not(.e-metalico).pl.enquete .op.na-frente{box-shadow:none}

@@ -15,6 +15,7 @@ const escrever = (n, a) => {
 };
 const sair = (n, ja) => { const v = n.querySelector('.alerta:not(.sai)'); if (v) { v.classList.add('sai'); setTimeout(() => v.remove(), ja ? 0 : 520); } };
 export default {
+  semCaixa: true, semTarja: true,
   nome: 'Alerta em tarja', grupo: 'Alertas', tamanho: [900, 460], usa: ['alerta', 'toca'], somProprio: true, resumo: 'Tarja com o nome e o presente, que explode mais forte quanto maior o valor.',
   estilos: estilos(),
   opcoes: [

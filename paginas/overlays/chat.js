@@ -3,7 +3,7 @@ import { estilos } from '../familias.js';
 import { insignia } from '../insignia.js';
 import { selos } from '../selo.js';
 export default {
-  semCaixa: true,
+  semCaixa: true, forma: { porte: 'medio', caixa_t: true, fotos: false },
   nome: 'Chat', grupo: 'Chat', tamanho: ({ o }) => [700, Math.max(260, o.linhas * o.corpo * 2.5)], usa: ['chat'], resumo: 'Os comentários da live, na tela.',
   estilos: estilos({ vidro: { cantos: 22 }, impacto: { cantos: 14 } }),
   opcoes: [

@@ -11,7 +11,7 @@ const prende = n => { const t = n.querySelector('.trilho'), s = n.querySelector(
 const ponta = (n, o, q) => { const [w, a] = T[o.formato] || [760, 150], t = n.querySelector('.trilho,.etapas'); if (o.formato === 'anel') { const g = q * 6.283 - 1.571; return [M + w / 2 + Math.cos(g) * 104, M + 145 + Math.sin(g) * 104]; } if (o.formato === 'numeros' || !t) return [M + w / 2, M + a / 2]; let x = 0, y = 0; for (let e = t; e && e !== n; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return o.formato === 'termometro' ? [M + x + t.offsetWidth / 2, M + y + t.offsetHeight * (1 - q)] : [M + x + t.offsetWidth * q, M + y + t.offsetHeight / 2]; };
 export default {
   /* quem escolhe um tema leva sem a caixa; quem já estava na tela fica como está */
-  enxuto: true, novo: { caixa_t: false },
+  enxuto: true, novo: { caixa_t: false }, forma: { porte: 'medio', caixa_t: true },
   nome: 'Meta', grupo: 'Metas', tamanho: ({ o }) => T[o.formato] || [760, 150], usa: ['numeros', 'metas', 'evento', 'toca'], resumo: 'O presente voa até a barra, ela reage, e bater a meta vira festa. Aceita até três metas em rodízio.',
   estilos: estilos(),
   opcoes: [
