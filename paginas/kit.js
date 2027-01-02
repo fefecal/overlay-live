@@ -4,7 +4,7 @@ import { h, num, nomePresente, opcoesDe, padroes, valoresDe } from './peca.js';
 import ICONES from './icones.js';
 import { maisDe, comMenu } from './menu.js';
 import { estaAparte, qualAparte, nomeEstilo, vestirAparte, vestirTema } from './aparte.js';
-import { ASSUNTO } from './assuntos.js';
+import { ASSUNTO, GRUPOS } from './assuntos.js';
 import { acao, gravar as gravarConfig, lerConfig, Voz } from './fonte.js';
 import { teclaDe as lerTecla, teclaTxt, donoDaTecla } from './mesa.js';
 import { selosDe, selo } from './selo.js';
@@ -115,11 +115,15 @@ export function maisAjustes(frase, ...secoes) {
 /* copiar: o elo vira um certo por um instante */
 export const copia = (nome, ao, cls = '') => { const b = h('button.so.x-duplo.x-copia' + cls, { type: 'button', 'aria-label': nome, 'data-dica': nome, onclick() { ao(); b.classList.add('foi'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('foi'), 1500); } }, ic('link'), ic('certo')); return b; };
 /* a lista à esquerda e o que foi escolhido à direita */
-export function mestre({ itens, linhaDe, ficha, nova, vazio = 'Nada aqui ainda.' }) {
-  let atual = itens[0]; const l = h('div.cartao.x-ml', { role: 'list' }), f = h('div.x-mf');
-  const por = anda => { l.replaceChildren(...itens.map(x => { const e = linhaDe(x, () => { atual = x; por(true); }); e.classList.add('x-it'); x === atual && e.setAttribute('aria-current', 'true'); return e; }), ...[nova && h('button.x-novo', { type: 'button', onclick() { atual = nova(); itens.includes(atual) || itens.unshift(atual); por(true); nasce(l.firstChild); } }, ic('mais'), h('span', null, 'Criar'))].filter(Boolean)); const d = atual ? ficha(atual, por) : h('p.nada', null, vazio); f.replaceChildren(d); anda && d.classList.add('x-entra'); };
-  por(); return { el: h('div.x-mestre', null, l, f), por, tirar(x) { const i = itens.indexOf(x); itens.splice(i, 1); if (atual === x) atual = itens[Math.min(i, itens.length - 1)]; por(true); avisar(`${x.nome || x.palavra} foi apagado.`, () => { itens.splice(i, 0, x); atual = x; por(true); }); } };
+export function mestre({ itens, linhaDe, ficha, nova, vazio = 'Nada aqui ainda.', inicio, aoEscolher, criar = 'Criar' }) {
+  let atual = inicio || itens[0]; const l = h('div.cartao.x-ml', { role: 'list' }), f = h('div.x-mf');
+  const lista = () => l.replaceChildren(...itens.map(x => { const e = linhaDe(x, () => escolhe(x)); e.classList.add('x-it'); x === atual && e.setAttribute('aria-current', 'true'); return e; }), ...[nova && h('button.x-novo', { type: 'button', onclick() { atual = nova(); itens.includes(atual) || itens.unshift(atual); por(true); nasce(l.children[itens.indexOf(atual)] || l.firstChild); f.querySelector('.nome-g')?.select(); } }, ic('mais'), h('span', null, criar))].filter(Boolean));
+  const por = anda => { if (!itens.includes(atual)) atual = itens[0]; aoEscolher?.(atual); lista(); const rola = l.closest('.pg')?.scrollTop, d = atual ? ficha(atual, por) : h('p.nada', null, vazio); f.replaceChildren(d); if (!anda && rola != null) l.closest('.pg').scrollTop = rola; anda && d.classList.add('x-entra'); };
+  const escolhe = x => { atual = x; por(true); if (f.getBoundingClientRect().top > innerHeight - 120) f.scrollIntoView({ block: 'start', behavior: calmo() ? 'auto' : 'smooth' }); };
+  por(); return { el: h('div.x-mestre', null, l, f), por, lista, escolhe, get atual() { return atual; }, tirar(x, { nome, mudou } = {}) { const i = itens.indexOf(x); itens.splice(i, 1); mudou?.(); if (atual === x) atual = itens[Math.min(i, itens.length - 1)]; por(true); avisar(`${nome || x.nome || x.palavra} foi apagado.`, () => { itens.splice(i, 0, x); mudou?.(); atual = x; por(true); }); } };
 }
+/* o que não dá para desfazer pede um segundo toque, com a consequência escrita */
+export const confirma = (ancora, titulo, texto, rotulo, f) => flutua(ancora, h('div.x-sol', null, h('p', null, texto), botao(rotulo, null, () => { fecharSolta(true); f(); }, '.peq.peri')), { larg: 270, titulo });
 /* o menu do botão direito: o mesmo do botão "…", curto, sempre nesta ordem e com estes nomes.
    Primeiro o que é só daquele item, depois Duplicar e Copiar link, e Apagar no fim. O que já é um botão à vista não se repete aqui. */
 export const opcoes = ({ so = [], duplicar, link, apagar }) => [...so, duplicar && ['Duplicar', 'duplicar', duplicar], link && ['Copiar link', 'link', link], null, apagar && ['Apagar', 'lixo', apagar, { perigo: true }]];
@@ -241,6 +245,18 @@ export function aoLado(tipos, { opcoes: op, testes } = {}) {
   const pinta = () => { const l = dele(); if (o && !l.includes(o)) { const era = t; o = l.find(x => x.tipo === t) || l[0]; if (o) t = o.tipo; refaz(era !== t); } abas.replaceChildren(...l.map(x => h('button', { type: 'button', 'aria-pressed': x === o, onclick() { const era = t; o = x; t = x.tipo; pinta(); refaz(era !== t); } }, x.nome))); abas.hidden = l.length < 2; const a = atual(), nome = o?.nome || mod(t).nome, tam = h('small', { title: 'Largura e altura da fonte Navegador no OBS' }, tamanhoTxt(a));
     miolo.replaceChildren(...[h('div.x-dono', null, h('b', null, nome, tam), o ? h('label.x-nt', null, 'Na tela', chave(o.na_tela, s => { o.na_tela = s; salvar(); }, 'Mostrar ' + nome + ' na tela')) : botao('Pôr na tela', 'mais', () => por(t), '.peq')), o && h('div.x-dono-a', null, botao('Configurar', 'config', () => ir('editar/' + o.id), '.peq'), botao('Copiar link', 'link', () => copiarLink(o), '.peq'), h('b.vao'), contaAlgo(o.tipo) && reiniciar(o), maisDe(() => menuDoOverlay(o), o.nome)), o?.tipo === 'revezar' ? '' : visuais(a, k => { vestir(a, k); guarda(); pinta(); }), formatos(a, () => { guarda(); pinta(); }), testes?.(v, t, o), tipos.length > 1 || o ? mais : ''].filter(Boolean)); };
   beirada(abas); pinta(); enquanto(el, vivo => { const larga = aoMudar(() => vivo() && pinta()); return larga; }); el.append(vaga, abas, miolo); return Object.assign(el, { get previa() { return v; }, get overlay() { return o; }, refaz: pinta, pinta: () => refaz(), escolhe(x) { const era = t; o = dele().find(k => k.tipo === x); t = x; pinta(); refaz(era !== t); } });
+}
+/* lista que acompanha os overlays da pessoa sem refazer o que já está na tela */
+export function listaViva(g, quais, fazer, vazio) {
+  const nos = new Map(), por = () => { const l = quais(), ids = new Set(l.map(o => o.id)); for (const [id, e] of nos) if (!ids.has(id)) { e.remove(); e._solta?.(); nos.delete(id); } l.forEach((o, i) => { let e = nos.get(o.id); if (e && e._tipo !== o.tipo) { e.remove(); e._solta?.(); nos.delete(o.id); e = null; } if (!e) { nos.set(o.id, e = fazer(o)); e._tipo = o.tipo; g.isConnected && nasce(e); } else e._refaz?.(o); if (g.children[i] !== e) g.insertBefore(e, g.children[i] || null); }); if (vazio) vazio.hidden = l.length > 0; };
+  por(); return enquanto(g, vivo => aoMudar(() => vivo() && por()));
+}
+/* o cartão de um overlay: nome, prévia, visuais e botões, sempre no mesmo lugar */
+export function cartaoOverlay(o) {
+  const nome = h('h3', null, o.nome), frase = h('p', null, mod(o.tipo).resumo || mod(o.tipo).nome), v = foto(o, { folga: .88, max: 1 }), cores = h('div'), tam = h('small'), acoes = h('div.pe-a'), acts = () => menuDoOverlay(o), liga = chave(o.na_tela, s => { o.na_tela = s; salvar(); }, 'Mostrar ' + o.nome + ' na tela'); let visto = '';
+  const el = h('article.cartao.ov', { 'data-id': o.id }, h('div.mo', null, h('span.mo-i', null, ic(GRUPOS[ASSUNTO[o.tipo]]?.[1] || 'tela')), h('div.mo-t', null, nome, frase), h('div.mo-a', null, liga, soIcone('Configurar ' + o.nome, 'config', () => ir('editar/' + o.id)))), h('div.palco-m', null, v.el), h('div.pe', null, cores, acoes));
+  acoes.append(tam, ...[contaAlgo(o.tipo) && reiniciar(o), copia('Copiar o link para o OBS', () => copiarLink(o))].filter(Boolean)); comMais(el, acts, o.nome, acoes);
+  el._refaz = () => { nome.textContent = o.nome; el.classList.toggle('desligada', !o.na_tela); liga.querySelector('input').checked = !!o.na_tela; tam.textContent = tamanhoTxt(o); const k = JSON.stringify([o.estilo, o.opcoes]); if (k === visto) return; if (visto) v.mudar({ id: 'm', ...o, opcoes: { ...o.opcoes } }); visto = k; cores.replaceChildren(o.tipo === 'revezar' ? '' : visuais(o, x => { vestir(o, x); salvar(); })); }; el._refaz(); el._solta = () => v.largar(); return el;
 }
 /* em que overlays isto aparece: nome, ligar e configurar, e o botão de pôr em outro lugar */
 export function ondeAparece(tipos, { titulo: t = 'Aparece em' } = {}) {

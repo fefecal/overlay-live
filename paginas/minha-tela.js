@@ -4,16 +4,11 @@ import { CENAS } from './overlays/momento.js';
 import { ASSUNTO, ORDEM, GRUPOS } from './assuntos.js';
 import { ler, guardar } from './fonte.js';
 import { comMenu, maisDe } from './menu.js';
-import { h, adicionar, apagar, aoMudar, assuntoDe, avisar, beirada, botao, chave, copia, copiarLink, enquanto, fichas, foto, fundos, ic, ir, linha, marca, menuDoOverlay, meus, mod, nasce, nomeVisual, novoDe, painel, palco, poe, salvar, semAcento, situacao, soIcone, tamanhoTxt, valores, vestir, visuais, visuaisDe, visualDe } from './kit.js';
+import { listaViva, h, adicionar, apagar, aoMudar, assuntoDe, avisar, beirada, botao, chave, copia, copiarLink, enquanto, fichas, foto, fundos, ic, ir, linha, marca, menuDoOverlay, meus, mod, nomeVisual, novoDe, painel, palco, poe, salvar, semAcento, situacao, soIcone, tamanhoTxt, valores, vestir, visuais, visuaisDe, visualDe } from './kit.js';
 
 /* a caixa atrás das letras: onde ela não existe, é a opacidade que some */
 export const fundo = (o, s) => { o.opcoes ||= {}; if ('caixa_t' in valores(o)) return poe(o, 'caixa_t', s); if (!s) return void (o.opcoes.opacidade = 0); delete o.opcoes.opacidade; if (!(valores(o).opacidade > 0)) o.opcoes.opacidade = 90; };
 const sobre = o => `${GRUPOS[assuntoDe(o.tipo)]?.[0] || 'Outros'}, ${nomeVisual(o)}`;
-/* lista que acompanha os overlays da pessoa sem refazer o que já está na tela */
-export function listaViva(g, quais, fazer, vazio) {
-  const nos = new Map(), por = () => { const l = quais(), ids = new Set(l.map(o => o.id)); for (const [id, e] of nos) if (!ids.has(id)) { e.remove(); e._solta?.(); nos.delete(id); } l.forEach((o, i) => { let e = nos.get(o.id); if (!e) { nos.set(o.id, e = fazer(o)); g.isConnected && nasce(e); } else e._refaz?.(o); if (g.children[i] !== e) g.insertBefore(e, g.children[i] || null); }); if (vazio) vazio.hidden = l.length > 0; };
-  por(); return enquanto(g, vivo => aoMudar(() => vivo() && por()));
-}
 /* tirar o fundo de todos de uma vez, no lugar de um por um */
 function fundoDeTodos() {
   const com = o => { const v = valores(o); return 'caixa_t' in v ? v.caixa_t !== false : 'opacidade' in v ? v.opacidade > 0 : null; }, quais = () => meus().filter(o => com(o) !== null), c = chave(quais().some(com), s => { const antes = structuredClone(meus().map(o => [o.id, o.opcoes || {}])); for (const o of quais()) fundo(o, s); salvar(); avisar(s ? 'O fundo voltou em todos.' : 'Todos ficaram sem fundo. A live aparece por trás.', () => { for (const [id, op] of antes) { const o = meus().find(x => x.id === id); if (o) o.opcoes = op; } salvar(); }); }, 'Fundo de todos');

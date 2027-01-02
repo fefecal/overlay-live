@@ -14,7 +14,7 @@ export const PAGINAS = {
   tela: ['Minha tela', 'Tudo o que a live vê.', [['arrumar', 'Arrumar', 'tela'], ['lista', 'Lista', 'meus'], ['galeria', 'Galeria', 'galeria'], ['temas', 'Temas', 'temas'], ['cenas', 'Cenas', 'cenas']]],
   alertas: ['Alertas', 'O que aparece quando chega um presente ou um seguidor.', [['cada', 'Um presente', 'alertas-cada'], ['valor', 'Por valor', 'alertas-valor'], ['gente', 'Seguidores e curtidas', 'alertas-gente'], ['fila', 'Combo e fila', 'alertas-fila']]],
   metas: ['Metas', 'O que cresce durante a live, com festa ao bater.', [['', '', 'metas']]],
-  chat: ['Chat', 'O que o chat pode pedir, e como ele aparece na tela.', [['comandos', 'Comandos', 'comandos']]],
+  chat: ['Chat', 'O que o chat pode pedir, e como ele aparece na tela.', [['comandos', 'Comandos', 'comandos'], ['na-tela', 'Na tela', 'chat-na-tela']]],
   rankings: ['Ranking e pontos', 'Quem mais participa e o que ganha com isso.', [['ranking', 'Ranking', 'rankings'], ['clube', 'Clube e selos', 'clube'], ['pontos', 'Pontos e níveis', 'pontos']]],
   dinamicas: ['Dinâmicas e jogos', 'O que você abre no meio da live.', [['roleta', 'Roleta', 'roleta'], ['batalhas', 'Batalha', 'batalha'], ['enquetes', 'Enquete', 'enquete'], ['leilao', 'Leilão e especiais', 'especiais'], ['maratona', 'Maratona', 'maratona'], ['jogos', 'Jogos do chat', 'jogos'], ['minecraft', 'Minecraft', 'minecraft']]],
   sons: ['Sons', 'Os sons que você toca na hora ou põe em um presente.', [['', '', 'sons']]],
