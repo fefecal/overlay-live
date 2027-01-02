@@ -2680,3 +2680,11 @@ select::picker-icon{transition:rotate .26s var(--mola),margin .2s}
 /* as páginas que ainda não mudaram usam a largura toda */
 .pg>div:has(>.velha),.pg>.velha{max-width:1440px}.velha .barra{top:0;background:var(--fundo)}
 .velha .av-topo h1{display:none}.av-pequena :is(#lado,.abas-v,.cab p){display:none}
+/* ---------- 5. páginas novas do painel ---------- */
+.te-live{display:grid;place-items:center;background:var(--campo)}
+.te-tela{position:relative;height:100%;aspect-ratio:9/16;overflow:hidden;border-radius:12px}
+.te-tela .previa{position:absolute;inset:auto;background:none;overflow:visible}
+.ed-vz{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.x-kk{display:inline-flex;align-items:center;gap:2px}
+.x-som{max-width:190px}.x-som span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cenas-l .al-f{display:grid;place-items:center}

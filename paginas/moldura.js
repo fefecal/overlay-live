@@ -60,12 +60,12 @@ export function criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versa
   const PESO = [['busca', 0], ['troca', 1], ['forte', 6], ['bt', 4], ['liga', 5], ['so', 3]], peso = e => PESO.find(([c]) => e.classList?.contains(c))?.[1] ?? 3;
   /* toda página tem a mesma ordem: título, frase, botões à direita, abas e o conteúdo.
      itens: o que a página antiga devolve, com a cabeça dela na frente; os botões passam para a cabeça nova */
-  function montar(r, itens, { velha = true, cheia } = {}) {
-    agora = { p: r.p, aba: r.aba }; ultima[r.p] = r.aba; const P = PAGINAS[r.p], l = itens.flat().filter(Boolean), cab = l[0]?.matches?.('.cabeca') ? l.shift() : null, acoes = [...cab?.querySelector('.acoes')?.childNodes || []];
-    const nova = h('header.cab', null, h('div', null, h('h1', null, P[0]), h('p', null, P[1])), h('div.cab-a', null, ...acoes.map((e, i) => [peso(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])));
-    const vaga = h('div.abas-v'), corpo = velha ? h('div.velha.p-' + r.abre, null, ...l) : h('div', null, ...l), pg = h('section.pg' + (cheia ? '.pg-cheia' : ''), { tabIndex: -1 }, h('div', null, nova, P[2].length > 1 ? vaga : '', corpo)); palco.replaceChildren(pg); if (P[2].length > 1) porAbas(vaga, r); else abasDe = ''; marcar(); return pg;
+  function montar(r, pag) {
+    agora = { p: r.p, aba: r.aba }; ultima[r.p] = r.aba; const P = PAGINAS[r.p], velha = Array.isArray(pag), l = (velha ? pag : pag.corpo).flat().filter(Boolean), cab = velha && l[0]?.matches?.('.cabeca') ? l.shift() : null, acoes = velha ? [...cab?.querySelector('.acoes')?.childNodes || []] : (pag.acoes || []).flat().filter(Boolean);
+    /* o que se liga no alto da página diz o nome do lado */
+    for (const e of acoes) if (!velha && e.matches?.('.liga') && e.title) e.prepend(h('span', null, e.title));
+    const nova = h('header.cab', null, h('div', null, h('h1', null, P[0]), h('p', null, pag.frase || P[1])), h('div.cab-a', null, ...acoes.map((e, i) => [peso(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])));
+    const vaga = h('div.abas-v'), situ = !velha && l[0]?.matches?.('.situ') ? l.shift() : '', pg = h('section.pg' + (pag.cheia ? '.pg-cheia' : ''), { tabIndex: -1 }, h('div', null, nova, P[2].length > 1 ? vaga : '', situ, ...(velha ? [h('div.velha.p-' + r.abre, null, ...l)] : l))); palco.replaceChildren(pg); if (P[2].length > 1) porAbas(vaga, r); else abasDe = ''; marcar(); return pg;
   }
-  /* uma página que não está no menu, como a de mexer em um overlay: a marca fica no dono dela */
-  function avulsa(dono, itens, classe) { agora = { ...lerEndereco(dono) }; abasDe = ''; const pg = h('section.pg', { tabIndex: -1 }, h('div.velha.p-' + classe, null, ...itens.flat().filter(Boolean))); palco.replaceChildren(pg); marcar(); return pg; }
-  return { lado, topo, montar, avulsa, marcar, pintarMenu, rola: () => palco.firstElementChild };
+  return { lado, topo, montar, marcar, pintarMenu, rola: () => palco.firstElementChild };
 }
