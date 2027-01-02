@@ -1956,6 +1956,10 @@ pub struct Salvar {
     pub max_guardados: u32,
     /// Cada pedido novo recomeça o tempo.
     pub recomeca: bool,
+    /// Quantos presentes salvam cada pedido.
+    pub por_reset: u32,
+    /// Um pedido durante a contagem aumenta o que falta.
+    pub soma: bool,
 }
 
 impl Default for Salvar {
@@ -1968,6 +1972,8 @@ impl Default for Salvar {
             guarda: true,
             max_guardados: 0,
             recomeca: false,
+            por_reset: 1,
+            soma: true,
         }
     }
 }

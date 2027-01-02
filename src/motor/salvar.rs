@@ -54,6 +54,10 @@ pub struct Regras {
     pub max_guardados: u32,
     /// Cada pedido novo recomeça o tempo.
     pub recomeca: bool,
+    /// Quantos presentes salvam cada pedido.
+    pub por_reset: u32,
+    /// Um pedido durante a contagem aumenta o que falta.
+    pub soma: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -78,26 +82,37 @@ impl Disputa {
         self.pausou.map_or(agora, |p| p.min(agora))
     }
 
+    fn recomecar(&mut self, prazo: u64, agora: u64) {
+        let hora = self.relogio(agora);
+        self.inicio = hora;
+        self.fim = hora + prazo;
+    }
+
     pub fn pedir(&mut self, quem: Quem, quantos: u32, regras: Regras, agora: u64) -> Option<Fato> {
         if quantos == 0 {
             return None;
         }
+        let prazo = u64::from(regras.segundos.clamp(3, 3_600)) * 1_000;
+        if self.fase == Fase::Contando && !regras.soma {
+            if regras.recomeca {
+                self.recomecar(prazo, agora);
+            }
+            return None;
+        }
         self.pediu = quem;
-        let segurou = self.guardados.min(quantos);
+        let precisa = quantos.saturating_mul(regras.por_reset.max(1)).min(MAX);
+        let segurou = self.guardados.min(precisa);
         self.guardados -= segurou;
-        let resto = quantos - segurou;
+        let resto = precisa - segurou;
         if resto == 0 {
             return Some(Fato::Defendeu);
         }
-        let prazo = u64::from(regras.segundos.clamp(3, 3_600)) * 1_000;
         if self.fase == Fase::Contando {
             self.faltam = self.faltam.saturating_add(resto).min(MAX);
             self.pedidos = self.pedidos.saturating_add(quantos).min(MAX);
             self.salvos = self.salvos.saturating_add(segurou).min(MAX);
             if regras.recomeca {
-                let hora = self.relogio(agora);
-                self.inicio = hora;
-                self.fim = hora + prazo;
+                self.recomecar(prazo, agora);
             }
             return None;
         }
@@ -213,7 +228,14 @@ impl Disputa {
 mod testes {
     use super::*;
 
-    const R: Regras = Regras { segundos: 60, guarda: true, max_guardados: 0, recomeca: false };
+    const R: Regras = Regras {
+        segundos: 60,
+        guarda: true,
+        max_guardados: 0,
+        recomeca: false,
+        por_reset: 1,
+        soma: true,
+    };
 
     fn q(nome: &str) -> Quem {
         Quem { usuario: nome.into(), nome: nome.into(), foto: None }
@@ -251,6 +273,41 @@ mod testes {
         d.salvar(q("b"), 1, R, 31_000);
         assert_eq!(d.pedir(q("a"), 3, R, 32_000), Some(Fato::Pediu));
         assert_eq!((d.faltam, d.pedidos, d.salvos), (2, 3, 1));
+    }
+
+    #[test]
+    fn cada_reset_pode_pedir_mais_de_um_presente() {
+        let r = Regras { por_reset: 3, ..R };
+        let mut d = Disputa::default();
+        d.pedir(q("a"), 1, r, 0);
+        assert_eq!((d.faltam, d.pedidos), (3, 1));
+        // Outro reset soma mais três ao que ainda falta.
+        d.salvar(q("b"), 1, r, 1_000);
+        d.pedir(q("c"), 1, r, 2_000);
+        assert_eq!((d.faltam, d.pedidos, d.fim), (5, 2, 60_000));
+        assert_eq!(d.salvar(q("b"), 7, r, 3_000), Some(Fato::Salvou));
+        assert_eq!(d.guardados, 2);
+        // O guardado vale por presente: segura dois dos três.
+        assert_eq!(d.pedir(q("a"), 1, r, 4_000), Some(Fato::Pediu));
+        assert_eq!((d.faltam, d.salvos, d.guardados), (1, 2, 0));
+        // Zero, de um arquivo mexido à mão, vale um.
+        let mut d = Disputa::default();
+        d.pedir(q("a"), 2, Regras { por_reset: 0, ..R }, 0);
+        assert_eq!(d.faltam, 2);
+    }
+
+    #[test]
+    fn sem_somar_outro_reset_nao_aumenta_a_conta() {
+        let r = Regras { soma: false, ..R };
+        let mut d = Disputa::default();
+        d.pedir(q("a"), 2, r, 0);
+        d.guardados = 1;
+        assert_eq!(d.pedir(q("c"), 5, r, 10_000), None);
+        assert_eq!((d.faltam, d.pedidos, d.guardados, d.fim), (2, 2, 1, 60_000));
+        assert_eq!(d.pediu.nome, "a");
+        // Recomeçar o tempo continua valendo.
+        d.pedir(q("c"), 5, Regras { recomeca: true, ..r }, 20_000);
+        assert_eq!((d.faltam, d.fim), (2, 80_000));
     }
 
     #[test]

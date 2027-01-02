@@ -1300,6 +1300,8 @@ impl Motor {
             guarda: c.guarda,
             max_guardados: c.max_guardados,
             recomeca: c.recomeca,
+            por_reset: c.por_reset,
+            soma: c.soma,
         }
     }
 
