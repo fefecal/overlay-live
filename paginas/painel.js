@@ -1,4 +1,5 @@
 import { escolherSom, escolherPresente } from './escolher.js';
+import { simulador as cartaoDeTeste } from './simulador.js';
 import * as Som from './som-cena.js';
 import { h, num, relogio, carregar, montar, opcoesDe, padroes, recortada, nomePresente } from './peca.js';
 import { FAMILIAS, APARENCIA, vestirPaleta } from './familias.js';
@@ -152,10 +153,10 @@ function previa(o, { folga = .9, max = 1.2, semLaco = false, live = true, som = 
   if (lista && !semBotao) { const acordar = v.acordar; v.acordar = () => { caixa.querySelector(':scope>.ver-anda') || botaoAnda(); acordar(); }; }
   const tam = new ResizeObserver(encaixar); tam.observe(caixa); caixa._previa = v; (quieto() && !ajustes.ultra && !grande ? vigiaLonge : vigia).observe(caixa); vivas.add(v); return v;
 }
-let vivo, simulador; // o palco do simulador continua entre as páginas
+let vivo; // o palco do simulador continua entre as páginas
 function abrirSimulador(v = !document.body.classList.contains('com-sim')) {
   document.body.classList.toggle('com-sim', v); $('#topo .simula')?.setAttribute('aria-expanded', v); if (!v) { vivo?.largar(); vivo = null; $('#sim').replaceChildren(); Exemplo.limpar(true); return; } if (vivo) return;
-  const p = palco({ mini: true, som: true }); vivo = p.vivo; vivo.refazer = p.refazer; $('#sim').replaceChildren(h('div.linha', null, h('h2', null, 'Simulador'), soIcone('Fechar', 'fechar', () => abrirSimulador(false))), PG.simulador(p));
+  const p = palco({ mini: true, som: true }); vivo = p.vivo; vivo.refazer = p.refazer; $('#sim').replaceChildren(h('div.linha', null, h('h2', null, 'Testar', h('small', null, 'Pessoas inventadas, não conta na live')), soIcone('Fechar', 'fechar', () => abrirSimulador(false))), cartaoDeTeste(p));
 }
 /* janela minimizada ou coberta: nada anima */
 document.addEventListener('visibilitychange', () => vivas.forEach(v => { if (document.hidden) v.dormir?.(); else if (v.visivel) v.acordar?.(); }));
