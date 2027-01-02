@@ -1,5 +1,5 @@
 /* O que se mexe atrás de quem está em primeiro: uma animação por tema, e o fogo no Metálico.
-   Uma tela só, a 30 quadros por segundo, parada quando sai da página. As peças são desenhadas uma vez e depois só mudam de lugar, giro e força.
+   Uma tela só, parada quando sai da página. As pesadas e as que andam aos pulos vão a 30 quadros por segundo; as outras acompanham a fonte do OBS. As peças são desenhadas uma vez e depois só mudam de lugar, giro e força.
    O ponto 0,0 é o meio da foto, e a foto tem raio 108. Tudo cabe em 420 por 420, o tamanho que o overlay já ocupava. */
 const V = Math.PI * 2, L = 420, CY = 234, K = 1.25, R = 108, { sin, cos, PI, max, min, hypot, floor, abs, random } = Math;
 const lim = (v, a = 0, b = 1) => max(a, min(b, v)), suave = v => (v = lim(v)) * v * (3 - 2 * v), frac = v => v - floor(v);
@@ -173,13 +173,15 @@ export const temAtras = tema => !!CENAS[tema];
 /* a luz do fogo batendo na borda da foto, só nos três quentes */
 export const temLuz = tema => ({ metalico: 1, brasa: 1, magma: 1 })[tema] === 1;
 
+const A30 = new Set(['metalico', 'vidro', 'pixel', 'cordel', 'impacto', 'aventura']);
+
 export function atras() {
-  const e = document.createElement('canvas'); e.width = e.height = L * K; e.className = 'atras'; const g = e.getContext('2d'); let pausada = false, antes = 0, q = 0, cena = null, chave = '', forca = 1, susto = 0, rodando = false;
+  const e = document.createElement('canvas'); e.width = e.height = L * K; e.className = 'atras'; const g = e.getContext('2d'); let pausada = false, antes = 0, q = 0, cena = null, chave = '', forca = 1, susto = 0, rodando = false, calma = true;
   const desenhar = t => { g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, L, L); if (!cena) return; g.translate(L / 2, CY); g.globalAlpha = 1; const d = (t - susto) / 1.1, p = d >= 0 && d < 1 ? (1 - d) ** 2 : 0; g.globalAlpha = min(1, .45 + .55 * forca); cena(g, t, forca, p); g.globalAlpha = 1; };
-  const passo = agora => { if (pausada || !cena || !e.isConnected && q++ > 90) { rodando = false; return; } requestAnimationFrame(passo); if (!e.isConnected || agora - antes < 32) return; q = 0; antes = agora; desenhar(agora / 1000); }, roda = () => { if (rodando || pausada || !cena) return; rodando = true; q = 0; requestAnimationFrame(passo); };
+  const passo = agora => { if (pausada || !cena || !e.isConnected && q++ > 90) { rodando = false; return; } requestAnimationFrame(passo); if (!e.isConnected || agora - antes < (calma ? 32 : 15)) return; q = 0; antes = agora; desenhar(agora / 1000); }, roda = () => { if (rodando || pausada || !cena) return; rodando = true; q = 0; requestAnimationFrame(passo); };
   e._tela = { parar(v) { pausada = v; roda(); } };
   /* troca a cena só quando o tema ou uma cor muda */
-  e.vestir = (tema, cores, f) => { forca = f; const k = tema && JSON.stringify([tema, cores]); if (k !== chave) { chave = k; cena = tema ? CENAS[tema](cores) : null; } desenhar(performance.now() / 1000); roda(); };
-  e.assustar = () => { susto = performance.now() / 1000; };
+  e.vestir = (tema, cores, f) => { forca = f; const k = tema && JSON.stringify([tema, cores]); if (k !== chave) { chave = k; calma = A30.has(tema); cena = tema ? CENAS[tema](cores) : null; } desenhar(performance.now() / 1000); roda(); };
+  /* o susto pode esperar a coroa bater na cabeça */ e.assustar = (espera = 0) => { susto = performance.now() / 1000 + espera; };
   return e;
 }
