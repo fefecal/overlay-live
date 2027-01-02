@@ -12,7 +12,7 @@ export const PAGINAS = {
   aovivo: ['Ao vivo', 'Chat, presentes e os botões da live, numa tela só.', [['durante', 'Durante a live', 'aovivo'], ['antes', 'Antes da live', 'inicio']]],
   resumo: ['Resumo da live', 'Como foi cada live, para comparar e para postar.', [['', '', 'historico']]],
   tela: ['Minha tela', 'Tudo o que a live vê.', [['arrumar', 'Arrumar', 'tela'], ['lista', 'Lista', 'meus'], ['galeria', 'Galeria', 'galeria'], ['temas', 'Temas', 'temas'], ['cenas', 'Cenas', 'cenas']]],
-  alertas: ['Alertas', 'O que aparece quando chega um presente ou um seguidor.', [['cada', 'Um presente', 'presentes'], ['valor', 'Por valor, seguidores e combos', 'alertas']]],
+  alertas: ['Alertas', 'O que aparece quando chega um presente ou um seguidor.', [['cada', 'Um presente', 'alertas-cada'], ['valor', 'Por valor', 'alertas-valor'], ['gente', 'Seguidores e curtidas', 'alertas-gente'], ['fila', 'Combo e fila', 'alertas-fila']]],
   metas: ['Metas', 'O que cresce durante a live, com festa ao bater.', [['', '', 'metas']]],
   chat: ['Chat', 'O que o chat pode pedir, e como ele aparece na tela.', [['comandos', 'Comandos', 'comandos']]],
   rankings: ['Ranking e pontos', 'Quem mais participa e o que ganha com isso.', [['ranking', 'Ranking', 'rankings'], ['clube', 'Clube e selos', 'clube'], ['pontos', 'Pontos e níveis', 'pontos']]],
@@ -34,7 +34,7 @@ export const ORDEM = Object.keys(DE), DO_GRUPO = g => DE[g].split(' ');
 
 /* os endereços de antes continuam levando para o lugar certo: os que já estão no app, nos atalhos da tela e no que a pessoa guardou */
 export const ANTES = { inicio: 'aovivo/antes', historico: 'resumo', meus: 'tela/lista', galeria: 'tela/galeria', temas: 'tela/temas', cenas: 'tela/cenas', presentes: 'alertas/cada', clube: 'rankings/clube', pontos: 'rankings/pontos', comandos: 'chat/comandos', teclas: 'acoes/atalhos', obs: 'integracoes', roleta: 'dinamicas/roleta', batalha: 'dinamicas/batalhas', enquete: 'dinamicas/enquetes', especiais: 'dinamicas/leilao', maratona: 'dinamicas/maratona', jogos: 'dinamicas/jogos', minecraft: 'dinamicas/minecraft', tela: 'tela/arrumar', alertas: 'alertas/valor', rankings: 'rankings/ranking', acoes: 'acoes/acoes', chat: 'chat/comandos', dinamicas: 'dinamicas/roleta', aovivo: 'aovivo/durante' };
-const IGUAIS = { 'alertas/gente': 'alertas/valor', 'alertas/fila': 'alertas/valor' };
+const IGUAIS = {};
 /* '#/tela/lista' -> { p: 'tela', aba: 'lista', abre: 'meus' } */
 export function lerEndereco(hash) {
   let u = String(hash).replace(/^#?\/?/, '').replace(/\/$/, ''); if (!u.includes('/') && ANTES[u]) u = ANTES[u]; const [p, a = ''] = u.split('/'), P = PAGINAS[p]; if (!P) return null;

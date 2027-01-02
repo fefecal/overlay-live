@@ -44,7 +44,7 @@ async function mostrar(nova, qual) {
   for (const [id, p] of pecas) if (!nova.some(o => o.id === id)) { p.tirar(); pecas.delete(id); }
   nova.forEach((o, i) => {
     if (!modulos[i]) return; // tipo de uma versão mais nova do app
-    const p = pecas.get(o.id); if (p) p.atualizar(o); else { const nova = montar(o, modulos[i], estadoDe(o.id), conversa); pecas.set(o.id, nova); palco.append(nova.el); if (alerta) nova.receber({ t: 'alerta', v: alerta }); }
+    let p = pecas.get(o.id); if (p && p.tipo_ !== o.tipo) { p.tirar(); p.el.remove(); pecas.delete(o.id); p = null; } /* a meta que virou outro desenho: o mesmo link, outra peça */ if (p) p.atualizar(o); else { const nova = montar(o, modulos[i], estadoDe(o.id), conversa); nova.tipo_ = o.tipo; pecas.set(o.id, nova); palco.append(nova.el); if (alerta) nova.receber({ t: 'alerta', v: alerta }); }
   }); }
   ajustar(); esconder();
   const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', 'zerados', ...modulos.flatMap(m => m?.usa || [])]), doDentro = nova.flatMap(o => o.dentro || []).map(o => pronto.get(o.tipo)); doDentro.forEach(m => m?.usa.forEach(n => quer.add(n)));

@@ -338,6 +338,11 @@ export const INICIAIS = [
 
 /* Presentes: mimos.js traz o catálogo do motor, com preço e imagem original do endereço do TikTok. */
 export const presentes = async () => Demo.CATALOGO;
+/* os que a lista do TikTok ainda não tem: a pessoa põe na mão, e eles entram em todo lugar que escolhe presente */
+export const PresentesMeus = {
+  ler: () => structuredClone(config.presentes_meus || []),
+  gravar(l) { const antes = new Set((config.presentes_meus || []).map(p => p.nome)), C = Demo.CATALOGO; gravar('presentes_meus', l); for (let i = C.length; i--;) if (antes.has(C[i].nome) && !l.some(p => p.nome === C[i].nome)) C.splice(i, 1); for (const p of l) { const j = C.find(x => x.nome === p.nome); j ? Object.assign(j, p) : C.push({ id: p.nome, ...p }); } },
+};
 
 /* ---------- Sons e imagens da pessoa ---------- */
 export const arquivos = pasta => pedir(pasta, undefined, 'GET');

@@ -176,10 +176,16 @@ let dedo = [innerWidth / 2, innerHeight / 2]; addEventListener('pointerdown', e 
 let aberta = null; export const janelaAberta = () => aberta;
 /* fundo: o endereço da página que está por baixo. Fechar é voltar para ela */
 export function abrirConfigurar(o, novo, fundo) {
-  fecharConfigurar(true); const volta = u => { location.hash = '#/' + (typeof u === 'string' ? u : fundo); }, nascidas = new Set(), antes = colher(nascidas), x = miolo(o, novo, volta), d = h('dialog.jan', { 'aria-label': (novo ? 'Adicionar ' : 'Configurar ') + (o.nome || mod(o.tipo).nome), oncancel: e => { e.preventDefault(); volta(); }, onclick: e => { if (e.target === d) volta(); } });
-  const pronto = novo ? botao('Adicionar', 'mais', () => { const n = adicionar(o); if (o.nome) { n.nome = o.nome; salvar(); } volta('tela/arrumar'); avisar(`${n.nome} está na sua tela.`, () => ir('editar/' + n.id), 'Configurar'); }, '.forte') : botao('Pronto', 'certo', volta, '.forte');
-  d.append(h('div.jan-c', null, h('header.jan-t', null, h('div', null, x.nome, h('p', null, x.frase || 'Toque no nome para mudar.')), soIcone('Fechar', 'fechar', volta)), h('div.jan-m', null, x.esq, h('aside.jan-d', { 'aria-label': 'Prévia' }, ...x.dir.filter(Boolean))), h('footer.jan-p', null, botao('Restaurar', 'desfazer', () => x.restaurar(), '.fraco'), h('div.jan-avisos', { role: 'status' }), pronto)));
-  document.body.append(d); d.showModal(); const b = d.getBoundingClientRect(); d.style.transformOrigin = `${dedo[0] - b.left}px ${dedo[1] - b.top}px`; aberta = { d, o, novo, fim() { colher(antes); x.para(); nascidas.forEach(v => v.largar()); } }; d.querySelector('.jan-t .so').focus({ preventScroll: true });
+  const volta = u => { location.hash = '#/' + (typeof u === 'string' ? u : fundo); };
+  const pronto = novo && botao('Adicionar', 'mais', () => { const n = adicionar(o); if (o.nome) { n.nome = o.nome; salvar(); } volta('tela/arrumar'); avisar(`${n.nome} está na sua tela.`, () => ir('editar/' + n.id), 'Configurar'); }, '.forte');
+  poeJanela(() => miolo(o, novo, volta), { rotulo: (novo ? 'Adicionar ' : 'Configurar ') + (o.nome || mod(o.tipo).nome), volta, pronto, extra: { o, novo } });
+}
+/* a mesma janela para o que não é um overlay, como uma meta. monta(fecha) devolve { nome, frase, esq, dir, para, restaurar } */
+export const abrirJanela = (monta, rotulo) => poeJanela(() => monta(() => fecharConfigurar()), { rotulo, volta: () => fecharConfigurar() });
+function poeJanela(monta, { rotulo, volta, pronto, extra }) {
+  fecharConfigurar(true); const nascidas = new Set(), antes = colher(nascidas), x = monta(), d = h('dialog.jan', { 'aria-label': rotulo, oncancel: e => { e.preventDefault(); volta(); }, onclick: e => { if (e.target === d) volta(); } });
+  d.append(h('div.jan-c', null, h('header.jan-t', null, h('div', null, x.nome, h('p', null, x.frase || 'Toque no nome para mudar.')), soIcone('Fechar', 'fechar', volta)), h('div.jan-m', null, x.esq, h('aside.jan-d', { 'aria-label': 'Prévia' }, ...x.dir.filter(Boolean))), h('footer.jan-p', null, x.restaurar ? botao('Restaurar', 'desfazer', () => x.restaurar(), '.fraco') : h('span'), h('div.jan-avisos', { role: 'status' }), pronto || botao('Pronto', 'certo', volta, '.forte'))));
+  document.body.append(d); d.showModal(); const b = d.getBoundingClientRect(); d.style.transformOrigin = `${dedo[0] - b.left}px ${dedo[1] - b.top}px`; aberta = { d, ...extra, fim() { colher(antes); x.para?.(); nascidas.forEach(v => v.largar()); } }; d.querySelector('.jan-t .so').focus({ preventScroll: true });
 }
 export function fecharConfigurar(ja) { if (!aberta) return false; const { d, fim } = aberta; aberta = null; fecharSolta(); fim(); if (ja || calmo()) { d.close(); d.remove(); return true; } d.classList.add('sai'); setTimeout(() => { d.close(); d.remove(); }, 150); return true; }
 /* para a etiqueta do alto e para quem quiser saber a que assunto a janela pertence */

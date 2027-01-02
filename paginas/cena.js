@@ -25,6 +25,7 @@ export function criarCena({ estado, conversa = [], deitada = false, traz = carre
   let fila = Promise.resolve(), pedido = 0; const mostrar = (...a) => { const p = ++pedido, r = fila.then(() => p === pedido ? passar(...a) : undefined); fila = r.catch(() => {}); return r; };
   async function passar(cena, overlays, direto) {
     const minha = ++vez, antes = atual, jeito = direto || !antes || antes.id === cena.id || quieto() ? 'corte' : cena.entra || 'esmaece', novas = [], ids = new Set(cena.camadas.map(c => c.overlay));
+    for (const o of overlays) { const p = pecas.get(o.id); if (p && p.overlay.tipo !== o.tipo) { p.peca.tirar(); p.el.remove(); pecas.delete(o.id); } } // a meta que virou outro desenho: o mesmo link, outra peça
     for (const c of cena.camadas) if (!pecas.has(c.overlay)) { const o = overlays.find(x => x.id === c.overlay); if (o) novas.push([o, c]); }
     const feitas = await Promise.all(novas.map(([o, c]) => nova(o, c))); if (minha !== vez) return feitas.forEach(p => p.peca.tirar());
     const saem = [...pecas].filter(([id]) => !ids.has(id)).map(([id, p]) => { pecas.delete(id); return p; }), ficam = [...pecas.values()], larga = p => { p.peca.tirar(); p.el.remove(); };
