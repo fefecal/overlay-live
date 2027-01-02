@@ -1,5 +1,5 @@
 import * as Som from './som-cena.js';
-import { h, num, curto, relogio, carregar, montar, opcoesDe, padroes, nomePresente } from './peca.js';
+import { h, num, curto, relogio, carregar, montar, opcoesDe, padroes, recortada, nomePresente } from './peca.js';
 import { FAMILIAS, APARENCIA, vestirPaleta } from './familias.js';
 import { estaAparte, qualAparte, nomeEstilo, vestirAparte, vestirTema, doTema } from './aparte.js';
 import { criarTemas } from './temas.js';
@@ -64,7 +64,7 @@ function adicionar(o, naTela = true) { // a galeria sempre cria um novo; nada do
   if (encaixa(o.tipo)) Object.assign(novo, { tam: melhor.tam, ...(melhor.v && { v: melhor.v }), ...(melhor.h && { h: melhor.h }) });
   meus.push(novo); salvar(); return novo;
 }
-const tamanhoDe = o => { const m = MOD[o.tipo], op = { ...padroes(m, o.estilo), ...o.opcoes }; return typeof m.tamanho === 'function' ? m.tamanho({ o: op, estado: Exemplo.estado, estilo: o.estilo }) : m.tamanho; };
+const tamanhoDe = o => { const m = MOD[o.tipo], op = { ...padroes(m, o.estilo), ...o.opcoes }; return recortada(op, typeof m.tamanho === 'function' ? m.tamanho({ o: op, estado: Exemplo.estado, estilo: o.estilo }) : m.tamanho); };
 
 /* troca o tema de tudo o que a pessoa já tem, com volta */
 function vestirTudo(k, paleta = 0, depois = () => {}) {
@@ -253,7 +253,7 @@ function editor(o, novo) {
     /* apaga, só neste overlay, a luz que passa e a luz em volta; o que estava ligado fica guardado para voltar */
     const semBrilho = () => val.halos === false && !val.passa, tiraBrilho = () => h('div.campo.larga', null, botao(semBrilho() ? 'Voltar o brilho deste overlay' : 'Tirar todo o brilho deste overlay', 'estrela', () => { if (semBrilho()) { const a = o.opcoes.antes_brilho; delete o.opcoes.halos; delete o.opcoes.passa; if (a?.passa) o.opcoes.passa = a.passa; delete o.opcoes.antes_brilho; } else Object.assign(o.opcoes, { antes_brilho: { passa: val.passa || '' }, halos: false, passa: '' }); mudou(); montarForm(); }));
     /* cada opção na sua seção, fechada com um resumo; a que a pessoa abriu continua aberta */
-    const grupoDe = x => x.g === 'Brilho' ? 'Contorno e brilho' : x.g || (x.id === 'letra' ? 'Letra' : ['fundo', 'opacidade', 'cantos', 'caixa_t', 'tarja'].includes(x.id) ? 'Fundo' : x.tipo === 'cor' || !m.opcoes?.includes(x) ? 'Cores' : TEMPO.test(x.nome) ? 'Movimento e som' : x.id === 'formato' ? 'Formato' : 'Conteúdo'), secoes = ['Conteúdo', 'Formato', 'Entre as mensagens', 'Título', 'Presente', 'Nome', 'Número', 'Mostrar', 'Letra', 'Cores', 'Cores por lugar', 'Contorno e brilho', 'Movimento e som', 'Efeitos', 'Fundo'].map(g => [g, todas.filter(x => grupoDe(x) === g)]).filter(([g, l]) => l.length || (g === 'Cores' && !fora));
+    const grupoDe = x => x.g === 'Brilho' ? 'Contorno e brilho' : x.g || (x.id === 'letra' ? 'Letra' : ['fundo', 'opacidade', 'cantos', 'caixa_t', 'tarja'].includes(x.id) ? 'Fundo' : x.tipo === 'cor' || !m.opcoes?.includes(x) ? 'Cores' : TEMPO.test(x.nome) ? 'Movimento e som' : x.id === 'formato' ? 'Formato' : 'Conteúdo'), secoes = ['Conteúdo', 'Formato', 'Entre as mensagens', 'Título', 'Presente', 'Nome', 'Número', 'Mostrar', 'Letra', 'Cores', 'Cores por lugar', 'Contorno e brilho', 'Movimento e som', 'Efeitos', 'Fundo', 'Recorte'].map(g => [g, todas.filter(x => grupoDe(x) === g)]).filter(([g, l]) => l.length || (g === 'Cores' && !fora));
     const secao = ([g, l], i) => { const res = h('small'), k = o.tipo + g, pintaRes = () => { const t = resumoDe(l, val); res.textContent = t; }; resumos.set(g, pintaRes); pintaRes(); return h('details.sec', { 'data-g': g, open: abertas.get(k) ?? (!i || g === 'Formato'), ontoggle: e => abertas.set(k, e.target.open) }, h('summary', null, h('span', null, g), res, ic('seta')), g === 'Cores' && !fora && PT.paletas(o.estilo, i => { for (const c of APARENCIA) delete o.opcoes[c]; Object.assign(o.opcoes, vestirPaleta(o.estilo, i)); mudou(); montarForm(); }, o.opcoes), g === 'Contorno e brilho' && tiraBrilho(), ...l.map(faz)); };
     form.replaceChildren(novo ? '' : h('div.campo.larga', null, h('label', { htmlFor: 'c-nome' }, 'Nome no seu app'), h('input', { id: 'c-nome', type: 'text', maxLength: 60, value: o.nome, oninput: e => { o.nome = e.target.value; salvar(); } })), ...secoes.map(secao), volta1);
     cores?.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === qualAparte(m, o))); if (cores) cores.hidden = !fora;

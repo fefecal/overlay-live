@@ -1,10 +1,10 @@
 /* Rankings combinados: o mesmo ranking, passando sozinho pelos que a pessoa ligar. */
 import { ranking } from './ranking.js';
-import { h, carregar, montar, opcoesDe } from '../peca.js';
+import { h, carregar, montar, opcoesDe, CORTES } from '../peca.js';
 const fora = ['titulo', 'de', 'periodo'], liga = (id, nome, padrao = true) => ({ id, nome, tipo: 'liga', padrao });
 const LISTAS = ['c_moedas', 'c_curtidas', 'c_comentarios', 'c_dia', 'c_semana', 'c_mes', 'c_sempre'], quantas = o => LISTAS.filter(k => o[k]).length;
 /* o primeiro lugar em destaque é o overlay dele, inteiro, na vez dele e com o tema deste aqui */
-const DELE = ['titulo', 'de', 'periodo', 'porte', 'coroa', 'valores', 'fotos'], doRei = (mod, o) => ({ ...Object.fromEntries(opcoesDe(mod).filter(x => x.id in o && !DELE.includes(x.id)).map(x => [x.id, o[x.id]])), porte: 'cheio', titulo: o.mvp_tit, periodo: o.mvp_per });
+const DELE = [...CORTES, 'titulo', 'de', 'periodo', 'porte', 'coroa', 'valores', 'fotos'], doRei = (mod, o) => ({ ...Object.fromEntries(opcoesDe(mod).filter(x => x.id in o && !DELE.includes(x.id)).map(x => [x.id, o[x.id]])), porte: 'cheio', titulo: o.mvp_tit, periodo: o.mvp_per });
 export default {
   ...ranking, folha: 'ranking', nome: 'Rankings combinados', resumo: 'Top presentes, curtidas, semana, mês, o primeiro lugar e os outros se revezando em uma fonte só.',
   opcoes: [liga('c_moedas', 'Top presentes'), liga('c_curtidas', 'Top curtidas'), liga('c_comentarios', 'Top comentários', false), liga('c_dia', 'Top de hoje', false), liga('c_semana', 'Top da semana'), liga('c_mes', 'Top do mês'), liga('c_sempre', 'Top de sempre'), { ...liga('c_mvp', 'O primeiro lugar em destaque', false), refaz: true }, { id: 'mvp_per', nome: 'Primeiro lugar em destaque: de quando', tipo: 'escolha', itens: [['live', 'Esta live'], ['dia', 'Hoje'], ['semana', 'Esta semana'], ['mes', 'Este mês'], ['sempre', 'De sempre']], padrao: 'live', se: o => o.c_mvp, refaz: true }, { id: 'mvp_tit', nome: 'Primeiro lugar em destaque: título', tipo: 'texto', padrao: 'Primeiro lugar', se: o => o.c_mvp, refaz: true }, ...ranking.opcoes.filter(o => !fora.includes(o.id)).map(o => o.id === 'giro' ? { ...o, nome: 'Trocar a cada', padrao: 10 } : o.id === 'formato' ? { ...o, padrao: 'medalhas' } : o)],
