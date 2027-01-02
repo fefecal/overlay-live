@@ -61,6 +61,17 @@ impl Motor {
         self.sujar(Parte::Conta);
     }
 
+    /// O total que a pessoa digitou, para não esperar o primeiro seguidor. O
+    /// próximo que o TikTok mandar vale por cima.
+    pub(super) fn anotar_seguidores(&mut self, dados: &Value, agora: u64) -> Result<(), String> {
+        let total = dados["total"].as_u64().filter(|t| *t <= 1_000_000_000);
+        self.conta.seguidores = total.ok_or("escreva quantos seguidores a conta tem")?;
+        self.contou();
+        self.sujar(Parte::Numeros);
+        self.conferir_metas(None, agora);
+        Ok(())
+    }
+
     /// Verdadeiro quando um marco tomou o lugar do aviso comum.
     pub(super) fn marco_das_curtidas(
         &mut self,

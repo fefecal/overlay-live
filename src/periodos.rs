@@ -167,6 +167,8 @@ pub fn quanto(conta: Conta, n: &Numeros, deste_presente: u64) -> u64 {
         Conta::Moedas => n.moedas,
         Conta::Curtidas => n.curtidas,
         Conta::Seguidores => n.seguidores,
+        // Não é da live nem de um período: quem chama usa o da conta.
+        Conta::SeguidoresTotal => 0,
         Conta::Compartilhamentos => n.compartilhamentos,
         Conta::Presentes => n.presentes,
         Conta::Assinantes => n.assinantes,
@@ -193,6 +195,28 @@ impl Ponto {
     }
 }
 
+/// O trecho entre o número redondo que já passou e o próximo. Até 100, de 10 em
+/// 10; até mil, de 50 em 50; daí em diante, 10 mil vai para 11 mil e 20 mil para
+/// 25 mil. `vezes` conta quantos redondos já ficaram para trás.
+fn redondo(valor: u64, passo: u64) -> Ponto {
+    let (passo, de_onde, antes) = match valor {
+        _ if passo > 0 => (passo, 0, 0),
+        0..100 => (10, 0, 0),
+        100..1_000 => (50, 100, 10),
+        _ => {
+            let casa = 10_u64.pow(valor.ilog10());
+            let antes = 28 + 26 * (u64::from(valor.ilog10()) - 3);
+            if valor < 2 * casa {
+                (casa / 10, casa, antes)
+            } else {
+                (casa / 2, 2 * casa, antes + 10)
+            }
+        }
+    };
+    let de = valor / passo * passo;
+    Ponto { valor, vezes: antes + (de - de_onde) / passo, de, alvo: de.saturating_add(passo) }
+}
+
 pub fn ponto(meta: &MetaDaTela, valor: u64) -> Ponto {
     let alvo = meta.alvo.max(1);
     let parada = Ponto {
@@ -202,6 +226,7 @@ pub fn ponto(meta: &MetaDaTela, valor: u64) -> Ponto {
         alvo,
     };
     match meta.modo {
+        ModoDeMeta::Redondo => redondo(valor, meta.passo),
         ModoDeMeta::Parar => parada,
         ModoDeMeta::Somar if meta.passo == 0 => parada,
         _ if valor < alvo => parada,
@@ -239,6 +264,22 @@ pub fn ponto(meta: &MetaDaTela, valor: u64) -> Ponto {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn o_proximo_redondo_sobe_sempre_de_um_em_um() {
+        let alvo = |v| redondo(v, 0).alvo;
+        assert_eq!([alvo(0), alvo(99), alvo(130), alvo(960)], [10, 100, 150, 1_000]);
+        assert_eq!([alvo(1_240), alvo(9_960), alvo(10_000)], [1_300, 10_000, 11_000]);
+        assert_eq!([alvo(23_400), alvo(67_000), alvo(1_200_000)], [25_000, 70_000, 1_300_000]);
+        assert_eq!((redondo(23_400, 1_000).alvo, redondo(23_400, 1_000).vezes), (24_000, 23));
+        let mut antes = redondo(0, 0);
+        for v in 1..130_000 {
+            let p = redondo(v, 0);
+            assert!(p.de <= v && v < p.alvo);
+            assert_eq!(p.vezes, antes.vezes + u64::from(p.de != antes.de), "em {v}");
+            antes = p;
+        }
+    }
 
     #[test]
     fn data_por_extenso() {

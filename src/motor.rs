@@ -11,7 +11,8 @@ use self::contas::{Clube, Membro, publico};
 use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
 use crate::alertas::{Alerta, Fila, META, alvo, nivel};
 use crate::config::{
-    Acao, AoBater, Assunto, BotaoDeSom, Config, FimDeJogo, Gatilho, Grupos, NoVoicemod, Quem,
+    Acao, AoBater, Assunto, BotaoDeSom, Config, Conta, FimDeJogo, Gatilho, Grupos, MetaDaTela,
+    NoVoicemod, Quem,
     Regra, Tela, TipoDeBotao, TipoMeta, VozDePessoa,
 };
 use crate::correio::{Carta, De};
@@ -461,7 +462,11 @@ impl Motor {
                 "estado": self.estado, "usuario": self.config.usuario,
                 "mensagem": self.mensagem, "inicio": self.sessao.inicio,
             }),
-            Parte::Numeros => json!(self.sessao.numeros_vistos()),
+            Parte::Numeros => {
+                let mut v = json!(self.sessao.numeros_vistos());
+                v["seguidores_total"] = json!(self.conta.seguidores);
+                v
+            }
             Parte::Meta => json!({
                 "titulo": self.config.meta.titulo, "tipo": self.config.meta.tipo,
                 "valor": self.valor_da_meta(), "alvo": self.alvo_da_meta(),
@@ -1487,6 +1492,11 @@ impl Motor {
         if !(e.tipo == Tipo::Seguir && self.marco_do_seguidor(&e, agora)) {
             self.tela_do_evento(&e, agora);
         }
+        // O total da conta só fica certo depois dos marcos.
+        let da_conta = |m: &MetaDaTela| m.conta == Conta::SeguidoresTotal;
+        if e.tipo == Tipo::Seguir && !e.teste && self.config.metas.iter().any(da_conta) {
+            self.conferir_metas(Some(&e), agora);
+        }
         let mut regras = Vec::new();
         for i in self.regras_que_servem(&e) {
             if self.pode_disparar(i, &e, agora) {
@@ -2286,6 +2296,7 @@ impl Motor {
                 self.salvar_sessao = true;
                 self.sujar(Parte::Agradecer);
             }
+            "seguidores_da_conta" => self.anotar_seguidores(dados, agora)?,
             "mudar_de_perfil" => {
                 let texto = |campo: &str| dados[campo].as_str().unwrap_or_default();
                 let geral = dados["geral"].as_bool().unwrap_or(true);

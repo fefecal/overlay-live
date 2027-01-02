@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Motor, Parte, combina};
-use crate::config::{Assunto, Contador, MetaDaTela, ModoDeMeta, Periodo};
+use crate::config::{Assunto, Conta, Contador, MetaDaTela, ModoDeMeta, Periodo};
 use crate::evento::{Evento, MetaBatida, Quando, Tipo, TipoDeSelo};
 use crate::periodos::{Andamento, Contas, Ponto, ponto, proxima_virada, quanto};
 use crate::sessao::Ranking;
@@ -137,6 +137,9 @@ impl Motor {
     // ---- metas ----
 
     fn ponto_da_meta(&self, m: &MetaDaTela) -> Ponto {
+        if m.conta == Conta::SeguidoresTotal {
+            return ponto(m, self.conta.seguidores);
+        }
         let valor = match self.periodos.de(m.periodo) {
             Some(c) => {
                 let deste = c.presentes.get(&m.presente).copied();
@@ -153,6 +156,10 @@ impl Motor {
     }
 
     fn chave_da_meta(&self, m: &MetaDaTela) -> String {
+        // O total da conta não começa de novo a cada live nem a cada dia.
+        if m.conta == Conta::SeguidoresTotal {
+            return format!("conta {:?}", m.modo);
+        }
         let quando = match self.periodos.de(m.periodo) {
             Some(contas) => contas.chave.clone(),
             // Sem zerar, a meta é a mesma de uma live para a outra.
@@ -173,6 +180,9 @@ impl Motor {
         let mut metas = self.config.metas.iter();
         let m = metas.find(|m| dados["id"] == m.id.as_str());
         let m = m.ok_or("essa meta não existe mais")?.clone();
+        if m.conta == Conta::SeguidoresTotal {
+            return Err("o total de seguidores da conta não dá para zerar".into());
+        }
         let chave = self.chave_da_meta(&m);
         let zerada = Andamento {
             chave,
@@ -202,7 +212,11 @@ impl Motor {
             v["de"] = json!(p.de);
             v["vezes"] = json!(p.vezes);
             v["batida"] = json!(p.vezes > 0);
-            if m.conta == crate::config::Conta::Pix && self.config.livepix.mostra_simbolo {
+            // O TikTok só diz o total quando alguém segue.
+            if m.conta == Conta::SeguidoresTotal {
+                v["sem_total"] = json!(p.valor == 0);
+            }
+            if m.conta == Conta::Pix && self.config.livepix.mostra_simbolo {
                 v["antes"] = json!("R$ ");
             }
             v
@@ -217,7 +231,13 @@ impl Motor {
         for i in 0..self.config.metas.len() {
             let m = &self.config.metas[i];
             let (ponto, chave) = (self.ponto_da_meta(m), self.chave_da_meta(m));
+            let da_conta = m.conta == Conta::SeguidoresTotal;
+            if da_conta && ponto.valor == 0 {
+                continue;
+            }
             let mut antes = self.periodos.metas.remove(&m.id).unwrap_or_default();
+            // Na primeira vez que o total aparece, ele já vinha de antes.
+            let estreia = da_conta && antes.chave != chave;
             if antes.chave != chave {
                 antes = Andamento {
                     chave,
@@ -245,7 +265,12 @@ impl Motor {
             if subiu {
                 avisos.push((i, Quando::Bater, m.festa.clone(), ponto));
             }
-            antes.vezes = ponto.vezes;
+            if estreia {
+                avisos.retain(|a| a.0 != i);
+            }
+            // Quem deixa de seguir e volta não faz a mesma festa duas vezes.
+            let guarda = da_conta && quem.is_some();
+            antes.vezes = ponto.vezes.max(if guarda { antes.vezes } else { 0 });
             self.periodos.metas.insert(m.id.clone(), antes);
         }
         self.sujar(Parte::Metas);

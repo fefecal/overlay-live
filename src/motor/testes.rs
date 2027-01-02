@@ -3978,3 +3978,35 @@ fn comando_geral_responde_em_qualquer_perfil() {
     let velha: Config = serde_json::from_value(json!({"usuario": "x"})).unwrap();
     assert!(velha.geral.ligado && velha.geral.regras.is_empty());
 }
+
+#[test]
+fn meta_pelo_total_da_conta_escolhe_o_proximo_redondo() {
+    let mut m = Motor::novo(Config::default());
+    let meta = json!([{"id": "t", "nome": "Seguidores", "conta": "seguidores_total",
+                       "modo": "redondo", "passo": 0}]);
+    m.trocar_config("metas", meta, 0).unwrap();
+    assert_eq!(m.metas()[0]["sem_total"], true);
+    let segue = |m: &mut Motor, quem: &str, total: u64, hora: u64| {
+        let mut e = de(Tipo::Seguir, quem, "");
+        e.origem.seguidores_da_conta = total;
+        m.evento(e, hora);
+    };
+    let batidas = |m: &Motor| m.sessao.resumo().metas.len();
+    // O primeiro total que chega já vinha de antes: nada de festa.
+    segue(&mut m, "ana", 9_998, 1_000);
+    let v = m.metas()[0].clone();
+    assert_eq!((&v["valor"], &v["alvo_agora"], &v["de"]), (&json!(9_998), &json!(10_000), &json!(9_500)));
+    assert_eq!(batidas(&m), 0);
+    segue(&mut m, "bia", 10_000, 2_000);
+    assert_eq!((m.metas()[0]["alvo_agora"].as_u64(), batidas(&m)), (Some(11_000), 1));
+    // Alguém saiu e outro entrou: o mesmo número não comemora de novo.
+    segue(&mut m, "caio", 9_999, 3_000);
+    segue(&mut m, "duda", 10_001, 4_000);
+    assert_eq!(batidas(&m), 1);
+    // Outra live: o total continua.
+    m.sala("outra", 5_000);
+    assert_eq!(m.metas()[0]["valor"], 10_001);
+    assert!(m.acao("zerar_meta", &json!({"id": "t"}), 0).is_err());
+    m.acao("seguidores_da_conta", &json!({"total": 23_400}), 6_000).unwrap();
+    assert_eq!((m.metas()[0]["alvo_agora"].as_u64(), batidas(&m)), (Some(25_000), 0));
+}

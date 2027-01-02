@@ -436,7 +436,11 @@ impl Config {
     /// Passa uma ação ou um comando do perfil em uso para o geral, ou de volta.
     /// Nos outros perfis, sai a cópia que for igual.
     pub fn mudar_de_perfil(&mut self, campo: &str, id: &str, geral: bool) -> Result<(), String> {
-        fn passar<T: Clone>(de: &mut Vec<T>, para: &mut Vec<T>, e: impl Fn(&T) -> bool) -> Option<T> {
+        fn passar<T: Clone>(
+            de: &mut Vec<T>,
+            para: &mut Vec<T>,
+            e: impl Fn(&T) -> bool,
+        ) -> Option<T> {
             let i = de.iter().position(&e)?;
             let um = de.remove(i);
             para.retain(|x| !e(x));
@@ -1768,6 +1772,8 @@ pub enum Conta {
     Moedas,
     Curtidas,
     Seguidores,
+    /// O total da conta, e não só quem seguiu na live.
+    SeguidoresTotal,
     Compartilhamentos,
     Presentes,
     Assinantes,
@@ -1796,6 +1802,9 @@ pub enum ModoDeMeta {
     Dobrar,
     Recomecar,
     Parar,
+    /// O próximo número redondo depois do que já tem. Com `passo`, de tanto em
+    /// tanto; com zero, o app escolhe pelo tamanho.
+    Redondo,
 }
 
 /// O que a pessoa prometeu no meio do caminho.
