@@ -72,7 +72,9 @@ export function flutua(ancora, dentro, { larg = 260, lado = 'baixo', titulo = ''
   x = Math.max(8, Math.min(x, innerWidth - larg - 8)); y = Math.max(8, Math.min(y, innerHeight - b.height - 8)); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transformOrigin = `${Math.max(0, r.left + r.width / 2 - x)}px ${y < r.top ? '100%' : '0'}`; }; poe();
   const fora = e => { const d = e.target.closest?.('dialog'); if (d && !d.contains(el)) return; /* uma janela aberta daqui por cima não fecha esta */ if (!el.contains(e.target) && !ancora.contains(e.target)) fecharSolta(); }, tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharSolta(true); } }, some = () => fecharSolta();
   addEventListener('pointerdown', fora, true); addEventListener('keydown', tecla, true); addEventListener('hashchange', some); addEventListener('resize', poe);
-  solta = volta => { solta = null; removeEventListener('pointerdown', fora, true); removeEventListener('keydown', tecla, true); removeEventListener('hashchange', some); removeEventListener('resize', poe); ancora.removeAttribute('aria-expanded'); el.classList.add('sai'); setTimeout(() => el.remove(), 130); volta && ancora.focus({ preventScroll: true }); }; solta.de = ancora;
+  /* cresceu por dentro (trocou o tipo, abriu uma lista): sobe o que faltar para não sair por baixo da janela */
+  const cresceu = globalThis.ResizeObserver && new ResizeObserver(() => { const teto = Math.max(8, innerHeight - el.offsetHeight - 8); if (parseFloat(el.style.top) > teto) el.style.top = teto + 'px'; }); cresceu?.observe(el);
+  solta = volta => { solta = null; cresceu?.disconnect(); removeEventListener('pointerdown', fora, true); removeEventListener('keydown', tecla, true); removeEventListener('hashchange', some); removeEventListener('resize', poe); ancora.removeAttribute('aria-expanded'); el.classList.add('sai'); setTimeout(() => el.remove(), 130); volta && ancora.focus({ preventScroll: true }); }; solta.de = ancora;
   el.querySelector('button,input,a')?.focus({ preventScroll: true }); return el;
 }
 export function duplo(on, nomes, icones, ao, cls = '') {
