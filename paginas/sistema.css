@@ -2688,3 +2688,5 @@ select::picker-icon{transition:rotate .26s var(--mola),margin .2s}
 .x-kk{display:inline-flex;align-items:center;gap:2px}
 .x-som{max-width:190px}.x-som span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cenas-l .al-f{display:grid;place-items:center}
+.cx-topo[data-estado=novo]{color:var(--na)}
+.meus-f{margin-bottom:12px}
