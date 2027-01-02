@@ -603,7 +603,7 @@ impl Motor {
     }
 
     fn armar_relogios(&mut self, agora: u64) {
-        for regra in &self.config.regras {
+        for regra in self.config.todas_as_regras() {
             if let Gatilho::Relogio { minutos, ate } = regra.gatilho {
                 let proxima = agora + intervalo(minutos, ate);
                 self.relogios.entry(regra.id.clone()).or_insert(proxima);
@@ -1378,8 +1378,8 @@ impl Motor {
         if !self.marco_das_curtidas(&e, de, ate, agora) {
             self.tela_das_curtidas(&e, antes, depois, agora);
         }
-        for i in 0..self.config.regras.len() {
-            let regra = &self.config.regras[i];
+        for i in self.config.regras_valendo() {
+            let regra = self.config.regra(i);
             let Gatilho::Curtidas { cada } = regra.gatilho else {
                 continue;
             };
@@ -1390,7 +1390,7 @@ impl Motor {
                 && self.pode(regra.quem, &regra.grupos, &e)
                 && self.pode_disparar(i, &e, agora)
             {
-                let regra = self.config.regras[i].clone();
+                let regra = self.config.regra(i).clone();
                 let marco = Evento {
                     id: format!("marco-{}-{}", regra.id, depois / cada),
                     quantidade: (depois / cada * cada) as u32,
@@ -1693,7 +1693,7 @@ impl Motor {
 
     /// Confere as esperas e, se puder, já marca o disparo.
     fn pode_disparar(&mut self, i: usize, e: &Evento, agora: u64) -> bool {
-        let regra = &self.config.regras[i];
+        let regra = self.config.regra(i);
         if e.teste || (regra.espera == 0 && regra.espera_pessoa == 0) {
             return true;
         }
@@ -2152,8 +2152,11 @@ impl Motor {
                 self.sessao.alvo = None;
                 self.sessao.batida = self.valor_da_meta() >= self.alvo_da_meta();
             }
-            "regras" => {
-                self.relogios.clear();
+            "regras" | "geral" => {
+                // Trocar de perfil não recomeça o relógio das ações gerais.
+                let gerais = &self.config.geral.regras;
+                let fica = |id: &String| secao == "regras" && gerais.iter().any(|r| r.id == *id);
+                self.relogios.retain(|id, _| fica(id));
                 self.armar_relogios(agora);
             }
             "alertas" => self.ajustar_fila(),
@@ -2282,6 +2285,13 @@ impl Motor {
                 self.sessao.agradecer.retain(|m| m.id != id);
                 self.salvar_sessao = true;
                 self.sujar(Parte::Agradecer);
+            }
+            "mudar_de_perfil" => {
+                let texto = |campo: &str| dados[campo].as_str().unwrap_or_default();
+                let geral = dados["geral"].as_bool().unwrap_or(true);
+                self.config.mudar_de_perfil(texto("campo"), texto("id"), geral)?;
+                self.salvar_config = true;
+                self.config_mudou("geral", agora);
             }
             "overlay_zerar" => {
                 self.zerar_overlay(dados["id"].as_str().unwrap_or_default(), agora)?;
@@ -2475,8 +2485,8 @@ impl Motor {
     }
 
     fn tocar_relogios(&mut self, agora: u64) {
-        for i in 0..self.config.regras.len() {
-            let regra = &self.config.regras[i];
+        for i in self.config.regras_valendo() {
+            let regra = self.config.regra(i);
             let Gatilho::Relogio { minutos, ate } = regra.gatilho else {
                 continue;
             };

@@ -443,7 +443,9 @@ impl Motor {
         match nome {
             "comandos_sinal" => {
                 let novos = com_o_sinal(&self.config.comandos, texto("sinal"))?;
+                let gerais = com_o_sinal(&self.config.geral.comandos, texto("sinal"))?;
                 self.config.comandos = novos;
+                self.config.geral.comandos = gerais;
                 self.salvar_config = true;
                 let config = self.mensagem_config();
                 self.saidas.push(Saida::Todos(super::CONFIG, config));
@@ -516,7 +518,7 @@ impl Motor {
 
     /// `true` se o comentário era um comando, mesmo que não tenha rodado.
     pub(super) fn comando_do_chat(&mut self, e: &Evento, agora: u64) -> bool {
-        let achados = self.config.comandos.iter().filter(|c| self.comando_vale(c));
+        let achados = self.config.todos_os_comandos().filter(|c| self.comando_vale(c));
         let achados = achados.flat_map(|c| {
             let texto =
                 move |p: &String| Some((p.chars().count(), c, depois_da_palavra(&e.texto, p)?));
@@ -549,7 +551,7 @@ impl Motor {
                 Faz::Pedir | Faz::Tirar | Faz::Pular | Faz::Tocando => self.config.musica.ligado,
                 // Sozinha, a ajuda só falaria dela mesma.
                 Faz::Ajuda => {
-                    let outros = self.config.comandos.iter().filter(|o| o.faz != Faz::Ajuda);
+                    let outros = self.config.todos_os_comandos().filter(|o| o.faz != Faz::Ajuda);
                     outros.into_iter().any(|o| self.comando_vale(o))
                 }
                 Faz::Resposta | Faz::Acao => true,
@@ -704,7 +706,7 @@ impl Motor {
                 "musica" => tocando.map_or_else(String::new, |t| t.0.to_owned()),
                 "artista" => tocando.map_or_else(String::new, |t| t.1.to_owned()),
                 "comandos" => {
-                    let comandos = self.config.comandos.iter();
+                    let comandos = self.config.todos_os_comandos();
                     let valem = comandos.filter(|o| o.faz != Faz::Ajuda && self.comando_vale(o));
                     let palavras: Vec<&str> = valem.map(|o| o.palavra.as_str()).collect();
                     palavras.join(" ")
@@ -820,7 +822,7 @@ impl Motor {
 
     pub(super) fn parte_chuva(&self) -> Value {
         let c = &self.comunidade.chuva;
-        let mut comandos = self.config.comandos.iter();
+        let mut comandos = self.config.todos_os_comandos();
         let palavra = comandos.find(|c| c.ligado && c.faz == Faz::Pegar);
         json!({
             "ativa": c.ativa, "inicio": c.inicio, "fim": c.fim, "pontos": c.pontos,
@@ -830,7 +832,7 @@ impl Motor {
     }
 
     pub(super) fn parte_comandos(&self) -> Value {
-        let comandos = self.config.comandos.iter().filter(|c| self.comando_vale(c));
+        let comandos = self.config.todos_os_comandos().filter(|c| self.comando_vale(c));
         let um = |c: &ComandoDoChat| {
             let nome = match c.nome.trim() {
                 "" => nome_para_o_chat(c.faz),

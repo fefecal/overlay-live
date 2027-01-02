@@ -82,7 +82,7 @@ impl Motor {
         let nada = Value::Null;
         match pedido["command"].as_str().unwrap_or_default() {
             "get_actions" => {
-                let regras = self.config.regras.iter().filter(|r| r.nova && r.ligada);
+                let regras = self.config.todas_as_regras().filter(|r| r.nova && r.ligada);
                 let itens: Vec<Value> = regras
                     .map(|r| json!({"id": r.id, "name": r.nome}))
                     .collect();

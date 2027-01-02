@@ -86,7 +86,7 @@ impl Motor {
     /// O que as regras e os alertas da pessoa precisam que o app leia de lá.
     pub fn livepix_vigia(&self) -> (bool, bool) {
         let regra = |quais: &[DePix]| {
-            let mut ligadas = self.config.regras.iter().filter(|r| r.ligada);
+            let mut ligadas = self.config.todas_as_regras().filter(|r| r.ligada);
             ligadas.any(|r| matches!(&r.gatilho, Gatilho::Pix { de, .. } if quais.contains(de)))
         };
         let alertas = &self.config.alertas;

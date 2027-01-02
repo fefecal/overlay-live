@@ -22,6 +22,8 @@ pub struct Config {
     pub perfis: Vec<Perfil>,
     /// Posição do perfil em uso.
     pub perfil: usize,
+    /// O que vale junto com qualquer perfil.
+    pub geral: Geral,
     pub local: Local,
     pub voz: Voz,
     pub meta: Meta,
@@ -75,6 +77,7 @@ impl Default for Config {
                 config: Value::Null,
             }],
             perfil: 0,
+            geral: Geral::default(),
             local: Local::default(),
             voz: Voz::default(),
             meta: Meta::default(),
@@ -276,6 +279,13 @@ impl Config {
                 self.comandos = novos;
                 Ok(())
             }
+            "geral" => {
+                let mut novo = Geral::default();
+                ler(&mut novo, valor)?;
+                novo.conferir()?;
+                self.geral = novo;
+                Ok(())
+            }
             "batalha" => ler(&mut self.batalha, valor),
             "salvar" => ler(&mut self.salvar, valor),
             "maratona" => ler(&mut self.maratona, valor),
@@ -382,6 +392,85 @@ impl Config {
         }
     }
 
+    // ---- perfil geral ----
+
+    /// A ação na posição `i`: primeiro as do perfil em uso, depois as gerais.
+    pub fn regra(&self, i: usize) -> &Regra {
+        let daqui = self.regras.len();
+        self.regras.get(i).unwrap_or_else(|| &self.geral.regras[i - daqui])
+    }
+
+    /// As posições das ações que valem agora. Uma que o perfil também tem, com o
+    /// mesmo nome interno, vale como está no perfil.
+    pub fn regras_valendo(&self) -> Vec<usize> {
+        let daqui = self.regras.len();
+        let gerais = self.geral.regras.iter().enumerate();
+        let gerais = gerais
+            .filter(|(_, r)| self.geral.ligado && !self.regras.iter().any(|d| d.id == r.id))
+            .map(|(i, _)| daqui + i);
+        (0..daqui).chain(gerais).collect()
+    }
+
+    pub fn todas_as_regras(&self) -> impl Iterator<Item = &Regra> {
+        self.regras_valendo().into_iter().map(|i| self.regra(i))
+    }
+
+    /// Os comandos gerais e os do perfil. Com a mesma palavra, vale o do perfil.
+    pub fn todos_os_comandos(&self) -> impl Iterator<Item = &ComandoDoChat> {
+        let do_perfil = |g: &ComandoDoChat| {
+            let igual = |p: &String| {
+                let p = p.trim().to_lowercase();
+                move |q: &String| q.trim().to_lowercase() == p
+            };
+            self.comandos.iter().any(|c| {
+                let repete = |p: &String| c.palavras().any(igual(p));
+                c.id == g.id || (c.ligado && g.palavras().any(repete))
+            })
+        };
+        let gerais = self.geral.comandos.iter();
+        gerais
+            .filter(move |g| self.geral.ligado && !do_perfil(g))
+            .chain(&self.comandos)
+    }
+
+    /// Passa uma ação ou um comando do perfil em uso para o geral, ou de volta.
+    /// Nos outros perfis, sai a cópia que for igual.
+    pub fn mudar_de_perfil(&mut self, campo: &str, id: &str, geral: bool) -> Result<(), String> {
+        fn passar<T: Clone>(de: &mut Vec<T>, para: &mut Vec<T>, e: impl Fn(&T) -> bool) -> Option<T> {
+            let i = de.iter().position(&e)?;
+            let um = de.remove(i);
+            para.retain(|x| !e(x));
+            para.push(um.clone());
+            Some(um)
+        }
+        let passou = if campo == "regras" {
+            let (mut daqui, mut dela) = (self.regras.clone(), self.geral.regras.clone());
+            let e = |r: &Regra| r.id == id && r.nova;
+            let (de, para) = if geral { (&mut daqui, &mut dela) } else { (&mut dela, &mut daqui) };
+            let um = passar(de, para, e).map(|r| json!(r));
+            (self.regras, self.geral.regras) = (daqui, dela);
+            um
+        } else {
+            let (mut daqui, mut dela) = (self.comandos.clone(), self.geral.comandos.clone());
+            let e = |c: &ComandoDoChat| c.id == id;
+            let (de, para) = if geral { (&mut daqui, &mut dela) } else { (&mut dela, &mut daqui) };
+            let um = passar(de, para, e).map(|c| json!(c));
+            crate::motor::comunidade::conferir_comandos(&daqui)?;
+            crate::motor::comunidade::conferir_comandos(&dela)?;
+            (self.comandos, self.geral.comandos) = (daqui, dela);
+            um
+        };
+        let passou = passou.ok_or("isso não existe mais")?;
+        if geral {
+            for p in &mut self.perfis {
+                if let Some(lista) = p.config[campo].as_array_mut() {
+                    lista.retain(|x| *x != passou);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Tudo o que muda junto quando a pessoa troca de perfil.
     pub fn retrato(&self) -> Value {
         json!({
@@ -466,6 +555,35 @@ impl Config {
         let retrato = self.perfis[alvo].config.clone();
         self.perfil = alvo;
         self.vestir(&retrato)
+    }
+}
+
+/// Ações e comandos que valem junto com o perfil em uso, seja qual for. O que é
+/// igual em toda live se monta uma vez só.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Geral {
+    pub ligado: bool,
+    pub regras: Vec<Regra>,
+    pub comandos: Vec<ComandoDoChat>,
+}
+
+impl Default for Geral {
+    fn default() -> Self {
+        Self { ligado: true, regras: Vec::new(), comandos: Vec::new() }
+    }
+}
+
+impl Geral {
+    fn conferir(&mut self) -> Result<(), String> {
+        // Só as da página Ações; as da versão 1.0 são de cada perfil.
+        for r in &mut self.regras {
+            r.nova = true;
+        }
+        if self.comandos.len() > MAX_COMANDOS {
+            return Err(format!("cabem até {MAX_COMANDOS} comandos"));
+        }
+        crate::motor::comunidade::conferir_comandos(&self.comandos)
     }
 }
 

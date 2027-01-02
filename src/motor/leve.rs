@@ -319,7 +319,7 @@ impl Motor {
         let mut lista = Vec::new();
 
         let u = self.parte_chuva();
-        let pegar = self.config.comandos.iter().any(|c| c.ligado && c.faz == Faz::Pegar);
+        let pegar = self.config.todos_os_comandos().any(|c| c.ligado && c.faz == Faz::Pegar);
         let no_ar = relogio(u["ativa"] == true, &u["fim"]).map(|t| {
             let pegaram = u["pegaram"].as_array().map_or(0, Vec::len);
             format!("{t}, {pegaram}/{}", u["vagas"])

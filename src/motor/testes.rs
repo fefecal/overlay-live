@@ -3914,3 +3914,67 @@ fn o_que_reveza_leva_os_outros_dentro() {
     assert!(!m.escondido("meta-1"));
     assert!(!m.no_link_unico(&m.config.overlays[0].clone()));
 }
+
+#[test]
+fn perfil_geral_vale_junto_com_o_do_jogo() {
+    let mut m = Motor::novo(Config::default());
+    let acao = |id: &str, pontos: i64| {
+        json!({"id": id, "nova": true, "ligada": true, "gatilho": {"tipo": "seguir"},
+               "acoes": [{"tipo": "contador", "contador": "c", "quanto": pontos}]})
+    };
+    let conta = json!([{"id": "c", "nome": "Conta"}]);
+    m.trocar_config("contadores", conta.clone(), 0).unwrap();
+    m.trocar_config("regras", json!([acao("boas", 1), acao("jogo", 10)]), 0).unwrap();
+    m.perfil("duplicar", None, "Outro", 0).unwrap();
+    m.perfil("usar", Some(0), "", 0).unwrap();
+    let geral = json!({"campo": "regras", "id": "boas", "geral": true});
+    m.acao("mudar_de_perfil", &geral, 0).unwrap();
+    let ids = |l: &[Regra]| l.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&m.config.regras), ["jogo"]);
+    assert_eq!(ids(&m.config.geral.regras), ["boas"]);
+    // A cópia igual saiu do outro perfil, para não tocar duas vezes nem ficar velha.
+    assert_eq!(m.config.perfis[1].config["regras"].as_array().unwrap().len(), 1);
+    let valor = |m: &Motor| m.config.contadores[0].valor;
+    m.evento(de(Tipo::Seguir, "ana", ""), 1_000);
+    assert_eq!(valor(&m), 11);
+
+    // Num perfil novo, sem ação nenhuma, a geral continua.
+    m.perfil("novo", None, "Vazio", 0).unwrap();
+    m.trocar_config("contadores", conta, 0).unwrap();
+    assert!(m.config.regras.iter().all(|r| !r.nova));
+    let antes = valor(&m);
+    m.evento(de(Tipo::Seguir, "bia", ""), 2_000);
+    assert_eq!(valor(&m), antes + 1);
+    // Um perfil pode ter a sua versão, que vale no lugar da geral.
+    m.trocar_config("regras", json!([acao("boas", 5)]), 0).unwrap();
+    m.evento(de(Tipo::Seguir, "caio", ""), 3_000);
+    assert_eq!(valor(&m), antes + 6);
+    // Desligado, só o perfil vale.
+    m.trocar_config("regras", json!([]), 0).unwrap();
+    m.trocar_config("geral", json!({"ligado": false, "regras": [acao("boas", 1)]}), 0).unwrap();
+    m.evento(de(Tipo::Seguir, "duda", ""), 4_000);
+    assert_eq!(valor(&m), antes + 6);
+}
+
+#[test]
+fn comando_geral_responde_em_qualquer_perfil() {
+    let mut m = Motor::novo(Config::default());
+    let comando = |id: &str, resposta: &str| {
+        json!({"id": id, "palavra": "!discord", "faz": "resposta", "responde": "tela", "resposta": resposta})
+    };
+    m.trocar_config("comandos", json!([]), 0).unwrap();
+    m.trocar_config("geral", json!({"comandos": [comando("g", "geral")]}), 0).unwrap();
+    let qual = |m: &Motor| {
+        let mut l = m.config.todos_os_comandos();
+        l.find(|c| c.palavra == "!discord").map(|c| c.resposta.clone())
+    };
+    assert_eq!(qual(&m).unwrap(), "geral");
+    assert!(m.comando_do_chat(&de(Tipo::Comentario, "ana", "!discord"), 1_000));
+    m.trocar_config("comandos", json!([comando("p", "do perfil")]), 0).unwrap();
+    assert_eq!(qual(&m).unwrap(), "do perfil");
+    m.acao("comandos_sinal", &json!({"sinal": "."}), 0).unwrap();
+    assert_eq!(m.config.geral.comandos[0].palavra, ".discord");
+    // Quem vem de uma versão antiga começa com o geral vazio e ligado.
+    let velha: Config = serde_json::from_value(json!({"usuario": "x"})).unwrap();
+    assert!(velha.geral.ligado && velha.geral.regras.is_empty());
+}

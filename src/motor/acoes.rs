@@ -121,8 +121,8 @@ impl Motor {
 
     /// Roda as regras novas que servem.
     pub(super) fn as_que_servem(&mut self, e: &Evento, agora: u64, serve: impl Fn(&Regra) -> bool) {
-        for i in 0..self.config.regras.len() {
-            let r = &self.config.regras[i];
+        for i in self.config.regras_valendo() {
+            let r = self.config.regra(i);
             if r.nova
                 && r.ligada
                 && serve(r)
@@ -130,7 +130,7 @@ impl Motor {
                 && sorte(r.chance)
                 && self.pode_disparar(i, e, agora)
             {
-                let regra = self.config.regras[i].clone();
+                let regra = self.config.regra(i).clone();
                 self.rodar(&regra, e, agora);
             }
         }
@@ -200,7 +200,7 @@ impl Motor {
                 matches!(&r.gatilho, Gatilho::Comentario { como, .. } if *como != Como::Contem);
             r.nova && r.ligada && inteiro && combina(&r.gatilho, e)
         };
-        self.config.regras.iter().any(comando)
+        self.config.todas_as_regras().any(comando)
     }
 
     pub(super) fn pela_tecla(&mut self, id: &str, agora: u64) {
@@ -220,9 +220,8 @@ impl Motor {
     }
 
     pub(super) fn de_outro_programa(&mut self, id: &str, agora: u64) -> Result<(), String> {
-        let mut regras = self.config.regras.iter();
-        let regra = regras.find(|r| r.id == id && r.nova);
-        let regra = regra.ok_or("essa ação não existe mais")?.clone();
+        let achada = self.config.todas_as_regras().find(|r| r.id == id && r.nova);
+        let regra = achada.cloned().ok_or("essa ação não existe mais")?;
         if !regra.ligada {
             return Err("essa ação está desligada".into());
         }
@@ -643,7 +642,7 @@ impl Motor {
             };
             partes(a) == partes(tecla)
         };
-        self.config.regras.iter().any(|r| {
+        self.config.todas_as_regras().any(|r| {
             matches!(&r.gatilho, Gatilho::Tecla { tecla } if r.nova && r.ligada && igual(tecla))
         })
     }

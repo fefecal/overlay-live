@@ -1385,7 +1385,7 @@ fn atalhos(config: &Config) -> Vec<Atalho> {
     ];
     let do_app = do_app.into_iter();
     let mesa = config.biblioteca.mesa.iter();
-    let regras = config.regras.iter().filter(|r| r.nova && r.ligada);
+    let regras = config.todas_as_regras().filter(|r| r.nova && r.ligada);
     do_app
         .filter(|(_, acao, _)| com_placar || *acao != "placar")
         .chain(mesa.map(|b| (&b.tecla, "mesa", json!({"id": b.id}))))
