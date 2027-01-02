@@ -44,7 +44,7 @@ export function arrumarMoldura(n, o) {
   const cab = n.querySelector('.cab'); if (!cab || o.mold_tras) return; let cy = 0; for (let q = cab; q && q !== n; q = q.offsetParent) cy += q.offsetTop; const fim = cy + cab.offsetHeight; n.style.setProperty('--sobe', cy + cab.offsetHeight / 2 < y ? Math.round(Math.max(0, Math.min(90, alto - (+o.mold_y || 0) + 3 - (y - fim)))) + 'px' : '0px');
 }
 export function pintarMoldura(n, o) {
-  const e = n.querySelector('.mold'); n.classList.toggle('com-mold', !!e); if (!e) return; const cor = o.cor + o.cor2; if (DESENHOS[o.mold] && e._cor !== cor) { e._cor = cor; const s = `<svg viewBox="0 0 120 120">${DESENHOS[o.mold][1](/^#[0-9a-f]{6}/i.test(o.cor) ? o.cor : '#ffc43c', /^#[0-9a-f]{6}/i.test(o.cor2) ? o.cor2 : '#ffffff')}</svg>`; e.querySelectorAll('.ponta').forEach(x => { x.innerHTML = s; }); }
+  const e = n.querySelector('.mold'); n.classList.toggle('com-mold', !!e); if (!e) return; const cor = o.cor + o.cor2; if (DESENHOS[o.mold] && e._cor !== cor) { e._cor = cor; const s = `<svg viewBox="0 0 120 120"><g transform="translate(10.4 6) scale(.9)">${DESENHOS[o.mold][1](/^#[0-9a-f]{6}/i.test(o.cor) ? o.cor : '#ffc43c', /^#[0-9a-f]{6}/i.test(o.cor2) ? o.cor2 : '#ffffff')}</g></svg>`; e.querySelectorAll('.ponta').forEach(x => { x.innerHTML = s; }); }
   const por = () => arrumarMoldura(n, n._o || o); e._por = por; por();
   if (!n._olhaMold) { n._olhaMold = new ResizeObserver(por); for (const q of ['.trilho', '.etapas', '.cab']) { const x = n.querySelector(q); if (x) n._olhaMold.observe(x); } document.fonts?.ready.then(() => n.isConnected && por()); setTimeout(() => n.isConnected && por(), 500); }
 }
