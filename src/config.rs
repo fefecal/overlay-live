@@ -41,6 +41,8 @@ pub struct Config {
     pub mimos: BTreeMap<String, Value>,
     /// Nomes dos presentes marcados com estrela na tela Presentes.
     pub presentes_favoritos: Vec<String>,
+    /// Presentes que a pessoa cadastrou porque a lista ainda não os tem.
+    pub presentes_meus: Vec<PresenteMeu>,
     pub teclas: Teclas,
     pub obs: Obs,
     pub metas: Vec<MetaDaTela>,
@@ -86,6 +88,7 @@ impl Default for Config {
             biblioteca: Biblioteca::default(),
             mimos: BTreeMap::new(),
             presentes_favoritos: Vec::new(),
+            presentes_meus: Vec::new(),
             teclas: Teclas::default(),
             obs: Obs::default(),
             metas: Vec::new(),
@@ -300,6 +303,25 @@ impl Config {
                     return Err("favoritos demais".into());
                 }
                 self.presentes_favoritos = novos;
+                Ok(())
+            }
+            "presentes_meus" => {
+                let mut novos: Vec<PresenteMeu> = Vec::new();
+                ler(&mut novos, valor)?;
+                let mut nomes = HashSet::new();
+                for p in &mut novos {
+                    p.nome = p.nome.trim().chars().take(80).collect();
+                    if p.nome.is_empty() {
+                        return Err("escreva o nome do presente".into());
+                    }
+                    if !nomes.insert(p.nome.to_lowercase()) {
+                        return Err(format!("o presente {} já está na lista", p.nome));
+                    }
+                }
+                if novos.len() > MAX_PRESENTES_MEUS {
+                    return Err(format!("cabem até {MAX_PRESENTES_MEUS} presentes seus"));
+                }
+                self.presentes_meus = novos;
                 Ok(())
             }
             "mimos" => {
@@ -649,6 +671,12 @@ pub enum Gatilho {
         meta: String,
         #[serde(default)]
         quando: Quando,
+    },
+    /// Alguém subiu no nível de doador do TikTok.
+    Doador {
+        /// Zero vale para qualquer subida.
+        #[serde(default)]
+        nivel: u32,
     },
     Roleta {
         #[serde(default)]
@@ -1925,6 +1953,8 @@ pub struct Maratona {
     pub por_compartilhar: u32,
     /// Teto do tempo restante; zero não limita.
     pub maximo: u32,
+    /// Quem tira tempo não leva o relógio abaixo disto; zero não limita.
+    pub minimo: u32,
 }
 
 impl Default for Maratona {
@@ -1936,6 +1966,7 @@ impl Default for Maratona {
             por_seguir: 30,
             por_compartilhar: 10,
             maximo: 0,
+            minimo: 0,
         }
     }
 }
@@ -2384,6 +2415,8 @@ pub struct Musica {
     pub grupos: Grupos,
     /// Se o chat pode pular uma música que alguém pediu.
     pub pular_pedidas: bool,
+    /// Quem pediu a que está tocando pode pular ela, mesmo fora dos grupos.
+    pub pular_a_sua: bool,
     pub max_fila: u32,
     /// Zero não limita.
     pub max_pessoa: u32,
@@ -2667,6 +2700,7 @@ impl Default for Musica {
             quem: Quem::Todos,
             grupos: Grupos::default(),
             pular_pedidas: true,
+            pular_a_sua: false,
             aprovar: false,
             max_fila: 30,
             max_pessoa: 2,
@@ -2695,6 +2729,8 @@ pub struct Local {
     pub sons: bool,
     pub volume: u8,
     pub modo_sons: ModoDeSom,
+    /// Quantos sons podem esperar a vez; cheia, sai o mais antigo.
+    pub max_sons: u32,
     /// Segundos até cortar um som solto; zero nunca corta.
     pub corta: f64,
     /// Tocar no painel quando nenhuma fonte do OBS está aberta.
@@ -2724,6 +2760,7 @@ impl Default for Local {
             sons: true,
             volume: 60,
             modo_sons: ModoDeSom::Junto,
+            max_sons: 20,
             corta: 0.0,
             painel: true,
             sem_presentes: false,
@@ -2760,6 +2797,18 @@ const MAX_MESA: usize = 60;
 /// Metas e contadores.
 const MAX_LISTA: usize = 30;
 const MAX_COMANDOS: usize = 60;
+const MAX_PRESENTES_MEUS: usize = 200;
+
+/// Um presente cadastrado na mão. Quando ele chega numa live, vale o que o
+/// TikTok mandar, e daqui fica só o que faltar.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PresenteMeu {
+    pub nome: String,
+    pub moedas: u64,
+    /// O endereço que a página abre, como `/imagens/rosa.png`.
+    pub imagem: String,
+}
 const MAX_CENAS: usize = 20;
 const MAX_CAMADAS: usize = 60;
 

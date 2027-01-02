@@ -169,6 +169,25 @@ pub fn conferir_comandos(comandos: &[ComandoDoChat]) -> Result<(), String> {
     Ok(())
 }
 
+/// Os comandos com o mesmo sinal no começo de todas as palavras, ou sem nenhum.
+fn com_o_sinal(comandos: &[ComandoDoChat], sinal: &str) -> Result<Vec<ComandoDoChat>, String> {
+    const SINAIS: [char; 4] = ['!', '/', '.', '#'];
+    if !sinal.is_empty() && !SINAIS.iter().any(|s| sinal.chars().eq([*s])) {
+        return Err("escolha !, /, ponto, # ou nenhum".into());
+    }
+    let mut novos = comandos.to_vec();
+    for c in &mut novos {
+        for palavra in std::iter::once(&mut c.palavra).chain(&mut c.outras) {
+            let limpa = palavra.trim().trim_start_matches(SINAIS);
+            if !limpa.is_empty() {
+                *palavra = format!("{sinal}{limpa}");
+            }
+        }
+    }
+    conferir_comandos(&novos)?;
+    Ok(novos)
+}
+
 /// Protege um texto para ir dentro de um endereço.
 pub fn no_endereco(texto: &str) -> String {
     let mut protegido = String::with_capacity(texto.len());
@@ -422,6 +441,14 @@ impl Motor {
         let texto = |campo: &str| dados[campo].as_str().unwrap_or_default();
         let numero = |campo: &str| dados[campo].as_i64().unwrap_or(0);
         match nome {
+            "comandos_sinal" => {
+                let novos = com_o_sinal(&self.config.comandos, texto("sinal"))?;
+                self.config.comandos = novos;
+                self.salvar_config = true;
+                let config = self.mensagem_config();
+                self.saidas.push(Saida::Todos(super::CONFIG, config));
+                self.sujar(Parte::Comandos);
+            }
             "pontos_dar" | "pontos_por" => {
                 let usuario = texto("usuario");
                 let pessoa = self.espectadores.get(usuario);
@@ -536,7 +563,11 @@ impl Motor {
         texto: &str,
         agora: u64,
     ) -> Result<String, Recusa> {
-        if !self.pode(c.quem, &c.grupos, e) {
+        // Quem pediu a música manda nela, quando a pessoa deixa.
+        let a_dela = c.faz == Faz::Pular
+            && self.config.musica.pular_a_sua
+            && self.tocando_a_de(&e.usuario);
+        if !a_dela && !self.pode(c.quem, &c.grupos, e) {
             return Err(Recusa::Quieta);
         }
         let (geral, pessoal) = (format!("!{}", c.id), format!("!{}\n{}", c.id, e.usuario));
@@ -610,7 +641,9 @@ impl Motor {
                 "{nome} tirou o pedido"
             }
             Faz::Pular => {
-                if !self.config.musica.pular_pedidas && self.tocando_pedida() {
+                let musica = &self.config.musica;
+                let a_dela = musica.pular_a_sua && self.tocando_a_de(&e.usuario);
+                if !a_dela && !musica.pular_pedidas && self.tocando_pedida() {
                     return Err(Recusa::Diz("música pedida não se pula".into()));
                 }
                 self.mandar_na_musica(crate::musica::Pedido::Proxima, agora)

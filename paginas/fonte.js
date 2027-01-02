@@ -174,7 +174,7 @@ export const Mesa = {
   ler: () => structuredClone(config.biblioteca.mesa),
   gravar: mesa => gravar('biblioteca', { ...config.biblioteca, mesa }),
   tocar: id => acao('mesa', { id }), parar: () => acao('parar_sons'),
-  get modo() { return config.local.modo_sons; }, get onde() { return config.local.som_onde || 'auto'; }, get corta() { return config.local.corta; },
+  get modo() { return config.local.modo_sons; }, get onde() { return config.local.som_onde || 'auto'; }, get corta() { return config.local.corta; }, get max() { return config.local.max_sons || 20; },
   mudarModo: v => gravar('local', { ...config.local, ...v }),
   get falharam() { return Live.estado.atalhos?.falharam || []; },
   escutar: f => comBaixa(f, () => ({}), Live.ouvir(m => { if (m.t === 'mesa') f({ tocou: m.v }); else if (m.t === 'config' || (m.t === 'parte' && m.n === 'atalhos')) f({}); })),

@@ -138,9 +138,11 @@ pub enum Parte {
     Zerados,
     /// Quem subiu no clube e como doador, e os presentes grandes, para os murais.
     Mural,
+    /// O que a voz já leu.
+    FalasLidas,
 }
 
-pub const PARTES: [(Parte, &str); 43] = [
+pub const PARTES: [(Parte, &str); 44] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -184,6 +186,7 @@ pub const PARTES: [(Parte, &str); 43] = [
     (Parte::Salvar, "salvar"),
     (Parte::Zerados, "zerados"),
     (Parte::Mural, "mural"),
+    (Parte::FalasLidas, "falas_lidas"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -501,6 +504,7 @@ impl Motor {
             Parte::Salvar => self.parte_salvar(),
             Parte::Zerados => json!(self.sessao.zerados),
             Parte::Mural => self.sessao.mural(),
+            Parte::FalasLidas => self.falas.lidas(),
             Parte::Maratona => self.parte_maratona(agora),
             Parte::Enquete => self.parte_enquete(),
             Parte::Leilao => self.parte_leilao(),
@@ -1836,6 +1840,7 @@ impl Motor {
             let mut som = json!({"som": som, "volume": volume, "alerta": alerta});
             if alerta.is_none() {
                 som["modo"] = json!(self.config.local.modo_sons);
+                som["max"] = json!(self.config.local.max_sons.clamp(1, 100));
                 som["corta"] = json!(self.config.local.corta);
             }
             let mensagem = json!({"t": "som", "v": som}).to_string();
@@ -1983,6 +1988,7 @@ impl Motor {
     pub fn fala_pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<(String, Option<u8>)> {
         self.sujar_falas();
         let (efeito, botao) = self.falas.pronta(id, ms, agora)?;
+        self.sujar(Parte::FalasLidas);
         if let Some(botao) = &botao {
             self.acender(&botao.id);
         }
@@ -2041,6 +2047,7 @@ impl Motor {
                     .map_or(String::new(), |m| m.alvo.to_string()),
                 // Na festa do clube, o nível é o de lá.
                 "nivel" if e.tipo == Tipo::Clube => e.clube.to_string(),
+                "nivel" if e.tipo == Tipo::Doador => e.doador.to_string(),
                 "nivel" | "pontos" | "titulo" => self.valor_da_pessoa(campo, e),
                 "comentario" | "texto" => e.texto.clone(),
                 _ => return None,
@@ -2306,6 +2313,10 @@ impl Motor {
                     ..Default::default()
                 };
                 self.falar(texto, &e, agora);
+            }
+            "falas_lidas_limpar" => {
+                self.falas.esquecer_lidas();
+                self.sujar(Parte::FalasLidas);
             }
             "fala_pular" => {
                 if self.falas.pular(dados["id"].as_u64()) {
@@ -2620,6 +2631,10 @@ fn combina(gatilho: &Gatilho, e: &Evento) -> bool {
         Gatilho::Clube { nivel } => {
             let alcancou = e.origem.clube_antes < *nivel && e.clube >= *nivel;
             e.tipo == Tipo::Clube && (*nivel == 0 || alcancou)
+        }
+        Gatilho::Doador { nivel } => {
+            let alcancou = e.antes < *nivel && e.doador >= *nivel;
+            e.tipo == Tipo::Doador && (*nivel == 0 || alcancou)
         }
         Gatilho::Roleta { roleta, fatia } => {
             foi(e, Tipo::Roleta, roleta) && (fatia.is_empty() || *fatia == e.texto)

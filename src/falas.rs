@@ -14,6 +14,8 @@ use crate::risada;
 
 const MAX_AGRADECIMENTOS: usize = 12;
 const MAX_RECUSADAS: usize = 12;
+/// Quantas frases lidas o histórico guarda.
+const MAX_LIDAS: usize = 200;
 /// Respiro entre duas falas.
 const RESPIRO_MS: u64 = 250;
 /// Se o Windows não devolver o áudio nesse tempo, a fila segue.
@@ -68,11 +70,25 @@ struct Recusada {
     motivo: &'static str,
 }
 
+/// Uma frase que a voz leu.
+#[derive(Debug, PartialEq, Serialize)]
+struct Lida {
+    hora: u64,
+    tipo: Tipo,
+    usuario: String,
+    nome: String,
+    foto: Option<String>,
+    texto: String,
+}
+
 #[derive(Default, Serialize)]
 pub struct Falas {
     falando: Option<Fala>,
     espera: VecDeque<Fala>,
     recusadas: VecDeque<Recusada>,
+    /// O que já foi lido, do mais novo ao mais antigo. Vai numa parte só dela.
+    #[serde(skip)]
+    lidas: VecDeque<Lida>,
     /// Por que a voz não funciona neste computador.
     erro: String,
     /// Começo e duração do áudio que está tocando.
@@ -146,6 +162,16 @@ impl Falas {
     pub fn pronta(&mut self, id: u64, ms: u64, agora: u64) -> Option<(String, Option<DoBotao>)> {
         let fala = self.da_vez(id)?;
         let (efeito, botao) = (fala.jeito.efeito.clone(), fala.do_botao.clone());
+        let lida = Lida {
+            hora: agora,
+            tipo: fala.tipo,
+            usuario: fala.usuario.clone(),
+            nome: fala.nome.clone(),
+            foto: fala.foto.clone(),
+            texto: fala.texto.clone(),
+        };
+        self.lidas.push_front(lida);
+        self.lidas.truncate(MAX_LIDAS);
         let dura = duracao(ms, &efeito);
         self.tocando = Some((agora, dura));
         self.fim = agora + dura + RESPIRO_MS;
@@ -188,6 +214,15 @@ impl Falas {
     pub fn limpar(&mut self) {
         self.falando = None;
         self.espera.clear();
+    }
+
+    /// O histórico, para o painel mostrar e filtrar.
+    pub fn lidas(&self) -> Value {
+        json!(self.lidas)
+    }
+
+    pub fn esquecer_lidas(&mut self) {
+        self.lidas.clear();
     }
 
     /// A fala com som saindo agora, com os tempos para a página acompanhar.

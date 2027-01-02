@@ -8,10 +8,10 @@ const tocando = new Set(), falas = [], espera = []; let audio, fala, deFila, dor
 const contexto = () => { clearTimeout(dormir); audio ||= new AudioContext(); audio.resume(); return audio; };
 const descansar = () => { clearTimeout(dormir); dormir = setTimeout(() => { if (!fala && !tocando.size) audio?.suspend(); }, 4000); }; // parado não gasta processador
 /* modo: junto (um por cima do outro), fila (um de cada vez) ou troca (o novo corta o anterior). corta: segundos até parar um som longo. */
-export function som(nome, volume = 60, { modo = 'junto', corta = 0 } = {}) {
+export function som(nome, volume = 60, { modo = 'junto', corta = 0, max = 20 } = {}) {
   if (!nome || nome === 'nenhum') return;
   if (modo === 'troca') pararSons();
-  if (modo === 'fila' && deFila) { espera.push([nome, volume, corta]); if (espera.length > 20) espera.shift(); return; }
+  if (modo === 'fila' && deFila) { espera.push([nome, volume, corta]); while (espera.length > max) espera.shift(); return; }
   const x = GERADOS[nome] ? gerado(nome, volume) : arquivo(nome, volume); if (!x) return;
   x.vez = modo === 'fila'; if (x.vez) deFila = x; if (corta > 0) x.fim = setTimeout(() => acabou(x), corta * 1000);
 }

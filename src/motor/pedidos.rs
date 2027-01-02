@@ -13,6 +13,8 @@ use crate::musica;
 
 /// Erros assim param o tocador só naquele vídeo.
 const SEM_LICENCA: [u64; 2] = [101, 150];
+/// Até quantas músicas dá para voltar no tocador do YouTube.
+const MAX_PASSADAS: usize = 20;
 
 /// Até onde o pedido já foi.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -60,6 +62,7 @@ struct PedidoDeMusica {
 struct NoTubo {
     vez: u64,
     achada: Achada,
+    usuario: String,
     nome: String,
     foto: Option<String>,
     tocando: bool,
@@ -93,10 +96,14 @@ pub(super) struct Toca {
     /// Pedidos que cada um ainda pode fazer, quando custam um presente.
     creditos: HashMap<String, u32>,
     tocando: Option<musica::Situacao>,
-    /// Quem pediu a que está tocando.
-    pediu: Option<(String, Option<String>)>,
+    /// Quem pediu a que está tocando: nome, foto e usuário.
+    pediu: Option<(String, Option<String>, String)>,
     contador: u64,
     tubo: Option<NoTubo>,
+    /// As que já tocaram no tocador do YouTube, a mais nova por último, e as que
+    /// ficaram na frente quando a pessoa voltou.
+    passadas: Vec<NoTubo>,
+    adiante: Vec<NoTubo>,
     /// Há um tocador do YouTube aberto.
     aberto: bool,
     entrada: Option<Entrada>,
@@ -199,6 +206,8 @@ impl Motor {
             "musica_limpar" => self.toca().pedidos.clear(),
             "musica_pausar" => self.mandar_na_musica(musica::Pedido::Pausar, agora)?,
             "musica_proxima" => self.mandar_na_musica(musica::Pedido::Proxima, agora)?,
+            "musica_anterior" => self.mandar_na_musica(musica::Pedido::Anterior, agora)?,
+            "musica_repetir" => self.mandar_na_musica(musica::Pedido::Repetir, agora)?,
             "musica_tela" => {
                 self.sessao.musica_na_mao = match texto("como") {
                     "mostrar" => Some(true),
@@ -254,6 +263,16 @@ impl Motor {
 
     pub(super) fn tocando_pedida(&self) -> bool {
         self.comunidade.toca.pediu.is_some()
+    }
+
+    /// A que está tocando foi esta pessoa que pediu?
+    pub(super) fn tocando_a_de(&self, usuario: &str) -> bool {
+        let toca = &self.comunidade.toca;
+        let dono = match &toca.tubo {
+            Some(t) => Some(&t.usuario),
+            None => toca.pediu.as_ref().map(|p| &p.2),
+        };
+        !usuario.is_empty() && dono.is_some_and(|d| d == usuario)
     }
 
     fn toca(&mut self) -> &mut Toca {
@@ -570,12 +589,29 @@ impl Motor {
             match pedido {
                 musica::Pedido::Pausar => tubo.mudar(!tubo.tocando, agora),
                 musica::Pedido::Proxima => {
-                    self.toca().tubo = None;
+                    self.sair_do_tubo();
                     self.andar_o_tubo(agora);
+                }
+                musica::Pedido::Repetir => self.repor_no_tubo(None, agora),
+                musica::Pedido::Anterior => {
+                    let toca = self.toca();
+                    let Some(antes) = toca.passadas.pop() else {
+                        return Err("não tem música antes desta".into());
+                    };
+                    toca.adiante.extend(toca.tubo.take());
+                    self.repor_no_tubo(Some(antes), agora);
                 }
             }
             self.sujar(Parte::Musica);
             return Ok(());
+        }
+        // Parado depois da última, o tocador ainda volta para ela.
+        let toca = self.toca();
+        if pedido == musica::Pedido::Anterior && toca.aberto && toca.tocando.is_none() {
+            if let Some(antes) = toca.passadas.pop() {
+                self.repor_no_tubo(Some(antes), agora);
+                return Ok(());
+            }
         }
         if self.toca().tocando.is_none() {
             return Err("não achei nenhum programa tocando música".into());
@@ -613,7 +649,7 @@ impl Motor {
                     .position(|p| p.aprovado && combina(p, &musica))
             });
             if let Some(p) = pedida.and_then(|i| pedidos.remove(i)) {
-                toca.pediu = Some((p.nome, p.foto));
+                toca.pediu = Some((p.nome, p.foto, p.usuario));
             }
         }
         toca.tocando = nova;
@@ -646,6 +682,10 @@ impl Motor {
         if !do_youtube || !toca.aberto || toca.tubo.is_some() {
             return;
         }
+        // Quem voltou uma segue dali, antes de pegar o próximo pedido.
+        if let Some(seguinte) = toca.adiante.pop() {
+            return self.repor_no_tubo(Some(seguinte), agora);
+        }
         let pronto = |p: &PedidoDeMusica| p.aprovado && p.passo == Passo::Achada;
         let Some(p) = toca
             .pedidos
@@ -661,6 +701,7 @@ impl Motor {
             vez: toca.contador,
             duracao: achada.duracao,
             achada,
+            usuario: p.usuario,
             nome: p.nome,
             foto: p.foto,
             tocando: true,
@@ -668,6 +709,31 @@ impl Motor {
             lida: agora,
         });
         self.sujar(Parte::Musica);
+    }
+
+    /// Põe uma música no tocador do começo. `None` repete a que já está.
+    fn repor_no_tubo(&mut self, qual: Option<NoTubo>, agora: u64) {
+        let toca = self.toca();
+        if qual.is_some() {
+            toca.tubo = qual;
+        }
+        toca.contador += 1;
+        let vez = toca.contador;
+        if let Some(tubo) = &mut toca.tubo {
+            // A vez nova faz a página carregar o vídeo de novo.
+            (tubo.vez, tubo.tocando) = (vez, true);
+            (tubo.posicao, tubo.lida) = (0, agora);
+        }
+        self.sujar(Parte::Musica);
+    }
+
+    /// Tira a música do tocador e a guarda, para dar para voltar.
+    fn sair_do_tubo(&mut self) {
+        let toca = self.toca();
+        toca.passadas.extend(toca.tubo.take());
+        if toca.passadas.len() > MAX_PASSADAS {
+            toca.passadas.remove(0);
+        }
     }
 
     /// O que a página do tocador conta. O de um vídeo que já passou não vale.
@@ -698,11 +764,14 @@ impl Motor {
             "erro" => format!("Pulei \"{nome}\": o YouTube não conseguiu tocar."),
             _ => return,
         };
-        if !motivo.is_empty() {
+        if motivo.is_empty() {
+            self.sair_do_tubo();
+        } else {
             let aviso = json!({"t": "aviso", "v": motivo}).to_string();
             self.saidas.push(Saida::Painel(aviso));
+            // A que não pôde tocar não volta.
+            self.toca().tubo = None;
         }
-        self.toca().tubo = None;
         self.andar_o_tubo(agora);
     }
 
@@ -762,7 +831,17 @@ impl Motor {
             },
             "agora": do_tubo.or_else(do_windows),
             "fila": fila.collect::<Vec<_>>(),
-            "pode": {"pausar": pode(|t| t.pausa), "proxima": pode(|t| t.proxima)},
+            "pode": {
+                "pausar": pode(|t| t.pausa), "proxima": pode(|t| t.proxima),
+                "anterior": match &c.tubo {
+                    Some(_) => !c.passadas.is_empty(),
+                    None => match &c.tocando {
+                        Some(t) => t.anterior,
+                        None => c.aberto && !c.passadas.is_empty(),
+                    },
+                },
+                "repetir": pode(|t| t.repete),
+            },
             "spotify": {"estado": estado, "mensagem": c.caiu},
             "youtube": {
                 "aberto": c.aberto, "volume": self.config.musica.volume,

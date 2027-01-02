@@ -37,7 +37,7 @@ function esconder() {
 }
 async function mostrar(nova, qual) {
   const modulos = await Promise.all(nova.map(o => carregar(o.tipo).catch(() => null))); lista = nova;
-  if (!estado.catalogo && nova.some(o => ['duelo', 'missao', 'metapresente', 'presentescombinados'].includes(o.tipo))) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []); // imagem dos presentes que ainda não chegaram
+  if (!estado.catalogo && nova.some(o => ['duelo', 'missao', 'metapresente', 'presentescombinados', 'salvar'].includes(o.tipo) || o.opcoes?.fonte === 'presente')) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []); // imagem dos presentes que ainda não chegaram
   if (cena) await montarCena(nova.filter((_, i) => modulos[i]), qual); else {
   for (const [id, p] of pecas) if (!nova.some(o => o.id === id)) { p.tirar(); pecas.delete(id); }
   nova.forEach((o, i) => {

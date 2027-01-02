@@ -617,9 +617,11 @@ impl Nucleo {
                 self.motor.live_acabou(hora);
                 self.dizer_quem_toca();
             }
-            Noticia::Evento(e, mensagem) => {
+            Noticia::Evento(mut e, mensagem) => {
                 if mensagem == 0 || self.motor.nova(&mensagem.to_string()) {
                     self.disco.aprender_presente(&e);
+                    let meus = &self.motor.config.presentes_meus;
+                    self.disco.completar_imagem(&mut e, meus);
                     let copia = self.alguem_ouve().then(|| e.clone());
                     self.motor.evento(*e, hora);
                     if let (Some(e), Some(a)) = (copia, &mut self.tikfinity) {
@@ -744,13 +746,13 @@ impl Nucleo {
             Pedido::Acao(nome, mut dados) if nome == "testar_regra" => {
                 let regra = serde_json::from_value(dados["regra"].clone());
                 let mut e = acoes::exemplo(&regra.map_err(|e| e.to_string())?, hora);
-                self.disco.completar_teste(&mut e);
+                self.disco.completar_teste(&mut e, &self.motor.config.presentes_meus);
                 dados["evento"] = json!(e);
                 self.motor.acao(&nome, &dados, hora)?;
             }
             Pedido::Acao(nome, dados) => self.motor.acao(&nome, &dados, hora)?,
             Pedido::Teste(mut e) => {
-                self.disco.completar_teste(&mut e);
+                self.disco.completar_teste(&mut e, &self.motor.config.presentes_meus);
                 self.motor.evento(*e, hora);
             }
             Pedido::Conectar(usuario) => {
@@ -772,7 +774,7 @@ impl Nucleo {
             }
             Pedido::Extrato(usuario) => return Ok(self.motor.extrato(&usuario)),
             Pedido::Lives => return Ok(json!(self.motor.todas_as_lives())),
-            Pedido::Presentes => return Ok(json!(self.disco.presentes())),
+            Pedido::Presentes => return Ok(json!(self.disco.presentes_com(&self.motor.config.presentes_meus))),
         }
         Ok(Value::Null)
     }

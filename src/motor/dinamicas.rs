@@ -1477,9 +1477,13 @@ impl Motor {
         }
         let em_dobro = !sempre && agora < self.dinamicas.dobro_ate;
         let segundos = if em_dobro { segundos * 2 } else { segundos };
-        let mut resta = self
-            .resta_da_maratona(agora)
-            .saturating_add_signed(segundos.saturating_mul(1_000));
+        let antes = self.resta_da_maratona(agora);
+        let mut resta = antes.saturating_add_signed(segundos.saturating_mul(1_000));
+        if segundos < 0 {
+            // O piso não devolve tempo a um relógio que já passou dele.
+            let minimo = u64::from(self.config.maratona.minimo) * 1_000;
+            resta = resta.max(minimo.min(antes));
+        }
         if maximo > 0 {
             resta = resta.min(maximo);
         }

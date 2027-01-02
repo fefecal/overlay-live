@@ -1102,6 +1102,11 @@ pub fn exemplo(regra: &Regra, agora: u64) -> Evento {
             e.tipo = Tipo::Clube;
             e.clube = (*nivel).max(1);
         }
+        Gatilho::Doador { nivel } => {
+            e.tipo = Tipo::Doador;
+            e.doador = (*nivel).max(1);
+            e.antes = e.doador - 1;
+        }
         Gatilho::Meta { meta, quando } => {
             e.tipo = Tipo::Meta;
             e.meta = Some(MetaBatida {

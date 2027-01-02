@@ -29,6 +29,9 @@ pub struct Situacao {
     pub tocando: bool,
     pub pausa: bool,
     pub proxima: bool,
+    pub anterior: bool,
+    /// Deixa voltar ao começo.
+    pub repete: bool,
     /// Zero se não tem.
     pub capa: u64,
     /// Em segundos. Nem todo programa diz; aí fica zero.
@@ -110,6 +113,9 @@ impl Situacao {
 pub enum Pedido {
     Pausar,
     Proxima,
+    Anterior,
+    /// A mesma música, do começo.
+    Repetir,
 }
 
 /// O que se espera ver depois de um pedido, e até quando.
@@ -123,7 +129,13 @@ impl Espera {
     fn chegou(&self, agora: Option<&Situacao>) -> bool {
         agora.is_none_or(|a| {
             let outra = a.titulo != self.era.titulo || a.artista != self.era.artista;
-            outra || self.pedido == Pedido::Pausar && a.tocando != self.era.tocando
+            outra
+                || match self.pedido {
+                    Pedido::Pausar => a.tocando != self.era.tocando,
+                    // Muito programa volta ao começo antes de ir para a anterior.
+                    Pedido::Anterior | Pedido::Repetir => a.posicao < self.era.posicao,
+                    Pedido::Proxima => false,
+                }
         })
     }
 }
@@ -477,6 +489,8 @@ mod sistema {
                 tocando: toque.PlaybackStatus()? == Estado::Playing,
                 pausa: controles.IsPlayPauseToggleEnabled()?,
                 proxima: controles.IsNextEnabled()?,
+                anterior: controles.IsPreviousEnabled()?,
+                repete: controles.IsPlaybackPositionEnabled()?,
                 ..Default::default()
             };
             if let Ok(tempo) = p.sessao.GetTimelineProperties() {
@@ -541,6 +555,8 @@ mod sistema {
                 Pedido::Pausar if vista.tocando => p.sessao.TryPauseAsync()?.join(),
                 Pedido::Pausar => p.sessao.TryPlayAsync()?.join(),
                 Pedido::Proxima => p.sessao.TrySkipNextAsync()?.join(),
+                Pedido::Anterior => p.sessao.TrySkipPreviousAsync()?.join(),
+                Pedido::Repetir => p.sessao.TryChangePlaybackPositionAsync(0)?.join(),
             }
         }
     }
@@ -601,6 +617,8 @@ mod sistema {
             video: texto.lines().nth(2) == Some("video"),
             pausa: true,
             proxima: true,
+            anterior: true,
+            repete: true,
             ..Default::default()
         }))
     }
@@ -615,6 +633,8 @@ mod sistema {
             Pedido::Pausar if vista.tocando => format!("{titulo}\n{artista}\npausa"),
             Pedido::Pausar => format!("{titulo}\n{artista}"),
             Pedido::Proxima => format!("Depois de {titulo}\n{artista}"),
+            Pedido::Anterior => format!("Antes de {titulo}\n{artista}"),
+            Pedido::Repetir => format!("{titulo}\n{artista}"),
         };
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -682,5 +702,8 @@ mod testes {
         e.pedido = Pedido::Proxima;
         assert!(!e.chegou(Some(&nova)));
         assert!(e.chegou(None));
+        e.pedido = Pedido::Repetir;
+        assert!(!e.chegou(Some(&nova)));
+        assert!(e.chegou(Some(&Situacao { posicao: 0, ..era.clone() })));
     }
 }

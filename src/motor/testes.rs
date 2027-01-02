@@ -3627,8 +3627,8 @@ fn reset_ou_salvar_so_conta_com_o_overlay_e_avisa_o_desfecho() {
     m.evento(quem("b", "2", "Finger Heart", 3), 2_000);
     let v = m.parte_salvar();
     assert_eq!((v["fase"].clone(), v["guardados"].clone()), (json!("salvo"), json!(1)));
-    let saiu = m.historico.back().unwrap();
-    assert_eq!((saiu.tipo, saiu.nome.as_str()), (Tipo::Salvar, "b"));
+    let saiu = m.historico.iter().rfind(|e| e.tipo == Tipo::Salvar).unwrap();
+    assert_eq!(saiu.nome, "b");
     assert_eq!(saiu.resultado.as_ref().unwrap().indice, 1);
     assert_eq!(m.sessao.guardados, 1);
     // O guardado segura um, e o outro corre até zerar.
@@ -3757,4 +3757,125 @@ fn mural_guarda_quem_subiu_e_atravessa_a_queda_da_live() {
     assert_eq!((subiram.len(), grandes.len()), (3, 1), "a live caiu e voltou");
     let (subiram, grandes) = m.sessao.de_hoje(13 * 3_600_000);
     assert_eq!((subiram.len(), grandes.len()), (0, 0), "outro dia");
+}
+
+// ---- ajustes pequenos ----
+
+#[test]
+fn tirar_tempo_para_no_minimo_da_maratona() {
+    let mut m = motor();
+    let maratona = json!({"inicial": 600, "por_moeda": 1.0, "minimo": 300});
+    m.trocar_config("maratona", maratona, 0).unwrap();
+    m.trocar_config("overlays", json!([{"id": "m", "tipo": "maratona"}]), 0).unwrap();
+    m.acao("maratona_iniciar", &json!({}), 0).unwrap();
+    let e = de(Tipo::Presente, "ana", "");
+    m.somar_tempo(&e, -900, false, 0);
+    assert_eq!(m.resta_da_maratona(0), 300_000, "não passa do piso");
+    // O tempo que corre passa do piso; tirar mais não devolve nada.
+    m.somar_tempo(&e, -60, false, 100_000);
+    assert_eq!(m.resta_da_maratona(100_000), 200_000);
+    m.somar_tempo(&e, 30, false, 100_000);
+    assert_eq!(m.resta_da_maratona(100_000), 230_000);
+}
+
+#[test]
+fn acao_de_quem_sobe_como_doador() {
+    let acao = |id: &str, nivel| {
+        json!({"id": id, "nome": id, "gatilho": {"tipo": "doador", "nivel": nivel},
+               "acoes": [{"tipo": "voz", "texto": "{nome} chegou ao {nivel}"}]})
+    };
+    let m = com_regras(json!([acao("qualquer", 0), acao("vinte", 20)]));
+    let sobe = |antes, doador| Evento { antes, doador, ..de(Tipo::Doador, "ana", "") };
+    let servem = |e: &Evento| -> Vec<&str> {
+        let regras = m.config.regras.iter().filter(|r| combina(&r.gatilho, e));
+        regras.map(|r| r.id.as_str()).collect()
+    };
+    assert_eq!(servem(&sobe(18, 19)), ["qualquer"]);
+    assert_eq!(servem(&sobe(19, 20)), ["qualquer", "vinte"]);
+    assert_eq!(servem(&sobe(17, 23)), ["qualquer", "vinte"], "pulou níveis");
+    assert_eq!(servem(&sobe(20, 21)), ["qualquer"]);
+}
+
+#[test]
+fn quem_pediu_pula_a_sua_e_a_anterior_volta() {
+    use crate::acervo::Volta;
+    let mut m = comunidade();
+    m.config.musica.abre = crate::config::AbreMusica::Youtube;
+    m.config.musica.pular_pedidas = false;
+    for c in m.config.comandos.iter_mut().filter(|c| c.faz == crate::config::Faz::Pular) {
+        (c.quem, c.espera, c.espera_pessoa) = (Quem::Moderadores, 0, 0);
+    }
+    m.acao("youtube_chave", &json!({"chave": "abc"}), 0).unwrap();
+    for (i, (quem, titulo)) in [("ana", "Um"), ("bia", "Dois"), ("caio", "Três")].iter().enumerate() {
+        diz(&mut m, quem, &format!("!pedir {titulo}"), i as u64 + 1);
+        let id = m.parte_musica()["fila"][i]["id"].as_str().unwrap().to_owned();
+        m.encomenda_voltou(Volta::Achou(id, Ok(Some(achada(titulo, 200)))), 0);
+    }
+    m.tocador_aberto(true, 0);
+    let agora = |m: &Motor| m.parte_musica()["agora"]["titulo"].as_str().unwrap_or("").to_owned();
+    assert_eq!(agora(&m), "Um");
+    assert!(m.acao("musica_anterior", &json!({}), 1).is_err(), "é a primeira");
+    m.acao("musica_proxima", &json!({}), 1).unwrap();
+    assert_eq!(agora(&m), "Dois");
+    m.acao("musica_anterior", &json!({}), 2).unwrap();
+    assert_eq!(agora(&m), "Um");
+    m.acao("musica_proxima", &json!({}), 3).unwrap();
+    assert_eq!(agora(&m), "Dois", "segue dali, sem pular a que já tinha saído da fila");
+    let vez = m.parte_musica()["youtube"]["vez"].clone();
+    m.acao("musica_repetir", &json!({}), 4).unwrap();
+    assert_eq!(agora(&m), "Dois");
+    assert_ne!(m.parte_musica()["youtube"]["vez"], vez, "a página carrega de novo");
+
+    // O comando é só de moderador, e a que toca é da bia.
+    diz(&mut m, "bia", "!pular", 10);
+    assert_eq!(agora(&m), "Dois");
+    m.config.musica.pular_a_sua = true;
+    diz(&mut m, "ana", "!pular", 11);
+    assert_eq!(agora(&m), "Dois", "não é dela");
+    diz(&mut m, "bia", "!pular", 12);
+    assert_eq!(agora(&m), "Três");
+}
+
+#[test]
+fn o_sinal_dos_comandos_troca_de_uma_vez() {
+    let mut m = comunidade();
+    let palavras = |m: &Motor| -> Vec<String> {
+        m.config.comandos.iter().flat_map(|c| c.palavras().cloned()).collect()
+    };
+    let antes = palavras(&m);
+    assert!(antes.iter().all(|p| p.starts_with('!')));
+    m.acao("comandos_sinal", &json!({"sinal": "/"}), 0).unwrap();
+    assert!(palavras(&m).iter().all(|p| p.starts_with('/')));
+    m.acao("comandos_sinal", &json!({"sinal": ""}), 0).unwrap();
+    assert!(palavras(&m).iter().all(|p| !p.starts_with(['/', '!'])));
+    assert!(m.acao("comandos_sinal", &json!({"sinal": "abc"}), 0).is_err());
+    m.acao("comandos_sinal", &json!({"sinal": "!"}), 0).unwrap();
+    assert_eq!(palavras(&m), antes);
+}
+
+#[test]
+fn o_historico_da_voz_guarda_o_que_foi_lido() {
+    let mut m = motor();
+    m.config.voz.chat = Quem::Todos;
+    m.evento(de(Tipo::Comentario, "ana", "oi gente"), 1_000);
+    let fala = m.saidas().into_iter().find_map(|s| match s {
+        Saida::Falar(f) => Some(f),
+        _ => None,
+    });
+    assert_eq!(m.falas.lidas(), json!([]), "ainda não tocou");
+    m.fala_pronta(fala.unwrap().id, 900, 2_000);
+    let lidas = m.falas.lidas();
+    assert_eq!((&lidas[0]["nome"], &lidas[0]["hora"]), (&json!("ana"), &json!(2_000)));
+    m.acao("falas_lidas_limpar", &json!({}), 3_000).unwrap();
+    assert_eq!(m.falas.lidas(), json!([]));
+}
+
+#[test]
+fn presente_cadastrado_na_mao_nao_repete() {
+    let mut c = Config::default();
+    let dois = json!([{"nome": " Dragão ", "moedas": 500}, {"nome": "dragão", "moedas": 1}]);
+    assert!(c.trocar("presentes_meus", dois).is_err());
+    c.trocar("presentes_meus", json!([{"nome": " Dragão ", "moedas": 500}])).unwrap();
+    assert_eq!(c.presentes_meus[0].nome, "Dragão");
+    assert!(c.trocar("presentes_meus", json!([{"nome": " "}])).is_err());
 }

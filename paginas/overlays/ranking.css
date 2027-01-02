@@ -98,3 +98,7 @@ li{position:relative;display:flex;align-items:center;gap:18px;height:88px;font-s
 /* selos ao lado do nome */
 .ranking .nome>.tts{display:inline-flex;flex:none;white-space:nowrap;margin-left:.32em;font-size:.62em;vertical-align:.12em}.ranking .nome>.tts .tt{margin:0 .24em 0 0}
 .ranking.a-nt .nome{--magra:1}
+/* quando o período volta a zero */
+.zera{box-sizing:border-box;height:36px;padding-top:6px;font-size:calc(21px*var(--k));line-height:28px;color:#fff;text-shadow:var(--sombra,0 2px 3px #000c);white-space:nowrap}.zera.nada{visibility:hidden}.f-podio .zera,.f-podiolivre .zera,.f-fila .zera,.f-placa .zera{text-align:center}.ranking:not(.semcx).caixa .zera{color:var(--texto);text-shadow:none;opacity:.85}
+/* combinado: a vez do primeiro lugar, com a peça dele por cima */
+.rei{position:absolute;inset:0;display:grid;place-items:center;z-index:3}.rei[hidden]{display:none}.rei>*{flex:none}.so-rei>:not(.rei){visibility:hidden!important}.so-rei.caixa.caixa{background:none!important;box-shadow:none!important;border-color:#0000!important}.so-rei.caixa::before,.so-rei.caixa::after{opacity:0!important}

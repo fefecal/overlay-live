@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Assunto, Config};
+use crate::config::{Assunto, Config, PresenteMeu};
 use crate::evento::{Evento, Tipo};
 use crate::motor::Motor;
 
@@ -232,13 +232,48 @@ impl Disco {
         todos
     }
 
+    /// O catálogo com os que a pessoa cadastrou. De um que a lista já tem, só
+    /// entra o que faltava nele.
+    pub fn presentes_com(&self, meus: &[PresenteMeu]) -> Vec<Presente> {
+        let mut todos = self.presentes();
+        for (i, meu) in meus.iter().enumerate() {
+            let imagem = Some(&meu.imagem).filter(|i| !i.is_empty()).cloned();
+            let nome = meu.nome.to_lowercase();
+            if let Some(p) = todos.iter_mut().find(|p| p.nome.to_lowercase() == nome) {
+                p.imagem = p.imagem.take().or(imagem);
+                if p.moedas == 0 {
+                    p.moedas = meu.moedas;
+                }
+                continue;
+            }
+            todos.push(Presente {
+                // O TikTok não usa número negativo.
+                id: -1 - i as i64,
+                nome: meu.nome.clone(),
+                moedas: meu.moedas,
+                imagem,
+            });
+        }
+        todos.sort_by_key(|p| p.moedas);
+        todos
+    }
+
+    /// O presente novo que veio da live sem imagem usa a que a pessoa escolheu.
+    pub fn completar_imagem(&self, e: &mut Evento, meus: &[PresenteMeu]) {
+        if e.tipo == Tipo::Presente && e.imagem.is_none() && !meus.is_empty() {
+            let nome = e.presente.to_lowercase();
+            let meu = meus.iter().find(|p| p.nome.to_lowercase() == nome && !p.imagem.is_empty());
+            e.imagem = meu.map(|p| p.imagem.clone());
+        }
+    }
+
     /// Um teste diz só o nome do presente; o preço e a imagem saem daqui.
-    pub fn completar_teste(&self, e: &mut Evento) {
+    pub fn completar_teste(&self, e: &mut Evento, meus: &[PresenteMeu]) {
         if e.tipo != Tipo::Presente || (e.imagem.is_some() && e.moedas > 0) {
             return;
         }
         let pedido = e.presente.to_lowercase();
-        let presentes = self.presentes();
+        let presentes = self.presentes_com(meus);
         let mesmo = |p: &&Presente| p.nome.to_lowercase() == pedido || p.id.to_string() == pedido;
         let amostra = AMOSTRAS.iter().find(|(nome, _)| *nome == pedido);
         let achado = presentes
@@ -439,7 +474,7 @@ mod testes {
             teste: true,
             ..Default::default()
         };
-        disco.completar_teste(&mut e);
+        disco.completar_teste(&mut e, &[]);
         assert_eq!((e.presente.as_str(), e.moedas), ("Lion", 59_998));
         assert!(e.imagem.as_ref().unwrap().starts_with(IMAGENS));
         // O preço mudou no TikTok: vale o da live, sem repetir o presente.
@@ -460,7 +495,7 @@ mod testes {
             teste: true,
             ..Default::default()
         };
-        disco.completar_teste(&mut outro);
+        disco.completar_teste(&mut outro, &[]);
         assert_eq!((outro.presente.as_str(), outro.origem.presente_id), ("Leão", 6369));
         assert!(outro.imagem.is_some());
         fs::remove_dir_all(pasta).unwrap();
@@ -479,5 +514,31 @@ mod testes {
         disco.salvar_config(&config).unwrap();
         assert_eq!(disco.config().regras.len(), config.regras.len());
         fs::remove_dir_all(pasta).unwrap();
+    }
+
+    #[test]
+    fn presente_cadastrado_na_mao_so_completa_o_que_falta() {
+        let pasta = std::env::temp_dir().join(format!("overlay-live-meu-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&pasta);
+        let disco = Disco::novo(pasta.clone()).unwrap();
+        let meu = |nome: &str, moedas| PresenteMeu {
+            nome: nome.into(),
+            moedas,
+            imagem: "/imagens/meu.png".into(),
+        };
+        let meus = [meu("Presente Novinho", 77), meu("ROSE", 9)];
+        let todos = disco.presentes_com(&meus);
+        assert_eq!(todos.len(), disco.presentes().len() + 1, "a Rosa já estava na lista");
+        let novo = todos.iter().find(|p| p.nome == "Presente Novinho").unwrap();
+        assert!(novo.id < 0 && novo.moedas == 77);
+        let rosa = todos.iter().find(|p| p.nome == "Rose").unwrap();
+        assert!(rosa.moedas == 1 && rosa.imagem.as_deref() != Some("/imagens/meu.png"));
+        let mut e = Evento { presente: "presente novinho".into(), quantidade: 2, ..Default::default() };
+        disco.completar_imagem(&mut e, &meus);
+        assert_eq!(e.imagem.as_deref(), Some("/imagens/meu.png"));
+        e.imagem = None;
+        disco.completar_teste(&mut e, &meus);
+        assert_eq!((e.moedas, e.presente.as_str()), (154, "Presente Novinho"));
+        let _ = fs::remove_dir_all(&pasta);
     }
 }
