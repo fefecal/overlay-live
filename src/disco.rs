@@ -343,7 +343,7 @@ pub fn pasta_padrao() -> PathBuf {
     let base = std::env::var_os("OVERLAY_LIVE_PASTA").map(PathBuf::from);
     base.unwrap_or_else(|| {
         let casa = if cfg!(windows) { "APPDATA" } else { "HOME" };
-        PathBuf::from(std::env::var_os(casa).unwrap_or_default()).join("Overlay Live")
+        PathBuf::from(std::env::var_os(casa).unwrap_or_default()).join("Overlay Live Teste")
     })
 }
 
@@ -351,7 +351,7 @@ pub fn pasta_de_imagens() -> PathBuf {
     let casa = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
     PathBuf::from(casa.unwrap_or_default())
         .join("Pictures")
-        .join("Overlay Live")
+        .join("Overlay Live Teste")
 }
 
 /// Onde fica a imagem de uma voz ou de um som do Voicemod, para aparecer

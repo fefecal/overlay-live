@@ -39,15 +39,15 @@ fn main() {
         dados
             .set_icon("windows/icone.ico")
             .set_manifest_file("windows/app.manifest")
-            .set("ProductName", "Overlay Live")
+            .set("ProductName", "Overlay Live Teste")
             .set(
                 "FileDescription",
-                "Overlay Live: overlays do TikTok LIVE para o OBS",
+                "Overlay Live Teste: painel novo, para experimentar",
             )
             .set("CompanyName", "Overlay Live")
             .set("LegalCopyright", "Overlay Live")
             .set("InternalName", "overlay-live")
-            .set("OriginalFilename", "Overlay Live.exe");
+            .set("OriginalFilename", "Overlay Live Teste.exe");
         if let Err(erro) = dados.compile() {
             println!("cargo:warning=ícone do programa: {erro}");
         }

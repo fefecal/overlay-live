@@ -56,7 +56,7 @@ pub const SO_O_MODO_LEVE: &str = "--leve";
 /// Sem desenhar nada até aqui, a janela não vai abrir.
 const PACIENCIA: Duration = Duration::from_secs(12);
 const NAO_ABRIU: &str = "O Modo leve não abriu. Usando o Super econômico";
-const TITULO: PCWSTR = w!("Overlay Live");
+const TITULO: PCWSTR = w!("Overlay Live Teste");
 /// Ações da bandeja, que mostram ao lado a tecla escolhida.
 const DA_BANDEJA: [(&str, &str); 5] = [
     ("pausar", "Pausar ou soltar alertas"),
@@ -69,7 +69,7 @@ const ICONE: &[u8] = include_bytes!("../windows/icone.rgba");
 const LADO_DO_ICONE: u32 = 64;
 
 pub fn pasta_local() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Overlay Live")
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Overlay Live Teste")
 }
 
 /// Liga ou desliga a abertura junto com o Windows, direto na bandeja.
@@ -85,14 +85,14 @@ pub fn iniciar_com_windows(ligar: bool) -> Result<(), String> {
     let feito = unsafe {
         if !ligar {
             // Já não existir também serve.
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, chave, w!("Overlay Live"));
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, chave, w!("Overlay Live Teste"));
             return Ok(());
         }
         let dados = Some(comando.as_ptr().cast());
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
             chave,
-            w!("Overlay Live"),
+            w!("Overlay Live Teste"),
             REG_SZ.0,
             dados,
             bytes,
@@ -112,12 +112,36 @@ pub fn aviso(texto: &str) {
 
 /// A porta está ocupada: se for por outra cópia nossa, pede o painel a ela.
 pub fn ja_aberto(erro: &std::io::Error) {
+    if versao_aberta().is_some_and(|v| !v.ends_with("-teste")) {
+        return aviso(
+            "O Overlay Live que você usa nas lives está aberto.\n\n\
+             Saia dele pelo ícone ao lado do relógio, em Sair, e abra o teste de novo. \
+             Os dois usam o mesmo link do OBS, então só um fica aberto por vez.",
+        );
+    }
     if !pedir_ao_motor("painel").unwrap_or(false) {
         aviso(&format!(
             "Outro programa está usando a porta {PORTA}, que é a do link do OBS.\n\n\
              Feche o Hype ou o Overlay Live antigo, se algum estiver aberto, e tente de novo.\n\n({erro})"
         ));
     }
+}
+
+/// A versão de quem está com a porta, se for um Overlay Live.
+fn versao_aberta() -> Option<String> {
+    let mut conexao = TcpStream::connect(("127.0.0.1", PORTA)).ok()?;
+    conexao.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
+    write!(
+        conexao,
+        "GET /api/versao HTTP/1.1\r\nHost: 127.0.0.1:{PORTA}\r\nConnection: close\r\n\r\n"
+    )
+    .ok()?;
+    let mut resposta = String::new();
+    conexao.read_to_string(&mut resposta).ok()?;
+    let (cabeca, corpo) = resposta.split_once("\r\n\r\n")?;
+    let versao = corpo.trim();
+    (cabeca.contains(" 200 ") && versao.starts_with(|c: char| c.is_ascii_digit()) && versao.len() < 30)
+        .then(|| versao.to_owned())
 }
 
 /// Um pedido ao processo que tem o motor. Diz se quem respondeu somos nós.
@@ -461,7 +485,7 @@ fn montar_icone(itens: &[MenuItem; 5]) -> Option<tray_icon::TrayIcon> {
     ]);
     let icone = Icon::from_rgba(ICONE.to_vec(), LADO_DO_ICONE, LADO_DO_ICONE).ok()?;
     TrayIconBuilder::new()
-        .with_tooltip("Overlay Live")
+        .with_tooltip("Overlay Live Teste")
         .with_icon(icone)
         .with_menu(Box::new(menu.ok()?))
         .with_menu_on_left_click(false)
@@ -644,7 +668,7 @@ fn abrir_leve(
     };
     let icone = IconeDaJanela::from_rgba(ICONE.to_vec(), LADO_DO_ICONE, LADO_DO_ICONE).ok();
     let janela = WindowBuilder::new()
-        .with_title("Overlay Live - Super econômico")
+        .with_title("Overlay Live Teste - Super econômico")
         .with_window_icon(icone)
         .with_inner_size(LogicalSize::new(LARGURA, ALTURA))
         .with_resizable(false)
@@ -990,7 +1014,7 @@ pub fn painel() {
     let menor = LogicalSize::new(720.0, 560.0);
     let icone = IconeDaJanela::from_rgba(ICONE.to_vec(), LADO_DO_ICONE, LADO_DO_ICONE).ok();
     let janela = WindowBuilder::new()
-        .with_title("Overlay Live")
+        .with_title("Overlay Live Teste")
         .with_window_icon(icone)
         .with_inner_size(grande)
         .with_min_inner_size(menor)

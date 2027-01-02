@@ -35,6 +35,7 @@ mod uso;
 mod vizinho;
 mod vmsom;
 mod voicemod;
+mod teste;
 mod voz;
 mod vozia;
 mod vozmotor;
@@ -139,7 +140,7 @@ fn rodar(ouvinte: TcpListener, comandos: mpsc::Sender<Comando>, chegando: mpsc::
     if let Err(erro) = resultado {
         eprintln!("motor: {erro}");
         #[cfg(windows)]
-        janela::aviso(&format!("O Overlay Live não conseguiu abrir: {erro}"));
+        janela::aviso(&format!("O Overlay Live Teste não conseguiu abrir: {erro}"));
         std::process::exit(1);
     }
 }
@@ -150,6 +151,7 @@ async fn ligar(
     chegando: mpsc::Receiver<Comando>,
 ) -> std::io::Result<()> {
     let pasta = disco::pasta_padrao();
+    teste::preparar(&pasta).map_err(std::io::Error::other)?;
     backup::aplicar(&pasta);
     let disco = Disco::novo(pasta.clone())?;
     let usuario = disco.config().usuario;
