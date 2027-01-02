@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Motor, Parte, combina};
-use crate::config::{Contador, MetaDaTela, ModoDeMeta, Periodo};
+use crate::config::{Assunto, Contador, MetaDaTela, ModoDeMeta, Periodo};
 use crate::evento::{Evento, MetaBatida, Quando, Tipo, TipoDeSelo};
 use crate::periodos::{Andamento, Contas, Ponto, ponto, proxima_virada, quanto};
 use crate::sessao::Ranking;
@@ -143,9 +143,8 @@ impl Motor {
                 quanto(m.conta, &c.numeros, deste.unwrap_or(0))
             }
             None => {
-                let presentes = self.sessao.presentes_vistos();
-                let deste = presentes.get(&m.presente).map_or(0, |c| c.quantidade);
-                quanto(m.conta, &self.sessao.numeros_vistos(), deste)
+                let deste = self.sessao.presentes_da_meta(&m.presente);
+                quanto(m.conta, &self.sessao.numeros_da_meta(), deste)
             }
         };
         let antes = self.periodos.metas.get(&m.id);
@@ -157,11 +156,16 @@ impl Motor {
         let quando = match self.periodos.de(m.periodo) {
             Some(contas) => contas.chave.clone(),
             // Sem zerar, a meta é a mesma de uma live para a outra.
-            None if !self.config.local.zerar_a_cada_live => "lives seguidas".into(),
+            None if self.metas_seguem() => "lives seguidas".into(),
             None => format!("live {} {}", self.sessao.sala, self.sessao.inicio),
         };
         // Contar outra coisa é começar outra meta.
         format!("{quando} {:?} {}", m.conta, m.presente)
+    }
+
+    fn metas_seguem(&self) -> bool {
+        let local = &self.config.local;
+        !local.zerar_a_cada_live || local.seguem.contains(&Assunto::Metas)
     }
 
     /// Zera uma meta sem mexer no que as outras contam.

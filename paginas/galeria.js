@@ -11,7 +11,15 @@ const [, tipo, id] = location.pathname.split('/').map(decodeURIComponent), cena 
 const palco = document.getElementById('palco'), pecas = new Map(), estado = {}, conversa = [];
 let ws, pedido = '', lista = [], alerta = null, toca = 0, comSom = new Set(), limpa = false, quadro;
 // o motor diz quais overlays desta página fazem som, porque o mesmo pode estar aberto em outro link
-const calados = new Map(); /* testes que já tocam no painel passam mudos aqui */ const estados = new Map(), estadoDe = id => { if (!estados.has(id)) estados.set(id, Object.create(estado, { toca: { get: () => limpa || !comSom.has(id) || calados.has(id) ? 0 : toca } })); return estados.get(id); };
+/* overlay zerado no meio da live: ele desconta o que já tinha contado, e os outros seguem iguais */
+const semOQueJaTinha = id => ({
+  numeros: { get() { const z = estado.zerados?.[id]?.numeros, n = estado.numeros; if (!z || !n) return n; const r = { ...n }; for (const k in z) if (z[k]) r[k] = Math.max(0, (n[k] || 0) - z[k]); return r; } },
+  por_presente: { get() { const z = estado.zerados?.[id]?.presentes, p = estado.por_presente; if (!z || !p) return p; const r = Object.fromEntries(Object.entries(p).map(([k, x]) => [k, z[k] ? { ...x, quantidade: Math.max(0, x.quantidade - z[k]) } : x]).filter(([, x]) => x.quantidade)); return p.prova ? Object.defineProperty(r, 'prova', { value: p.prova }) : r; } },
+}), zeradas = new Map();
+function zerar() {
+  for (const o of lista) { const hora = estado.zerados?.[o.id]?.hora; if (!hora || zeradas.get(o.id) === hora) continue; zeradas.set(o.id, hora); if (o.tipo === 'chat') conversa.splice(0, conversa.length, ...conversa.filter(e => (e.hora || 0) > hora)); (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.zerar(); }
+}
+const calados = new Map(); /* testes que já tocam no painel passam mudos aqui */ const estados = new Map(), estadoDe = id => { if (!estados.has(id)) estados.set(id, Object.create(estado, { ...semOQueJaTinha(id), toca: { get: () => limpa || !comSom.has(id) || calados.has(id) ? 0 : toca } })); return estados.get(id); };
 
 function ajustar() {
   if (cena) { const deitada = innerWidth > innerHeight; quadro?.virar(deitada); palco.style.transform = `scale(${innerWidth / medidas(deitada)[0]})`; return; }
@@ -35,7 +43,7 @@ async function mostrar(nova, qual) {
     const p = pecas.get(o.id); if (p) p.atualizar(o); else { const nova = montar(o, modulos[i], estadoDe(o.id), conversa); pecas.set(o.id, nova); palco.append(nova.el); if (alerta) nova.receber({ t: 'alerta', v: alerta }); }
   }); }
   ajustar(); esconder();
-  const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', ...modulos.flatMap(m => m?.usa || [])]);
+  const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', 'zerados', ...modulos.flatMap(m => m?.usa || [])]);
   if (modulos.some(m => m?.evento) || Object.keys(PROVA).some(n => quer.has(n))) quer.add('evento'); // a prova é para os testes chegarem
   if (cena) pedido.split(',').filter(Boolean).forEach(n => quer.add(n)); // trocar de cena de um lado para o outro não reabre a conversa a cada vez
   return [...quer].sort().join();
@@ -68,9 +76,9 @@ function receber(m) {
   if (m.t === 'calar_fala') return calarFala();
   if (m.t === 'parar_sons') return pararSons();
   if (m.t === 'parte' && PROVA[m.n]) { reais[m.n] = m.v; if (provas.length) m = { ...m, v: PROVA[m.n](structuredClone(m.v) || {}, provas) }; }
-  if (m.t === 'parte') { estado[m.n] = m.v; if (m.n === 'ocultos') esconder(); if (m.n === 'fila') { limpa = !!m.v.limpa; document.body.classList.toggle('limpa', limpa); } }
+  if (m.t === 'parte') { estado[m.n] = m.v; if (m.n === 'ocultos') esconder(); if (m.n === 'zerados') { zerar(); return; } if (m.n === 'fila') { limpa = !!m.v.limpa; document.body.classList.toggle('limpa', limpa); } }
   if (m.t === 'alerta') alerta = m.v;
-  if (m.t === 'historico') { conversa.length = 0; m.v.filter(e => e.tipo === 'comentario').forEach(guardar); }
+  if (m.t === 'historico') { conversa.length = 0; const de = Math.max(0, ...lista.filter(o => o.tipo === 'chat').map(o => estado.zerados?.[o.id]?.hora || 0)); m.v.filter(e => e.tipo === 'comentario' && (e.hora || 0) >= de).forEach(guardar); }
   if (m.t === 'evento' && m.v.tipo === 'comentario') guardar(m.v);
   if (m.t === 'resposta') guardar({ ...m.v, tipo: 'comentario' });
   todas(m);

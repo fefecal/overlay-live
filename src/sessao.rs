@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::Assunto;
 use crate::evento::Evento;
 
 pub const TOP: usize = 23;
@@ -32,6 +33,35 @@ pub struct Numeros {
     pub pix: u64,
     /// Quantas pessoas diferentes participaram.
     pub pessoas: u64,
+}
+
+impl Numeros {
+    /// Estes números junto com os que vieram de antes.
+    fn mais(&self, a: &Self) -> Self {
+        let n = self;
+        Self {
+            assistindo: n.assistindo,
+            pico: n.pico.max(a.pico),
+            moedas: n.moedas + a.moedas,
+            curtidas: n.curtidas + a.curtidas,
+            seguidores: n.seguidores + a.seguidores,
+            compartilhamentos: n.compartilhamentos + a.compartilhamentos,
+            presentes: n.presentes + a.presentes,
+            assinantes: n.assinantes + a.assinantes,
+            comentarios: n.comentarios + a.comentarios,
+            pix: n.pix + a.pix,
+            pessoas: n.pessoas + a.pessoas,
+        }
+    }
+
+    /// Só os que crescem com a live: quem assiste e o pico não se descontam.
+    pub fn que_somam(&self) -> Self {
+        Self {
+            assistindo: 0,
+            pico: 0,
+            ..self.clone()
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -236,6 +266,49 @@ pub struct Sessao {
     /// O que veio das lives anteriores, quando a pessoa pediu para não zerar.
     /// Aparece nos overlays e nas metas, e fica fora do resumo de cada live.
     pub antes: Antes,
+    /// O que só as metas trazem das lives anteriores, quando a pessoa pediu para
+    /// elas seguirem e o resto zerar.
+    pub antes_da_meta: Option<Antes>,
+    /// O que recomeçou no meio da live. O resumo dela continua inteiro.
+    pub recomeco: Recomeco,
+    /// Overlays zerados no meio da live, pelo nome do link.
+    pub zerados: HashMap<String, Zerado>,
+}
+
+/// O que cada overlay já tinha contado quando foi zerado: a página desconta.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Zerado {
+    pub hora: u64,
+    pub numeros: Numeros,
+    pub presentes: HashMap<String, u64>,
+}
+
+/// Contas que começaram de novo. Vazia é a que nunca recomeçou.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Recomeco {
+    pub moedas: Option<Ranking>,
+    pub curtidas: Option<Ranking>,
+    pub comentarios: Option<Ranking>,
+    pub maior: Option<Desde>,
+    pub sequencia: Option<Desde>,
+}
+
+/// O recorde desde que a conta recomeçou.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Desde {
+    pub melhor: Option<Momento>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Contado {
+    Moedas,
+    Curtidas,
+    Comentarios,
+    Maior,
+    Sequencia,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -275,32 +348,103 @@ pub struct Contagem {
 
 impl Sessao {
     pub fn numeros_vistos(&self) -> Numeros {
-        let (a, n) = (&self.antes.numeros, &self.numeros);
-        Numeros {
-            assistindo: n.assistindo,
-            pico: n.pico.max(a.pico),
-            moedas: n.moedas + a.moedas,
-            curtidas: n.curtidas + a.curtidas,
-            seguidores: n.seguidores + a.seguidores,
-            compartilhamentos: n.compartilhamentos + a.compartilhamentos,
-            presentes: n.presentes + a.presentes,
-            assinantes: n.assinantes + a.assinantes,
-            comentarios: n.comentarios + a.comentarios,
-            pix: n.pix + a.pix,
-            pessoas: n.pessoas + a.pessoas,
+        self.numeros.mais(&self.antes.numeros)
+    }
+
+    /// Os números que as metas desta live contam.
+    pub fn numeros_da_meta(&self) -> Numeros {
+        match &self.antes_da_meta {
+            Some(antes) => self.numeros.mais(&antes.numeros),
+            None => self.numeros_vistos(),
         }
     }
 
+    pub fn presentes_da_meta(&self, presente: &str) -> u64 {
+        let de = |l: &HashMap<String, Contagem>| l.get(presente).map_or(0, |c| c.quantidade);
+        match &self.antes_da_meta {
+            Some(antes) => de(&self.por_presente) + de(&antes.por_presente),
+            None => de(&self.por_presente) + de(&self.antes.por_presente),
+        }
+    }
+
+    /// Quantos de cada presente já apareceram.
+    pub fn quantos_de_cada(&self) -> HashMap<String, u64> {
+        let presentes = self.presentes_vistos();
+        let um = |(nome, c): (&String, &Contagem)| (nome.clone(), c.quantidade);
+        presentes.iter().map(um).collect()
+    }
+
+    /// A conta volta a zero na tela, e a da live continua por baixo.
+    pub fn recomecar(&mut self, conta: Contado) {
+        let r = &mut self.recomeco;
+        match conta {
+            Contado::Moedas => r.moedas = Some(Ranking::default()),
+            Contado::Curtidas => r.curtidas = Some(Ranking::default()),
+            Contado::Comentarios => r.comentarios = Some(Ranking::default()),
+            Contado::Maior => r.maior = Some(Desde::default()),
+            Contado::Sequencia => r.sequencia = Some(Desde::default()),
+        }
+    }
+
+    /// Soma no ranking da live e no que recomeçou. `true` se algum top mudou.
+    pub fn somar(&mut self, conta: Contado, e: &Evento, quanto: u64) -> bool {
+        let (da_live, de_novo) = match conta {
+            Contado::Moedas => (&mut self.moedas, &mut self.recomeco.moedas),
+            Contado::Curtidas => (&mut self.curtidas, &mut self.recomeco.curtidas),
+            Contado::Comentarios => (&mut self.comentarios, &mut self.recomeco.comentarios),
+            Contado::Maior | Contado::Sequencia => return false,
+        };
+        let soma = |r: &mut Ranking| r.somar(&e.usuario, &e.nome, e.foto.as_ref(), quanto);
+        let mudou = soma(da_live);
+        de_novo.as_mut().is_some_and(soma) || mudou
+    }
+
+    /// Guarda o presente se ele é o maior da live, ou desde o recomeço.
+    pub fn conferir_maior(&mut self, e: &Evento) {
+        let bate = |antes: &Option<Momento>| antes.as_ref().is_none_or(|m| e.moedas >= m.moedas);
+        if bate(&self.maior) {
+            self.maior = Some(e.into());
+        }
+        if let Some(d) = self.recomeco.maior.as_mut().filter(|d| bate(&d.melhor)) {
+            d.melhor = Some(e.into());
+        }
+    }
+
+    /// `true` se este combo é a maior sequência da live, ou desde o recomeço.
+    pub fn conferir_sequencia(&mut self, e: &Evento) -> bool {
+        let bate = |antes: &Option<Momento>| {
+            e.quantidade > antes.as_ref().map_or(1, |m| m.quantidade)
+        };
+        let mut mudou = bate(&self.sequencia);
+        if mudou {
+            self.sequencia = Some(e.into());
+        }
+        if let Some(d) = self.recomeco.sequencia.as_mut().filter(|d| bate(&d.melhor)) {
+            d.melhor = Some(e.into());
+            mudou = true;
+        }
+        mudou
+    }
+
     pub fn moedas_vistas(&self) -> Cow<'_, Ranking> {
-        self.moedas.junto_de(&self.antes.moedas)
+        match &self.recomeco.moedas {
+            Some(r) => Cow::Borrowed(r),
+            None => self.moedas.junto_de(&self.antes.moedas),
+        }
     }
 
     pub fn curtidas_vistas(&self) -> Cow<'_, Ranking> {
-        self.curtidas.junto_de(&self.antes.curtidas)
+        match &self.recomeco.curtidas {
+            Some(r) => Cow::Borrowed(r),
+            None => self.curtidas.junto_de(&self.antes.curtidas),
+        }
     }
 
     pub fn comentarios_vistos(&self) -> Cow<'_, Ranking> {
-        self.comentarios.junto_de(&self.antes.comentarios)
+        match &self.recomeco.comentarios {
+            Some(r) => Cow::Borrowed(r),
+            None => self.comentarios.junto_de(&self.antes.comentarios),
+        }
     }
 
     pub fn presentes_vistos(&self) -> Cow<'_, HashMap<String, Contagem>> {
@@ -319,11 +463,17 @@ impl Sessao {
     }
 
     pub fn sequencia_vista(&self) -> Option<&Momento> {
+        if let Some(d) = &self.recomeco.sequencia {
+            return d.melhor.as_ref();
+        }
         let (a, n) = (self.antes.sequencia.as_ref(), self.sequencia.as_ref());
         a.into_iter().chain(n).max_by_key(|m| m.quantidade)
     }
 
     pub fn maior_visto(&self) -> Option<&Momento> {
+        if let Some(d) = &self.recomeco.maior {
+            return d.melhor.as_ref();
+        }
         let (a, n) = (self.antes.maior.as_ref(), self.maior.as_ref());
         a.into_iter().chain(n).max_by_key(|m| m.moedas)
     }
@@ -341,6 +491,52 @@ impl Sessao {
             por_presente: self.presentes_vistos().into_owned(),
             sequencia: self.sequencia_vista().cloned(),
             maior: self.maior_visto().cloned(),
+        }
+    }
+
+    /// O que entra na live nova quando a pessoa zera quase tudo.
+    pub fn so_o_que_segue(&self, seguem: &[Assunto]) -> Antes {
+        let tudo = self.para_a_proxima();
+        let mut fica = Antes::default();
+        let (n, de) = (&mut fica.numeros, &tudo.numeros);
+        for assunto in seguem {
+            match assunto {
+                Assunto::Presentes => {
+                    (n.moedas, n.presentes, n.pix) = (de.moedas, de.presentes, de.pix);
+                    fica.moedas = tudo.moedas.clone();
+                    fica.por_presente = tudo.por_presente.clone();
+                    fica.sequencia = tudo.sequencia.clone();
+                    fica.maior = tudo.maior.clone();
+                }
+                Assunto::Curtidas => {
+                    n.curtidas = de.curtidas;
+                    fica.curtidas = tudo.curtidas.clone();
+                }
+                Assunto::Comentarios => {
+                    n.comentarios = de.comentarios;
+                    fica.comentarios = tudo.comentarios.clone();
+                }
+                Assunto::Seguidores => {
+                    (n.seguidores, n.assinantes) = (de.seguidores, de.assinantes);
+                }
+                Assunto::Compartilhamentos => n.compartilhamentos = de.compartilhamentos,
+                Assunto::Metas => {}
+            }
+        }
+        fica
+    }
+
+    /// O que as metas já tinham contado, para elas seguirem sozinhas.
+    pub fn das_metas(&self) -> Antes {
+        let mut por_presente = self.por_presente.clone();
+        let antes = self.antes_da_meta.as_ref().unwrap_or(&self.antes);
+        for (nome, c) in &antes.por_presente {
+            por_presente.entry(nome.clone()).or_default().quantidade += c.quantidade;
+        }
+        Antes {
+            numeros: self.numeros_da_meta(),
+            por_presente,
+            ..Default::default()
         }
     }
 

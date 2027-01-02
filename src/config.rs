@@ -895,6 +895,10 @@ pub enum Acao {
         #[serde(default)]
         overlay: String,
     },
+    /// Zera o que um overlay conta, como a tecla dele.
+    Zerar {
+        overlay: String,
+    },
     Contador {
         contador: String,
         /// Zero volta o contador ao começo.
@@ -2707,6 +2711,8 @@ pub struct Local {
     pub testado: bool,
     /// Cada live nova começa do zero. Desligado, a contagem segue da anterior.
     pub zerar_a_cada_live: bool,
+    /// O que segue de uma live para a outra mesmo zerando o resto.
+    pub seguem: Vec<Assunto>,
     /// Aparência escolhida no painel, para a janela do modo leve seguir.
     pub escuro: bool,
     pub cor: String,
@@ -2727,10 +2733,26 @@ impl Default for Local {
             link: false,
             testado: false,
             zerar_a_cada_live: true,
+            seguem: Vec::new(),
             escuro: false,
             cor: "azul".into(),
         }
     }
+}
+
+/// O que a pessoa pode manter quando a live nova zera o resto.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Assunto {
+    /// Moedas, quem mandou, cada presente, o maior e a maior sequência.
+    Presentes,
+    Curtidas,
+    Comentarios,
+    /// Seguidores e assinantes.
+    Seguidores,
+    Compartilhamentos,
+    /// As metas da live, seja qual for a conta delas.
+    Metas,
 }
 
 const MAX_OVERLAYS: usize = 200;
@@ -2766,6 +2788,26 @@ pub struct Overlay {
     pub solto: bool,
     /// Escolhas da pessoa: quem conhece os campos é o módulo.
     pub opcoes: Value,
+    /// Teclas só deste overlay. Sem nenhuma, nem vai para o arquivo.
+    #[serde(skip_serializing_if = "TeclasDoOverlay::vazia")]
+    pub teclas: TeclasDoOverlay,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TeclasDoOverlay {
+    pub zerar: String,
+    /// Só no placar: o seu lado e o do rival.
+    pub mais: String,
+    pub menos: String,
+    pub rival_mais: String,
+    pub rival_menos: String,
+}
+
+impl TeclasDoOverlay {
+    fn vazia(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 impl Default for Overlay {
@@ -2785,6 +2827,7 @@ impl Default for Overlay {
             grupo: String::new(),
             solto: false,
             opcoes: json!({}),
+            teclas: TeclasDoOverlay::default(),
         }
     }
 }
@@ -2921,6 +2964,10 @@ pub struct Mapa {
     pub salvar_salva: String,
     pub salvar_pausar: String,
     pub salvar_limpar: String,
+    pub maratona_pausar: String,
+    pub maratona_zerar: String,
+    pub placar_rival_mais: String,
+    pub placar_rival_menos: String,
 }
 
 impl Default for Mapa {
@@ -2946,6 +2993,10 @@ impl Default for Mapa {
             salvar_salva: String::new(),
             salvar_pausar: String::new(),
             salvar_limpar: String::new(),
+            maratona_pausar: String::new(),
+            maratona_zerar: String::new(),
+            placar_rival_mais: String::new(),
+            placar_rival_menos: String::new(),
         }
     }
 }

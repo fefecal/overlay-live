@@ -11,8 +11,8 @@ use self::contas::{Clube, Membro, publico};
 use crate::acervo::{CLIENTE_DO_APP, Encomenda, Servico};
 use crate::alertas::{Alerta, Fila, META, alvo, nivel};
 use crate::config::{
-    Acao, AoBater, BotaoDeSom, Config, FimDeJogo, Gatilho, Grupos, NoVoicemod, Quem, Regra, Tela,
-    TipoDeBotao, TipoMeta, VozDePessoa,
+    Acao, AoBater, Assunto, BotaoDeSom, Config, FimDeJogo, Gatilho, Grupos, NoVoicemod, Quem,
+    Regra, Tela, TipoDeBotao, TipoMeta, VozDePessoa,
 };
 use crate::correio::{Carta, De};
 use crate::eleven;
@@ -21,7 +21,7 @@ use crate::falas::{DoBotao, Fala, Falas, Jeito, improprio, limpar_nome, limpar_t
 use crate::musica;
 use crate::obs;
 use crate::periodos::{Periodos, por_extenso};
-use crate::sessao::{Live, Sessao};
+use crate::sessao::{Contado, Live, Sessao};
 use crate::conexao;
 use crate::voicemod;
 use crate::vozia;
@@ -134,9 +134,11 @@ pub enum Parte {
     /// Todos da rodada e a tabela de vitórias: só o painel usa.
     BatalhaGente,
     Salvar,
+    /// Overlays zerados no meio da live, com o que já tinham contado.
+    Zerados,
 }
 
-pub const PARTES: [(Parte, &str); 41] = [
+pub const PARTES: [(Parte, &str); 42] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -178,6 +180,7 @@ pub const PARTES: [(Parte, &str); 41] = [
     (Parte::Livepix, "livepix"),
     (Parte::BatalhaGente, "batalha_gente"),
     (Parte::Salvar, "salvar"),
+    (Parte::Zerados, "zerados"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -493,6 +496,7 @@ impl Motor {
             Parte::Batalha => self.parte_batalha(agora),
             Parte::BatalhaGente => self.parte_batalha_gente(),
             Parte::Salvar => self.parte_salvar(),
+            Parte::Zerados => json!(self.sessao.zerados),
             Parte::Maratona => self.parte_maratona(agora),
             Parte::Enquete => self.parte_enquete(),
             Parte::Leilao => self.parte_leilao(),
@@ -615,7 +619,14 @@ impl Motor {
                 self.ultimo_presente = None;
                 self.ultimo_compartilhou = None;
             }
-            let (antes, alvo, batida) = seguir.unwrap_or_default();
+            let seguem = &self.config.local.seguem;
+            let metas = zera && seguem.contains(&Assunto::Metas);
+            let antes_da_meta = metas.then(|| self.sessao.das_metas());
+            let (antes, alvo, batida) = seguir.unwrap_or_else(|| {
+                let s = &self.sessao;
+                let (alvo, batida) = if metas { (s.alvo, s.batida) } else { Default::default() };
+                (s.so_o_que_segue(seguem), alvo, batida)
+            });
             // As vitórias seguem de uma live para outra, a menos que a pessoa peça.
             let tabela = match self.config.batalha.zera {
                 true => Vec::new(),
@@ -624,6 +635,7 @@ impl Motor {
             self.sessao = Sessao {
                 tabela,
                 antes,
+                antes_da_meta,
                 alvo,
                 batida,
                 sala: sala.to_owned(),
@@ -904,9 +916,8 @@ impl Motor {
         }
         self.jogo_presente(e, moedas, agora);
         let este = Pessoa::from(e);
-        let maior = self.sessao.maior.as_ref();
-        if !e.teste && maior.is_none_or(|m| e.moedas >= m.moedas) {
-            self.sessao.maior = Some(e.into());
+        if !e.teste {
+            self.sessao.conferir_maior(e);
         }
         // O teste passa pela tela sozinho e não vira "último presente" da live.
         if e.teste {
@@ -929,13 +940,10 @@ impl Motor {
             *c.presentes.entry(e.presente.clone()).or_default() += u64::from(e.soma);
             c.moedas.somar(&e.usuario, &e.nome, e.foto.as_ref(), moedas)
         });
-        let recorde = self.sessao.sequencia.as_ref().map_or(1, |s| s.quantidade);
-        if e.quantidade > recorde {
-            self.sessao.sequencia = Some(e.into());
+        if self.sessao.conferir_sequencia(e) {
             self.sujar(Parte::Sequencia);
         }
-        let ranking = &mut self.sessao.moedas;
-        if ranking.somar(&e.usuario, &e.nome, e.foto.as_ref(), moedas) {
+        if self.sessao.somar(Contado::Moedas, e, moedas) {
             self.sujar(Parte::Top);
         }
         self.sujar(Parte::Numeros);
@@ -1329,8 +1337,7 @@ impl Motor {
         }
         if !e.teste {
             numeros.curtidas = depois;
-            let ranking = &mut self.sessao.curtidas;
-            if ranking.somar(&e.usuario, &e.nome, e.foto.as_ref(), e.soma.into()) {
+            if self.sessao.somar(Contado::Curtidas, &e, e.soma.into()) {
                 self.sujar(Parte::Top);
             }
             let novas = depois - antes;
@@ -1435,8 +1442,7 @@ impl Motor {
                 }
                 Tipo::Comentario => {
                     self.sessao.numeros.comentarios += 1;
-                    let ranking = &mut self.sessao.comentarios;
-                    if ranking.somar(&e.usuario, &e.nome, e.foto.as_ref(), 1) {
+                    if self.sessao.somar(Contado::Comentarios, &e, 1) {
                         self.sujar(Parte::Top);
                     }
                 }
@@ -2034,7 +2040,7 @@ impl Motor {
     // ---- meta, pontos e brincadeiras ----
 
     fn valor_da_meta(&self) -> u64 {
-        let n = self.sessao.numeros_vistos();
+        let n = self.sessao.numeros_da_meta();
         match self.config.meta.tipo {
             TipoMeta::Moedas => n.moedas,
             TipoMeta::Curtidas => n.curtidas,
@@ -2085,6 +2091,7 @@ impl Motor {
         // Ao voltar a zerar, o que veio das lives anteriores sai da tela na hora.
         if !zerava && self.config.local.zerar_a_cada_live {
             self.sessao.antes = Default::default();
+            self.sessao.antes_da_meta = None;
             self.salvar_sessao = true;
             self.sujar_tudo();
             self.conferir_metas(None, agora);
@@ -2257,6 +2264,9 @@ impl Motor {
                 self.sessao.agradecer.retain(|m| m.id != id);
                 self.salvar_sessao = true;
                 self.sujar(Parte::Agradecer);
+            }
+            "overlay_zerar" => {
+                self.zerar_overlay(dados["id"].as_str().unwrap_or_default(), agora)?;
             }
             "placar" => {
                 let id = dados["id"].as_str().filter(|id| !id.is_empty());
@@ -2652,5 +2662,6 @@ pub mod na_conexao;
 mod no_voicemod;
 mod pedidos;
 mod salvar;
+mod zerar;
 #[cfg(test)]
 mod testes;

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::config::Config;
+use crate::config::{Assunto, Config};
 use crate::evento::{Evento, Tipo};
 use crate::motor::Motor;
 
@@ -102,6 +102,14 @@ impl Disco {
                 motor.sessao.antes = antiga.para_a_proxima();
                 motor.sessao.alvo = antiga.alvo;
                 motor.sessao.batida = antiga.batida;
+            } else {
+                let seguem = &motor.config.local.seguem;
+                motor.sessao.antes = antiga.so_o_que_segue(seguem);
+                if seguem.contains(&Assunto::Metas) {
+                    motor.sessao.antes_da_meta = Some(antiga.das_metas());
+                    motor.sessao.alvo = antiga.alvo;
+                    motor.sessao.batida = antiga.batida;
+                }
             }
         }
         motor.lembrar_guardados();

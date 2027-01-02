@@ -1376,6 +1376,10 @@ fn atalhos(config: &Config) -> Vec<Atalho> {
         (&mapa.salvar_salva, "salvar_salva", Value::Null),
         (&mapa.salvar_pausar, "salvar_pausar", Value::Null),
         (&mapa.salvar_limpar, "salvar_limpar", Value::Null),
+        (&mapa.maratona_pausar, "maratona_alternar", Value::Null),
+        (&mapa.maratona_zerar, "maratona_zerar", Value::Null),
+        (&mapa.placar_rival_mais, "placar", json!({"quanto": 1, "rival": true})),
+        (&mapa.placar_rival_menos, "placar", json!({"quanto": -1, "rival": true})),
     ];
     let do_app = do_app.into_iter();
     let mesa = config.biblioteca.mesa.iter();
@@ -1394,6 +1398,22 @@ fn atalhos(config: &Config) -> Vec<Atalho> {
                 (&c.mais, "contador", muda(passo)),
                 (&c.menos, "contador", muda(-passo)),
             ]
+        }))
+        .chain(config.overlays.iter().flat_map(|o| {
+            let ponto = |quanto: i64, rival: bool| {
+                ("placar", json!({"id": o.id, "quanto": quanto, "rival": rival}))
+            };
+            let t = &o.teclas;
+            let zerar = (&t.zerar, ("overlay_zerar", json!({"id": o.id})));
+            let pontos = [
+                (&t.mais, ponto(1, false)),
+                (&t.menos, ponto(-1, false)),
+                (&t.rival_mais, ponto(1, true)),
+                (&t.rival_menos, ponto(-1, true)),
+            ];
+            let pontos = pontos.into_iter().filter(|_| o.tipo == "placar");
+            let todas = std::iter::once(zerar).chain(pontos);
+            todas.map(|(tecla, (acao, dados))| (tecla, acao, dados))
         }))
         .filter(|(tecla, ..)| !tecla.trim().is_empty())
         .map(|(tecla, acao, dados)| Atalho {

@@ -3648,3 +3648,73 @@ fn reset_ou_salvar_so_conta_com_o_overlay_e_avisa_o_desfecho() {
     m.acao("salvar_salva", &Value::Null, 300_001).unwrap();
     assert_eq!(m.parte_salvar()["fase"], "salvo");
 }
+
+// ---- zerar um overlay e o que segue de uma live para outra ----
+
+/// Um presente só, de alguém, que vale tantas moedas.
+fn de_alguem(id: &str, quem: &str, moedas: u64) -> Evento {
+    Evento {
+        nome: quem.into(),
+        usuario: quem.to_lowercase(),
+        ..presente(id, "Rosa", 1, moedas, true)
+    }
+}
+
+#[test]
+fn zerar_um_overlay_nao_apaga_a_live() {
+    let mut m = motor();
+    let overlays = json!([
+        {"id": "r", "tipo": "ranking"}, {"id": "s", "tipo": "ranking", "opcoes": {"periodo": "semana"}},
+        {"id": "p", "tipo": "placar", "opcoes": {"valor": 3, "pontosRival": 5}},
+        {"id": "n", "tipo": "numeros"}, {"id": "melhor", "tipo": "melhorpresente"},
+    ]);
+    m.trocar_config("overlays", overlays, 0).unwrap();
+    m.sala("1", 0);
+    m.evento(de_alguem("a", "Ana", 50), 1_000);
+    let zerar = |m: &mut Motor, id: &str| m.acao("overlay_zerar", &json!({"id": id}), 2_000);
+    zerar(&mut m, "r").unwrap();
+    assert!(m.sessao.moedas_vistas().top.is_empty(), "o ranking recomeça");
+    assert_eq!(m.sessao.numeros_vistos().moedas, 50, "o total da live fica");
+    assert_eq!(m.sessao.resumo().top_moedas[0].valor, 50, "e o resumo também");
+    assert!(m.sessao.maior_visto().is_some(), "o maior presente é outro overlay");
+    m.evento(de_alguem("b", "Bia", 20), 3_000);
+    m.evento(de_alguem("c", "Ana", 5), 3_000);
+    let top = m.sessao.moedas_vistas().into_owned().top;
+    assert_eq!((top[0].valor, top[1].valor), (20, 5));
+    assert_eq!(m.sessao.resumo().top_moedas[0].valor, 55);
+
+    zerar(&mut m, "melhor").unwrap();
+    assert!(m.sessao.maior_visto().is_none());
+    m.evento(de_alguem("d", "Bia", 10), 4_000);
+    assert_eq!(m.sessao.maior_visto().unwrap().moedas, 10);
+
+    zerar(&mut m, "n").unwrap();
+    assert_eq!(m.sessao.zerados["n"].numeros.moedas, 85, "a página desconta o que já tinha");
+    zerar(&mut m, "p").unwrap();
+    let placar = m.config.overlays.iter().find(|o| o.id == "p").unwrap();
+    assert_eq!((&placar.opcoes["valor"], &placar.opcoes["pontosRival"]), (&json!(0), &json!(0)));
+    assert!(zerar(&mut m, "s").is_err(), "a semana não se perde por uma tecla");
+    assert!(zerar(&mut m, "nenhum").is_err());
+}
+
+#[test]
+fn so_o_que_a_pessoa_escolhe_segue_para_a_outra_live() {
+    use crate::config::Assunto;
+    let mut m = motor();
+    m.sala("1", 0);
+    m.evento(de_alguem("a", "Ana", 50), 1_000);
+    m.sessao.numeros.seguidores = 7;
+    let so = m.sessao.so_o_que_segue(&[Assunto::Seguidores]);
+    assert_eq!((so.numeros.seguidores, so.numeros.moedas), (7, 0));
+    assert!(so.por_presente.is_empty());
+    let so = m.sessao.so_o_que_segue(&[Assunto::Presentes]);
+    assert_eq!((so.numeros.moedas, so.numeros.seguidores), (50, 0));
+    assert_eq!(so.por_presente.len(), 1);
+    // Só as metas seguem: elas contam tudo, e os números da tela recomeçam.
+    let metas = m.sessao.das_metas();
+    m.sessao = Default::default();
+    m.sessao.antes_da_meta = Some(metas);
+    m.evento(de_alguem("b", "Bia", 10), 2_000);
+    assert_eq!(m.sessao.numeros_da_meta().moedas, 60);
+    assert_eq!(m.sessao.numeros_vistos().moedas, 10);
+}

@@ -146,7 +146,7 @@ export function montar(overlay, mod, estado, conversa = []) {
   }
   const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
   return {
-    el, atualizar, tamanho, /* para a foto: espera o tema chegar e se pintar */ async pronta() { while (vindo.length) await vindo.pop(); }, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: cheio, mod, ocupada: () => !!mod.ocupada?.(no),
+    el, atualizar, /* começa de novo, como se tivesse acabado de entrar na tela */ zerar() { mod.largar?.(no, c); chave = ''; atualizar(overlay); }, tamanho, /* para a foto: espera o tema chegar e se pintar */ async pronta() { while (vindo.length) await vindo.pop(); }, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: cheio, mod, ocupada: () => !!mod.ocupada?.(no),
     receber(m) {
       if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }

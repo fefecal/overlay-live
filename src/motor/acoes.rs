@@ -418,6 +418,11 @@ impl Motor {
                 ..
             } => format!("{} {fonte} no OBS{}", verbo(fazer), volta(v)),
             Acao::Placar { quanto, .. } => format!("Placar {quanto:+}"),
+            Acao::Zerar { overlay } => {
+                let mut overlays = self.config.overlays.iter();
+                let nome = overlays.find(|o| o.id == *overlay).map(|o| &o.nome);
+                format!("Zerou {}", nome.unwrap_or(overlay))
+            }
             Acao::Contador { contador, .. } => {
                 let mut contadores = self.config.contadores.iter();
                 match contadores.find(|c| c.id == *contador) {
@@ -552,6 +557,11 @@ impl Motor {
             Acao::Placar { quanto, overlay } => {
                 let dados = json!({"quanto": quanto, "id": overlay});
                 if let Err(erro) = self.acao("placar", &dados, agora) {
+                    self.nao_deu(erro);
+                }
+            }
+            Acao::Zerar { overlay } => {
+                if let Err(erro) = self.zerar_overlay(overlay, agora) {
                     self.nao_deu(erro);
                 }
             }

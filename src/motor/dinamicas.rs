@@ -495,6 +495,14 @@ impl Motor {
                 };
                 self.sujar(Parte::Maratona);
             }
+            // A mesma tecla para e continua.
+            "maratona_alternar" => {
+                if self.sessao.maratona_fim.is_some() {
+                    self.pausar_maratona(agora);
+                } else {
+                    return self.dinamica("maratona_iniciar", &json!({"continua": true}), agora);
+                }
+            }
             "maratona_zerar" => self.zerar_maratona(),
             // O tempo e quem somou ficam guardados, para dar para desfazer.
             "maratona_finalizar" => {
