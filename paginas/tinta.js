@@ -3,6 +3,7 @@
    fica guardada, e os textos são montados com essas peças prontas: trocar um número custa umas poucas colagens.
    O texto de verdade continua no lugar, transparente: a largura, a quebra de linha e quem lê a página não mudam.
    Não usa background-clip:text, que no Chromium do OBS às vezes não pintava. */
+import { pintarEfeito, chaveDe, folgaDe } from './efeitos.js';
 export const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, q) => a + (b - a) * q, suave = (a, b, v) => { v = lim((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 export const tela = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 const prova = tela(1, 1).getContext('2d', { willReadFrequently: true }), cores = new Map();
@@ -60,9 +61,26 @@ export const ARTES = {
 const emoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 function sprite(l, F, px, m) { const K = px < 34 ? 3 : px < 80 ? 2 : 1.5, X = px * K; return guarda([m.chave, F, px, l].join('\u0001'), () => { const A = ARTES[m.arte], P = Math.ceil(X * A.folga); if (emoji.test(l)) { const c = tela(X * 1.6 + P * 2, X * 1.5 + P * 2), g = c.getContext('2d'); g.font = F.replace(/[\d.]+px/, X + 'px'); g.fillText(l, P, P + X * 1.08); return { frente: c, fundo: null, K, P, X, passos: [] }; } return { ...A.feito(l, F.replace(/[\d.]+px/, X + 'px'), X, P, { ...m, K }), K, P, X }; }); }
 const partes = typeof Intl !== 'undefined' && Intl.Segmenter ? (s => t => [...s.segment(t)].map(x => x.segment))(new Intl.Segmenter('pt', { granularity: 'grapheme' })) : t => [...t];
+/* a placa atrás do texto: claridade de 0 a 1, ou -1 quando não há. Diz se o efeito tem de ser claro ou escuro */
+const PLACAS = new WeakMap();
+function placaDe(e, no) {
+  const k = no.className, ja = PLACAS.get(e); if (ja?.k === k) return ja.v; let v = -1;
+  const le = S => { const t = S.backgroundColor + ' ' + (S.backgroundImage.includes('url') ? '' : S.backgroundImage), L = []; for (const m of t.matchAll(/(rgba?|color)\((?:srgb )?([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?\)/g)) if ((m[5] ?? 1) > .55) { const k = m[1] === 'color' ? 1 : 255; L.push((m[2] * .299 + m[3] * .587 + m[4] * .114) / k); } return L.length ? L.reduce((a, x) => a + x, 0) / L.length : S.backgroundImage.includes('url') ? -2 : -1; };
+  for (let n = e, i = 0; n && n.nodeType === 1 && i < 7; n = n.parentElement, i++) { for (const q of i ? [null, '::before', '::after'] : [null, '::before']) { const S = getComputedStyle(n, q); if (q && (S.content === 'none' || S.content === 'normal' || S.position !== 'absolute' || !(S.zIndex < 0))) continue; const x = le(S); if (x !== -1) { v = x; break; } } if (v !== -1 || n === no) break; }
+  PLACAS.set(e, { k, v }); return v;
+}
+const vizinha = e => { const a = e.previousElementSibling, l = a && a.tagName === e.tagName && partes(e.firstElementChild?._t || '').length === 1 && a.firstElementChild?._t; return l && partes(l).length === 1 && !a.classList.contains('sai') && a.offsetTop === e.offsetTop && e.offsetLeft - a.offsetLeft > a.offsetWidth * .6 ? [l, a.offsetLeft + a.offsetWidth / 2 - e.offsetLeft - e.offsetWidth / 2] : null; };
+/* o efeito escolhido pela pessoa: o texto inteiro de uma vez, na cor que o tema dava a ele */
+function escreverEfeito(c, t, fonte, px, vao, m) {
+  const R = Math.min(2, (window.devicePixelRatio || 1) * (px < 40 ? 1.8 : 1.4)), P = Math.ceil(px * folgaDe(m.o)) + 2; prova.font = fonte; prova.letterSpacing = '0px'; const w = prova.measureText(t).width + vao * partes(t).length, H = px * 1.5 + P * 2; c.width = Math.ceil((w + P * 2) * R); c.height = Math.ceil(H * R); c._w = w;
+  c.style.cssText = `width:${(c.width / R / px).toFixed(4)}em;height:${(c.height / R / px).toFixed(4)}em;left:${(-P / px).toFixed(4)}em;top:${((c._y - px * 1.08 - P) / px).toFixed(4)}em`;
+  const g = c.getContext('2d'); g.setTransform(R, 0, 0, R, (P + w / 2) * R, (P + px * 1.08) * R); g.font = fonte; if (vao) g.letterSpacing = vao + 'px'; pintarEfeito(g, f => f(t), { px, K: R, c: m.c, o: m.o, alto: px * .72, placa: m.placa });
+  /* título letra por letra: o contorno de uma não passa por cima da outra */
+  if (m.antes) { g.globalCompositeOperation = 'destination-out'; g.shadowColor = '#0000'; g.fillStyle = '#000'; g.fillText(m.antes[0], m.antes[1], 0); }
+}
 /* monta o texto no canvas; devolve sem mexer no que não mudou */
 function escrever(c, t, fonte, px, vao, mat, quente = 0) {
-  const k = [t, fonte, px, vao, mat.chave, Math.round(quente * 20)].join('\u0001'); if (c._k === k) return; c._k = k;
+  const k = [t, fonte, px, vao, mat.chave, Math.round(quente * 20)].join('\u0001'); if (c._k === k) return; c._k = k; if (mat.efeito) return escreverEfeito(c, t, fonte, px, vao, mat);
   const A = ARTES[mat.arte], q = Math.max(8, Math.round(px)), R = Math.min(2, (window.devicePixelRatio || 1) * (px < 40 ? 1.6 : 1.3)), P = Math.ceil(px * A.folga), F = fonte.replace(/[\d.]+px/, q + 'px'), ls = partes(t); prova.font = F; prova.letterSpacing = '0px';
   const e = px / q, xs = []; let pre = ''; for (const [i, l] of ls.entries()) { const w = prova.measureText(pre + l).width - prova.measureText(l).width; xs.push(w * e + vao * i); pre += l; } const w = prova.measureText(t).width * e + vao * ls.length;
   const H = px * 1.5 + P * 2; c.width = Math.ceil((w + P * 2) * R); c.height = Math.ceil(H * R); c._w = w; c.style.cssText = `width:${(c.width / R / px).toFixed(4)}em;height:${(c.height / R / px).toFixed(4)}em;left:${(-P / px).toFixed(4)}em;top:${((c._y - px * 1.08 - P) / px).toFixed(4)}em`; const g = c.getContext('2d'); g.setTransform(R, 0, 0, R, 0, 0); g.imageSmoothingQuality = 'high';
@@ -145,15 +163,16 @@ TEMAS.figurinha.festa = (raiz, no, e, m, o) => festejar(raiz, e, 420, (g, t, x, 
 /* ---- veste uma peça ---- */
 const SEM = 'svg,style,script,canvas,.lt,.metal';
 export function vestir(raiz, no, tema, o) {
-  const T = TEMAS[tema]; if (!T) return null; let mats, chaveCor; const por = () => { const k = [o.cor, o.cor2, o.texto, o.fundo].join(); if (k !== chaveCor) { chaveCor = k; mats = T.materiais(o); return true; } };
+  const T = TEMAS[tema] || (o.ef ? { materiais: () => ({}) } : null); if (!T) return null; let mats, chaveCor; const por = () => { const k = [o.cor, o.cor2, o.texto, o.fundo, o.ef && chaveDe(o)].join(); if (k !== chaveCor) { chaveCor = k; mats = T.materiais(o); return true; } };
   const quentes = new Map(); let roda = 0, morto = false, primeira = performance.now();
   /* q: 1 acabou de sair do fogo, 0 já é metal */
   const passo = () => { roda = 0; const t = performance.now(); let n = 0; for (const [s, ini] of quentes) { const d = (t - ini) / T.calor, q = d >= 1 || !s.isConnected ? 0 : Math.pow(1 - d, 1.6); if (!q || n++ > 9) { quentes.delete(s); } desenhar(s, q); } if (quentes.size && !morto) roda = requestAnimationFrame(passo); };
   const aquecer = s => { if (!T.calor || o.halos === false || quentes.size > 14) return; quentes.set(s, performance.now()); roda ||= requestAnimationFrame(passo); };
   /* tinta que o tema não tem cai na mais próxima que ele tem */
-  const qual = S => { const x = S.getPropertyValue('--mat').trim(); return mats[x] || (x && x !== 'none' ? mats.vida || mats.ouro : null); };
+  const doEfeito = (S, x, e) => { const placa = e ? placaDe(e, no) : -1, c = rgb({ ouro: o.cor, vida: o.cor2, fogo: o.cor2, prata: o.texto, bronze: '#f0a066', aco: o.texto }[x] || S.color); return { arte: 'efeito', efeito: 1, chave: 'ef' + chaveDe(o) + c + '/' + (placa > .58), c, o, placa }; };
+  const qual = (S, e) => { const x = S.getPropertyValue('--mat').trim(); if (o.ef && S.getPropertyValue('--ef').trim() === '1') return doEfeito(S, x, e); return mats[x] || (x && x !== 'none' ? mats.vida || mats.ouro : null); };
   function desenhar(s, q = 0) {
-    const pai = s.parentElement; if (!pai) return; const S = getComputedStyle(pai), m = qual(S); if (!m) return; const c = s.lastChild; let t = s._t; if (S.textTransform === 'uppercase') t = t.toUpperCase(); const vao = parseFloat(S.letterSpacing) || 0, fam = S.fontFamily, peso = S.fontWeight; s.style.fontSize = ''; let px = parseFloat(S.fontSize); if (!px) return;
+    const pai = s.parentElement; if (!pai) return; const S = getComputedStyle(pai); let m = qual(S, pai); if (!m) return; const c = s.lastChild; let t = s._t; if (S.textTransform === 'uppercase') t = t.toUpperCase(); const vao = parseFloat(S.letterSpacing) || 0, fam = S.fontFamily, peso = S.fontWeight; s.style.fontSize = ''; let px = parseFloat(S.fontSize); if (!px) return;
     const fonte = () => `${S.fontStyle === 'italic' ? 'italic ' : ''}${peso} ${px}px ${fam}`; prova.font = fonte(); let w = prova.measureText(t).width + vao * partes(t).length;
     /* nome comprido: aperta até onde ainda se lê, e só depois corta */
     const caixa = s._so && t.length > 2 && /nowrap|pre/.test(S.whiteSpace) ? pai.clientWidth - (parseFloat(S.paddingLeft) || 0) - (parseFloat(S.paddingRight) || 0) - (pai.querySelector(':scope>.tts')?.offsetWidth || 0) : 0; s.style.width = '';
@@ -161,6 +180,7 @@ export function vestir(raiz, no, tema, o) {
     /* onde cai a linha das letras dentro da caixa do texto */
     const M = prova.measureText('H'), lh = S.lineHeight === 'normal' ? (M.fontBoundingBoxAscent + M.fontBoundingBoxDescent) : parseFloat(S.lineHeight), y = (lh * (s.style.fontSize && /^[\d.]+px$/.test(S.lineHeight) ? 1 : 1) - M.fontBoundingBoxAscent - M.fontBoundingBoxDescent) / 2 + M.fontBoundingBoxAscent; if (c._y !== y) { c._y = y; c._k = ''; }
     const pronta = document.fonts.check(fonte(), t); if (!pronta) { document.fonts.load(fonte(), t).then(() => { c._k = ''; desenhar(s, q); }).catch(() => {}); }
+    if (m.efeito) { const a = vizinha(pai); if (a) m = { ...m, antes: a, chave: m.chave + a }; }
     escrever(c, t, fonte(), px, vao, m, q);
   }
   const serve = e => e.nodeType === 1 && !e.closest(SEM) && !!qual(getComputedStyle(e));
@@ -182,7 +202,7 @@ export function vestir(raiz, no, tema, o) {
   const passar = novo => { o = novo || o; const mudouCor = por(); if (mudouCor) for (const c of no.querySelectorAll('.lt>canvas')) c._k = ''; T.textura?.(no, mats, o); todos(no, false); ver.takeRecords(); if (!ouvindo) { ouvindo = 1; ver.observe(no, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] }); } };
   document.fonts?.ready.then(() => { if (!morto) { for (const c of no.querySelectorAll('.lt>canvas')) c._k = ''; for (const s of no.querySelectorAll('.lt')) desenhar(s); ver.takeRecords(); } });
   /* esculpe as letras mais comuns no tempo livre, para o primeiro nome que chegar não travar o quadro */
-  const adiantar = () => { if (typeof requestIdleCallback !== 'function' || !no.matches('.momento,.chat,.ultimo')) return; const L = [...'aeiosrnmltdcupbghvfjqyzxkwABCDEFGIJLMNOPRSTV0123456789_.'], e = no.querySelector('.nome,.fala>b'); let i = 0; const um = d => { if (morto || !e?.isConnected || i >= L.length) return; const S = getComputedStyle(e), m = qual(S), q = Math.max(8, Math.round(parseFloat(S.fontSize) || 0)); if (!m) return; const f = `${S.fontWeight} ${q}px ${S.fontFamily}`; if (!document.fonts.check(f)) return; while (i < L.length && d.timeRemaining() > 6) sprite(L[i++], f, q, m); requestIdleCallback(um); }; document.fonts?.ready.then(() => requestIdleCallback(um)); };
+  const adiantar = () => { if (typeof requestIdleCallback !== 'function' || !no.matches('.momento,.chat,.ultimo')) return; const L = [...'aeiosrnmltdcupbghvfjqyzxkwABCDEFGIJLMNOPRSTV0123456789_.'], e = no.querySelector('.nome,.fala>b'); let i = 0; const um = d => { if (morto || !e?.isConnected || i >= L.length) return; const S = getComputedStyle(e), m = qual(S), q = Math.max(8, Math.round(parseFloat(S.fontSize) || 0)); if (!m || m.efeito) return; const f = `${S.fontWeight} ${q}px ${S.fontFamily}`; if (!document.fonts.check(f)) return; while (i < L.length && d.timeRemaining() > 6) sprite(L[i++], f, q, m); requestIdleCallback(um); }; document.fonts?.ready.then(() => requestIdleCallback(um)); };
   adiantar();
   return { passar, largar() { morto = true; ver.disconnect(); cancelAnimationFrame(roda); } };
 }

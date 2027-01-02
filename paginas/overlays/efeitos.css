@@ -1,0 +1,8 @@
+/* Efeito da letra escolhido pela pessoa (efeitos.js). --ef: 1 diz em que textos ele vale. Só entra quando há um efeito ligado. */
+.lt{position:relative;display:inline-block;white-space:pre;-webkit-text-fill-color:#0000!important;-webkit-text-stroke:0 #0000!important;text-shadow:none!important}
+.lt>canvas{position:absolute!important;inset:auto;max-width:none;pointer-events:none;z-index:0;-webkit-mask:none!important;mask:none!important}
+.lt::after{-webkit-text-fill-color:#fff}
+.ef :is(.tit,.cha,.perg,.per,.item,.onde,.vs,.rod,.cab>.nome,.recorde,.nome,.qual,.art,.deu,.op>.t,.op>.tx,.vale,.dig,.dois,.val,.pts,.conta,.vezes,.quantos,.tempo,.falta,.moedas,.mais,.pal,.v,.op>em,.nome-m,.val-m,.alvo,.x,.liso,.fala>b,.combo,.combo b,.pal b,.gigante,.titulo,.letras,.grande,.conteudo,.acao){--ef:1}
+.ef-tudo *{--ef:1}
+.ef :is(.inicial,.q,.grau,.fo,.lug,.le,.nv,.pos,.carimbo,.selo,.degrau,.disco,.lu,.lugar,.tts,.pontinhos,.cara,.raia .lug,.medalha),.ef :is(.inicial,.q,.grau,.fo,.lug,.le,.nv,.pos,.carimbo,.selo,.degrau,.disco,.lu,.lugar,.tts,.pontinhos,.cara,.medalha) *{--ef:0}
+.ef :is(.corta,.nome,.tit,.val):has(.lt){overflow:visible!important;text-overflow:clip!important}
