@@ -23,7 +23,7 @@ export default {
   ],
   criar({ o }) {
     const barras = h('span.onda', { ariaHidden: 'true' }, Array.from({ length: BARRAS }, (_, i) => h('i', { style: `--i:${i};--r:${(Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1}` })));
-    return h('div.fala.f-' + o.formato, { hidden: true, style: o.lado === 'row-reverse' ? '--ponta:flex-end' : '' }, h('div.quem', null, barras, h('span.cara')), h('div.dizer.caixa', null, h('b.nome.corta'), h('p.dito')));
+    return h('div.fala.f-' + o.formato + (o.lado === 'row-reverse' ? '.vira' : ''), { hidden: true, style: o.lado === 'row-reverse' ? '--ponta:flex-end' : '' }, h('div.quem', null, barras, h('span.cara')), h('div.dizer.caixa', null, h('b.nome.corta'), h('p.dito')));
   },
   pintar(n, c) {
     const f = n._teste || (serve(c.o, c.estado.fala) ? c.estado.fala : null), chave = f && f.id + f.texto; if (chave === n._k) return; const tinha = n._k; n._k = chave; clearTimeout(n._sai);
@@ -32,6 +32,7 @@ export default {
     n.querySelector('.cara').replaceChildren(foto(f.nome, f.foto), f.imagem ? imagem(f.imagem, 'img.brinde') : ''); n.querySelector('.nome').replaceChildren(...[c.o.selo && selos(f), f.nome].filter(Boolean));
     const limpo = semNome(f), ps = limpo.split(/\s+/).filter(Boolean), antes = String(f.texto || '').replace(/\s+/g, '').length - ps.join('').length, /* o "Fulano disse" não aparece, mas a voz gasta tempo nele */ letras = ps.join('').length + Math.max(0, antes) || 1, passou = Math.max(0, (Date.now() - f.inicio) / 1e3); let ja = Math.max(0, antes); // cada palavra acende na sua vez; uma longa segura mais a voz
     const d = n.querySelector('.dito'); d.style.setProperty('--n', Math.min(1, Math.max(.52, Math.sqrt(78 / Math.max(78, ps.join(' ').length))))); d.replaceChildren(...ps.flatMap(p => { const w = h('span' + (c.o.acende ? '.w' : ''), { style: `animation-delay:${(ja / letras * f.dura * .94 - passou).toFixed(2)}s` }, p); ja += p.length; return [w, ' ']; }));
+    /* frase comprida com letra grande: diminui até caber inteira */ const D = d.parentElement, S = getComputedStyle(D), borda = parseFloat(S.paddingTop) + parseFloat(S.paddingBottom) + 3; for (let k = parseFloat(d.style.getPropertyValue('--n')) || 1; k > .36 && D.firstChild.offsetHeight + d.offsetHeight + borda > D.clientHeight;) d.style.setProperty('--n', k -= .05);
   },
   /* com a voz: q = { i, dura (s), texto (como a voz leu) } */
   testar(n, c, q) {
