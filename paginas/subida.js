@@ -15,11 +15,14 @@ const vestir = async (tipo, nivel, endereco) => {
   return { peca, nivel, noite: mistura(cor, '#10001f', .84), cor, cor2, som, luz, ouro, numero: nivel ? await numero3d(nivel, tipo === 'nivel' && ouro ? { som, topo: '#fffbe0', meio: '#ffd24d', lado: '#9a4a00' } : { som, topo: '#ffffff', meio: mistura(cor, '#ffffff', .86), lado: mistura(cor, som, .25) }) : null };
 };
 /* e: { tipo, antes, nivel, selo, selo_antes }. Sem nível de antes, a pessoa acabou de entrar: o coração de antes é de vidro, sem cor */
+/* a última fica guardada: a foto da lista é tirada num relógio parado, sem tempo de carregar o desenho 3D */
+let ultima; const nova = (e, q) => ({ tipo: e.tipo, ...q, dura: FIM[q.grande ? 1 : 0], t: -ESPERA, bateu: 0, giro: e.tipo === 'clube' ? 0 : .3, voa: [], rastro: [], brilhos: [] });
 export async function prepararSubida(e) {
+  const k = [e.tipo, e.antes, e.nivel, e.selo, e.selo_antes].join('|'); if (ultima?.k === k) return nova(e, ultima.q);
   await document.fonts?.load?.('800 200px Onest').catch?.(() => {}); const novo = await vestir(e.tipo, e.nivel, e.selo), velho = novo && await vestir(e.tipo, e.antes, e.selo_antes || (faixa(e.antes) === faixa(e.nivel) ? e.selo : '')); if (!novo || !velho) return null;
   /* as luzes são pintadas antes de começar, uma por vez, para o primeiro quadro não engasgar */
   const clube = e.tipo === 'clube', grande = e.antes > 0 && faixa(e.antes) !== faixa(e.nivel); for (const f of [() => facho(velho.cor, clube ? velho.luz : velho.cor2), () => facho(novo.cor, clube ? novo.luz : novo.cor2), () => [velho, novo].map(v => veu(v.noite)), ...(clube ? [velho.cor] : []).map(c => () => onda(c)), ...corOndas(novo, grande).map(c => () => (clube ? onda : aro)(c)), ...(clube ? [] : [prisma])]) { f(); await new Promise(r => setTimeout(r)); }
-  return { tipo: e.tipo, velho, novo, grande, dura: FIM[grande ? 1 : 0], t: -ESPERA, bateu: 0, giro: e.tipo === 'clube' ? 0 : .3, voa: [], rastro: [], brilhos: [] };
+  ultima = { k, q: { velho, novo, grande } }; return nova(e, ultima.q);
 }
 
 /* ---------- luzes prontas, pintadas uma vez por cor ---------- */

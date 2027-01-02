@@ -11,6 +11,7 @@ import * as Som from '../som-cena.js';
    "Coração do clube" fica na tela, com as fotos dos fãs em órbita. */
 const M = 150, T = { subiu: [760, 640], faixa: [760, 300], membros: [780, 240], coracao: [640, 640] }, CENA = o => o.formato !== 'membros' && o.formato !== 'coracao';
 const PALCO = { subiu: [380, 236, 150], faixa: [634, 148, 82] }, LUGAR = { subiu: [380, 246, 128], faixa: [634, 148, 80] }, BATE = [.55, .95, 1.3], CHEIO = 1.6, NASCE = 2.3, FIM = [6.6, 8], VOLTAS = 5;
+const provado = m => (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8; /* o nível a que a amostra sobe */
 export default {
   enxuto: true, novo: { caixa_t: false, visual: 'selo', doador: true }, /* quem já usava continua com o coração */
   nome: 'Clube de fãs', grupo: 'Rankings', tamanho: ({ o }) => T[o.formato] || T.subiu, usa: ['clube', 'toca'], resumo: 'O coração enche, rodopia e muda quando um fã sobe de nível, ou fica na tela com as fotos de todos em volta.',
@@ -53,8 +54,11 @@ export default {
     trocarFoto(n, '.cara', e); txt(n, '.nome', e.nome); txt(n, '.dito', e.entrou ? o.entrou : o.frase); txt(n, '.grau', e.entrou ? 'Novo fã' : `Nível ${e.nivel - 1}`); n.style.setProperty('--grau', DEGRAUS[e.entrou ? 0 : degrau(e.nivel - 1)][1]); n.hidden = false; n.classList.remove('sai', 'abre'); n.offsetWidth; n.classList.add('abre'); this.som(c, S => S.subida(NASCE, grande ? 5 : 3)); n._t.p = []; n._t.rodar();
   },
   /* com o selo do TikTok: a linha de baixo da placa mostra o selo como ele aparece no chat. É dele que o selo grande salta, e é para ele que volta */
+  pedido: e => { const tipo = e.tipo === 'doador' ? 'nivel' : 'clube'; return { tipo, antes: e.entrou ? 0 : e.antes || e.nivel - 1, nivel: e.nivel, selo: e.selos?.find(s => s.tipo === tipo)?.imagem, selo_antes: e.selo_antes }; },
+  /* antes da foto parada: carrega o desenho da amostra que o testar(0, { vez: 0 }) vai pedir */
+  async aquecer({ o, estado }) { const m = estado.clube?.membros?.[0]; if (CENA(o) && o.visual === 'selo' && m) await prepararSubida(this.pedido({ tipo: 'clube', ...m, nivel: provado(m) })).catch(() => null); },
   async comSelo(n, c, e) {
-    const { o } = c, doador = e.tipo === 'doador', tipo = doador ? 'nivel' : 'clube', selo = e.selos?.find(s => s.tipo === tipo), antes = e.entrou ? 0 : e.antes || e.nivel - 1, meu = n._e = { espera: 1 }, cena = await prepararSubida({ tipo, antes, nivel: e.nivel, selo: selo?.imagem, selo_antes: e.selo_antes }).catch(() => null);
+    const { o } = c, doador = e.tipo === 'doador', tipo = doador ? 'nivel' : 'clube', selo = e.selos?.find(s => s.tipo === tipo), antes = e.entrou ? 0 : e.antes || e.nivel - 1, meu = n._e = { espera: 1 }, cena = await prepararSubida(this.pedido(e)).catch(() => null);
     if (n._e !== meu || n._t.fim) return; if (!cena) return this.proximo(n, c); const frase = doador ? o.frase_doador : e.entrou ? o.entrou : o.frase, dela = { tipo, nivel: e.nivel, ...selo }, linha = (nivel, imagem) => n.querySelector('.dito').replaceChildren(...[nivel && selos({ selos: [{ ...dela, nivel, imagem: imagem || dela.imagem, ...(doador && { texto: String(nivel) }) }] }), h('span.corta', null, frase)].filter(Boolean));
     n._e = { c, cena, lugar: PALCO[o.formato] || PALCO.subiu, troca: () => { linha(e.nivel); pulo(n.querySelector('.dito .tt'), 1.25, 420); } }; trocarFoto(n, '.cara', e); txt(n, '.nome', e.nome); linha(antes, e.selo_antes); n.style.setProperty('--grau', cena.novo.cor); n.hidden = false; n.classList.add('com-selo'); n.classList.remove('sai', 'abre', 'fora'); n.offsetWidth; n.classList.add('abre'); this.som(c, S => S.subida(ATE[tipo], cena.grande ? 5 : 3)); n._t.p = []; n._t.rodar();
   },
@@ -89,6 +93,6 @@ export default {
     t.brilho(x, y, r * 1.9, cor, (.42 + vivo * 1.6) * calma); pinta(false); desenharCoracao(g, x, y + Math.sin(u * 1.9) * 4 * vai(u, .8, 1.6), r * S, e.nivel, { giro, t: u, aneis: vai(u, .3, 1) * vai(sai, 1, .4), al: Math.min(1, calma * 3) }); pinta(true); return true;
   },
   segundo(n, c) { if (c.o.formato !== 'membros' || ++n._s < c.o.troca) return; n._s = 0; n._i++; this.pintar(n, c); },
-  testar(n, c, i, s) { const r = k => s?.vez != null ? s.vez % k : Math.random() * k | 0, l = c.estado.clube?.membros || [], m = l[r(l.length || 1)] || { nome: 'Luma' }; n._fila.length = 0; n._e = null; if (i === 3) { const nivel = [8, 19, 27, 29, 33, 39][r(6)]; return this.evento(n, c, { tipo: 'doador', prova: 1, nome: m.nome, foto: m.foto, antes: nivel, doador: nivel + 1 }); } this.evento(n, c, { tipo: 'clube', ...m, clube: i === 1 ? 1 : i === 2 ? [11, 21, 31, 41][r(4)] : (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8, entrou: i === 1 }); if (n._fila.length) this.proximo(n, c); },
+  testar(n, c, i, s) { const r = k => s?.vez != null ? s.vez % k : Math.random() * k | 0, l = c.estado.clube?.membros || [], m = l[r(l.length || 1)] || { nome: 'Luma' }; n._fila.length = 0; n._e = null; if (i === 3) { const nivel = [8, 19, 27, 29, 33, 39][r(6)]; return this.evento(n, c, { tipo: 'doador', prova: 1, nome: m.nome, foto: m.foto, antes: nivel, doador: nivel + 1 }); } this.evento(n, c, { tipo: 'clube', ...m, clube: i === 1 ? 1 : i === 2 ? [11, 21, 31, 41][r(4)] : provado(m), entrou: i === 1 }); if (n._fila.length) this.proximo(n, c); },
   largar(n) { clearTimeout(n._x); clearInterval(n._iv); clearInterval(n._rapido); n._t.largar(); },
 };

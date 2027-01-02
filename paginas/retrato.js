@@ -60,7 +60,7 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
   const oficina = h('div', { 'aria-hidden': 'true', inert: true, style: 'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;pointer-events:none' });
   async function fazer(o, chave) {
     const c = await abrirArmario(), onde = c && await endereco(chave), velha = onde && await c.match(onde).catch(() => null); if (velha) return velha.headers.get('x-vazio') ? null : velha.blob();
-    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await maoParada(); await folga();
+    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await mod.aquecer?.({ o: { ...padroes(mod, o.estilo), ...o.opcoes }, estado }); await maoParada(); await folga();
     oficina.isConnected || document.body.append(oficina); let peca, b;
     try {
       await adiantar(() => peca ? [peca.el.shadowRoot] : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
