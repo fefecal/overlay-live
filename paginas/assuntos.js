@@ -16,7 +16,7 @@ export const PAGINAS = {
   metas: ['Metas', 'O que cresce durante a live, com festa ao bater.', [['', '', 'metas']]],
   chat: ['Chat', 'O que o chat pode pedir, e como ele aparece na tela.', [['comandos', 'Comandos', 'comandos'], ['na-tela', 'Na tela', 'chat-na-tela']]],
   rankings: ['Ranking e pontos', 'Quem mais participa e o que ganha com isso.', [['ranking', 'Ranking', 'rankings'], ['clube', 'Clube e selos', 'clube'], ['pontos', 'Pontos e níveis', 'pontos']]],
-  dinamicas: ['Dinâmicas e jogos', 'O que você abre no meio da live.', [['roleta', 'Roleta', 'roleta'], ['batalhas', 'Batalha', 'batalha'], ['enquetes', 'Enquete', 'enquete'], ['leilao', 'Leilão e especiais', 'especiais'], ['maratona', 'Maratona', 'maratona'], ['jogos', 'Jogos do chat', 'jogos'], ['minecraft', 'Minecraft', 'minecraft']]],
+  dinamicas: ['Dinâmicas e jogos', 'O que você abre no meio da live.', [['roleta', 'Roleta', 'roleta'], ['batalhas', 'Batalha', 'batalha'], ['enquetes', 'Enquete', 'enquete'], ['leilao', 'Leilão e especiais', 'especiais'], ['salvar', 'Reset ou Salvar', 'salvar'], ['maratona', 'Maratona', 'maratona'], ['jogos', 'Jogos do chat', 'jogos'], ['minecraft', 'Minecraft', 'minecraft']]],
   sons: ['Sons', 'Os sons que você toca na hora ou põe em um presente.', [['', '', 'sons']]],
   voz: ['Voz do chat', 'Lê os comentários e agradece os presentes.', [['', '', 'voz']]],
   musica: ['Música', 'O chat pede, você aprova e a música toca.', [['', '', 'musica']]],

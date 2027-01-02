@@ -11,6 +11,7 @@ import { ASSUNTO, GRUPOS } from './assuntos.js';
 import { Arquivos, Contadores, Dinamicas, Exemplo, Metas, NoObs, Voz } from './fonte.js';
 import { testesNoObs } from './ligacao.js';
 import { fundo as fundoDe } from './minha-tela.js';
+import { configReset, DO_RESET } from './dinamicas-nova.js';
 import { abre, adicionar, avisar, beirada, botao, calmo, chave, colher, contaAlgo, copiarLink, escolhePresente, faixa, fecharSolta, fichas, flutua, formas, foto, fundos, ic, ir, linha, marca, meus, mod, nomeVisual, painel, palco, paginas, passo, poe, salvar, sel, soIcone, tamanhoTxt, tonsDe, valores, vestir, visualDe, visuaisDe, zerarDe } from './kit.js';
 
 /* os assuntos da janela, sempre nesta ordem e com estes nomes, em qualquer overlay. A frase diz o que tem dentro */
@@ -135,7 +136,7 @@ function miolo(o, novo, fecha) {
   function montar() {
     const val = valores(o); m.acertar?.(val, o.opcoes); const metal = estaAparte(m, o), todasDele = opcoesDe(m), fixo = !!m.neutro?.(val), rv = RODIZIO(m), pd = padroes(m, o.estilo); if (tiras.parentNode) tiras.parentNode.hidden = fixo || rv && !val.igual;
     const vale = y => !(y.sem && val[y.sem]) && !(y.com && !val[y.com]) && (!y.se || y.se(val)), quais = () => todasDele.filter(vale).map(y => y.id).join(), eram = quais();
-    const todas = todasDele.filter(y => !y.oculta && vale(y) && !(rv && y.g === 'Brilho') && !(fixo && !m.opcoes.includes(y) && y.id !== 'porte' && y.g !== 'Recorte') && !(metal && !m.opcoes.includes(y) && y.g !== 'Brilho' && y.g !== 'Recorte' && y.id !== 'porte' && !m.aparte.usa?.(val, y.id))), dep = m.opcoes?.some(y => y.se || y.com || y.sem);
+    const todas = todasDele.filter(y => !y.oculta && vale(y) && !(o.tipo === 'salvar' && DO_RESET.includes(y.id)) && !(rv && y.g === 'Brilho') && !(fixo && !m.opcoes.includes(y) && y.id !== 'porte' && y.g !== 'Recorte') && !(metal && !m.opcoes.includes(y) && y.g !== 'Brilho' && y.g !== 'Recorte' && y.id !== 'porte' && !m.aparte.usa?.(val, y.id))), dep = m.opcoes?.some(y => y.se || y.com || y.sem);
     const por = (y, z) => { poe(o, y.id, z); val[y.id] = z; mexeu(); provas(); clearTimeout(depois); if (y.tipo === 'faixa' || y.tipo === 'cor') { const solto = () => { if (secoes.querySelector('input:active')) { depois = setTimeout(solto, 300); return; } if (quais() !== eram) montar(); }; depois = setTimeout(solto, 350); } else if (y.id === 'ef' || y.tipo === 'meta' || quais() !== eram || (dep && y.id !== 'letra' && !y.id.startsWith('ef_') && ['escolha', 'liga'].includes(y.tipo))) montar(); };
     const faz = y => { const f = fotos[y.id]; if (f) { marca(f.el.querySelector('.fm-g'), b => b.dataset.k === val[y.id]); return f.el; } const el = campo(y, val[y.id], z => por(y, z), o, val); if (el.querySelector('.fm-g')) fotos[y.id] = { el }; return el; }, sai = [], solta = e => sai.push(e);
     if (metal) solta(sec('Cor do ' + m.aparte.nome, cartao(h('div.ed-b', null, tonsDe(o, () => { mexeu(); montar(); })))));
@@ -162,7 +163,7 @@ function miolo(o, novo, fecha) {
     }
     if (ABC) pastas.append(abre('refazer', 'Recomeçar do zero', o.teclas?.zerar ? 'com tecla' : '', zerarDe(o), { aberta: !!abertas.Zerar, ao: s => { abertas.Zerar = s; } }));
     if (soltas.length) solta(cartao(soltas)); if (pastas.childElementCount) solta(pastas);
-    if (o.tipo === 'salvar') solta(cartao(linha('presentes', 'Os presentes, o tempo e as regras', botao('Abrir', 'editar', () => ir('dinamicas/salvar'), '.peq'), { valor: 'Valem para todos os overlays de Reset ou Salvar' })));
+    if (o.tipo === 'salvar') sai.unshift(h('section.ed-s', null, configReset({ valor: k => k in valores(o) ? valores(o)[k] : undefined, troca: (k, v) => { poe(o, k, v); mexeu(); } }), h('p.dica', null, 'Os presentes e a contagem valem para todos os overlays de Reset ou Salvar.')));
     solta(h('div.pt-a', null, botao('Voltar ao original', 'desfazer', () => { const era = structuredClone([o.estilo, o.opcoes]); o.opcoes = {}; if (metal) { o.estilo = era[0]; vestir(o, 'metal'); } trocou(); avisar('Voltou ao original do visual.', () => { [o.estilo, o.opcoes] = era; trocou(); }); }, '.peq.fraco')));
     const em = secoes.contains(document.activeElement) && document.activeElement, chama = e => e.getAttribute('aria-label') || e.textContent, era = em && chama(em); secoes.replaceChildren(...sai); if (era) [...secoes.querySelectorAll(em.tagName)].find(e => chama(e) === era)?.focus({ preventScroll: true }); requestAnimationFrame(provas);
   }

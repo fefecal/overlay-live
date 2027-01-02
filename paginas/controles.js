@@ -2,7 +2,7 @@
    Cada um diz se está no ar, o que dá para começar e o que dá para fazer enquanto roda. Regras e preços ficam na página de cada coisa. */
 import { h, num, relogio } from './peca.js';
 import { Dinamicas as D } from './fonte.js';
-import { JOGOS } from './jogos.js';
+import { JOGOS } from './jogos-nova.js';
 import { restaBatalha } from './jogada.js';
 import { avisar, fecharSolta, flutua, ic, ir, painel } from './kit.js';
 import { rascunhoDe } from './minha-tela.js';

@@ -11,6 +11,8 @@ import * as MT from './minha-tela.js';
 import * as AL from './alertas-nova.js';
 import * as AV from './aovivo-nova.js';
 import * as CH from './chat-nova.js';
+import * as DN from './dinamicas-nova.js';
+import * as JG from './jogos-nova.js';
 import * as PU from './publico-nova.js';
 import * as MTS from './metas-nova.js';
 import { comMenu } from './menu.js';
@@ -209,9 +211,9 @@ Acoes.aoMexer?.(({ overlay, fazer, volta }) => { const o = meus.find(x => x.id =
 const alertaDeMentira = () => { const a = amostra('presente'); vez++; return { ...a, estilo: a.estilo, texto: `mandou ${nomePresente(a.presente)}`, fim: Date.now() + 5200 }; };
 const copiarTudo = () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]);
 const K7 = { TIPOS, palco, conexao: CX, copiarTudo, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
-const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), VM = criarVoicemodTela(K7, PG), RES = criarResumo(K7, PG), JG = PG.jogos;
+const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), VM = criarVoicemodTela(K7, PG), RES = criarResumo(K7, PG);
 ligarKit(K7, PG);
-const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: PG.maratona, roleta: PG.roleta, batalha: PG.batalha, enquete: PG.enquete, especiais: PG.especiais, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.pagina, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.pagina, minecraft: JG.minecraft };
+const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: () => PG.sons(sons()), voz: PG.voz, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: PG.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.pagina, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
 const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS: MENU, lado: () => ML.pintarMenu(), trocarPrevias: () => { marcarAnda(); vivas.forEach(v => v.vestirModo?.()); }, previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa', { lista: true }),
   /* baixo desempenho das cenas em 3D: vale para todos os palcos de alerta */
   peso: { cenas: Object.entries(CENAS).filter(([, c]) => c.prepara).map(([id, c]) => [id, c.nome]),
