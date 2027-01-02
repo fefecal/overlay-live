@@ -968,7 +968,7 @@ impl Motor {
         }
         self.sujar(Parte::Numeros);
         self.conferir_meta(TipoMeta::Moedas);
-        let pontos = moedas as i64 * i64::from(self.config.pontos.por_moeda);
+        let pontos = (moedas as f64 * self.config.pontos.por_moeda.max(0.0)).round() as i64;
         self.ganhar(e, pontos, "Presente", agora);
         self.musica_presente(e);
     }

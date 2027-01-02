@@ -2207,7 +2207,8 @@ pub struct Pontos {
     pub ligado: bool,
     /// Como a pessoa chama os pontos dela.
     pub nome: String,
-    pub por_moeda: u32,
+    /// A página aceita meio ponto.
+    pub por_moeda: f64,
     pub por_10_curtidas: u32,
     pub seguir: u32,
     pub compartilhar: u32,
@@ -2235,7 +2236,7 @@ impl Default for Pontos {
         Self {
             ligado: false,
             nome: "pontos".into(),
-            por_moeda: 1,
+            por_moeda: 1.0,
             por_10_curtidas: 1,
             seguir: 20,
             compartilhar: 10,

@@ -1519,6 +1519,17 @@ fn diz(m: &mut Motor, quem: &str, texto: &str, hora: u64) -> Vec<String> {
     respostas(m)
 }
 
+/// A página aceita meio ponto por moeda, e o resto de Pontos continua gravando com ele.
+#[test]
+fn meio_ponto_por_moeda() {
+    let mut m = comunidade();
+    let pontos = json!({"ligado": true, "por_moeda": 0.5, "seguir": 21, "presenca": 0, "por_minuto": 0});
+    m.config.trocar("pontos", pontos).unwrap();
+    assert_eq!(m.config.pontos.seguir, 21);
+    m.evento(presente("a", "Rose", 30, 1, true), 1_000);
+    assert!(diz(&mut m, "ana", "!pontos", 1).iter().any(|t| t.contains("15")));
+}
+
 #[test]
 fn pontos_sobem_de_nivel_e_gastar_nao_desce() {
     let mut m = comunidade();
