@@ -2,7 +2,7 @@
    durante, o chat, quem falta agradecer, os presentes e os botões que se usa jogando. A conta e o tempo no ar ficam só na faixa do alto. */
 import { h, num, nomePresente } from './peca.js';
 import { Cenas, Conexao, Contadores, Dinamicas as D, Live, LivePix, Lives, Mesa, NoObs, Obs, Vivo, Voz, link } from './fonte.js';
-import { avisar, botao, calmo, chave, comMais, comSelos, duplo, enquanto, escutando, fecharSolta, fichas, flutua, ic, ir, painel, paginas, parte, roda, rosto, soIcone, titulo, troca, aoMudar } from './kit.js';
+import { avisar, botao, calmo, chave, comMais, comSelos, duplo, enquanto, escutando, fecharSolta, figuraDoPresente, fichas, flutua, ic, ir, painel, paginas, parte, roda, rosto, soIcone, titulo, troca, aoMudar } from './kit.js';
 import { SOLTAVEIS, PARTES, noAr, escolhas, semNada } from './controles.js';
 import { imagemDoBotao, mesaPronta } from './mesa.js';
 import { lerUsuario } from './conexao.js';
@@ -46,7 +46,7 @@ function durante() {
   const coluna2 = (nome, icone, ...dir) => { const t = h('h2', null, nome), l = h('ul'), c = h('small.quantos'), mais = botao('Ver os novos', 'seta', () => { l.scrollTop = 0; mais.hidden = true; }, '.av2-nv'); mais.hidden = true; l.addEventListener('scroll', () => { if (l.scrollTop < 20) mais.hidden = true; }, { passive: true }); return { t, l, c, mais, ids: new Map(), el: h('section.cartao.av2-col', { 'aria-label': nome }, h('header', null, ic(icone), t, c, h('span', null, ...dir)), l, mais) }; };
   const falta = coluna2('Falta agradecer', 'coracao'), chat = coluna2('Chat', 'comentario');
   const qualPar = troca('Presentes, quem chegou ou tudo', [['presentes', 'Presentes'], ['gente', 'Chegaram'], ['tudo', 'Tudo']], par, v => { par = v; porPar(true); }), mimos = coluna2('Presentes', 'presentes', qualPar); mimos.el.classList.add('com-par');
-  const mimo = e => h('span.x-g', null, e.imagem ? h('img', { src: e.imagem, alt: '' }) : ic('presentes')), vezes = e => e.quantidade > 1 && e.presente !== 'Assinatura' ? num(e.quantidade) + '× ' : '';
+  const mimo = e => h('span.x-g', null, e.presente ? figuraDoPresente({ nome: e.presente, moedas: e.moedas, imagem: e.imagem }) : ic('presentes')), vezes = e => e.quantidade > 1 && e.presente !== 'Assinatura' ? num(e.quantidade) + '× ' : '';
   const LINHA = {
     chat: e => [rosto(e), h('p', null, comSelos(e), e.texto)],
     presentes: e => e.tipo === 'pix' ? [h('span.x-g', null, h('img', { src: e.imagem || 'pix.svg', alt: '' })), h('p', null, h('b', null, e.nome), e.presente === 'Assinatura' ? 'assinou pelo LivePix' : e.texto ? `Pix: ${e.texto}` : 'mandou um Pix'), h('em', null, e.valor || '')] : [mimo(e), h('p', null, comSelos(e), vezes(e) + nomePresente(e.presente)), h('em', null, num(e.moedas))],

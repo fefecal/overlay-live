@@ -6,6 +6,7 @@ import { calcular } from './metas.js';
 import { MENU, enderecoDe, lerEndereco, esconderDeAntes } from './assuntos.js';
 import { criarMoldura } from './moldura.js';
 import { ligarKit, mudou } from './kit.js';
+import { reservaDe } from './reserva.js';
 import { abrirConfigurar, campo, donoDe, fecharConfigurar } from './configurar.js';
 import * as MT from './minha-tela.js';
 import * as AL from './alertas-nova.js';
@@ -223,6 +224,8 @@ const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjus
     previa(q) { const el = h('div.cena.cf-lado.c-' + ajustes.fundo), sup = h('div.suporte'), peca = montar({ id: 'cf-' + q, tipo: 'momento', estilo: 'estadio', opcoes: { ...meus.find(o => o.tipo === 'momento')?.opcoes, peso: q, cheia: true, quais: 'tudo', cena: 'auto' } }, MOD.momento, Exemplo.estado, Exemplo.conversa); sup.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:0 0'; sup.append(peca.el); el.append(h('div.cf-dentro', null, sup));
       const cabe = new ResizeObserver(() => { sup.style.transform = `scale(${el.clientWidth / 1080})`; }); cabe.observe(el); addEventListener('hashchange', () => { cabe.disconnect(); peca.tirar(); }, { once: true }); return { el, peca }; },
     tocar(par, quais, cena) { const p = Exemplo.PRESENTES.find(x => x.nome === 'Lion') || Exemplo.PRESENTES[0]; for (const i of quais) par[i].peca.receber({ t: 'alerta', v: { ...Exemplo.PESSOAS[0], id: 'cf' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade: 1, moedas: p.moedas, nivel: 5, estilo: cena, som: 'nenhum', volume: 0, texto: 'mandou ' + nomePresente(p.nome), opcoes: {}, teste: true, fim: Date.now() + 8000 } }); } } });
+/* figura de presente que o TikTok não entregou: entra o desenho do app no lugar dela, em qualquer página */
+document.addEventListener('error', e => { const i = e.target; if (i?.tagName !== 'IMG' || i._foi) return; const r = reservaDe(i.getAttribute('src')); if (r) { i._foi = true; i.src = r; } }, true);
 let rolagem = {};
 /* imagem de rolagem que nunca chegou a carregar segura na memória a tela inteira de onde saiu: quem sai sem carregar perde o endereço */
 const orfas = new Set(), preguicosas = no => no.nodeType === 1 ? [...(no.matches('img[loading=lazy]') ? [no] : no.querySelectorAll('img[loading=lazy]'))].filter(i => !i.complete) : [];

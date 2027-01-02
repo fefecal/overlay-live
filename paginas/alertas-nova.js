@@ -11,7 +11,7 @@ import { enviar, Exemplo, Marcos, PresentesMeus, Vivo } from './fonte.js';
 import { comMenu } from './menu.js';
 import { testesNoObs } from './ligacao.js';
 import { tambemFaz } from './passos.js';
-import { h, num, nomePresente, abre, avisar, botao, chave, comMais, duplo, escolheSom, escutando, faixa, fecharSolta, fichas, flutua, frase, ic, info, linha, lista, mimo, numero, ondeAparece, paginas, parte, passo, roda, sel, semAcento, situacao, soIcone, volumeGeral } from './kit.js';
+import { h, num, nomePresente, abre, avisar, botao, chave, comMais, duplo, escolheSom, escutando, faixa, fecharSolta, figuraDoPresente, fichas, flutua, frase, ic, info, linha, lista, mimo, numero, ondeAparece, paginas, parte, passo, roda, sel, semAcento, situacao, soIcone, volumeGeral } from './kit.js';
 
 const fotoDe = c => window.CENAS_FOTOS?.[c] || `cenas/${c}.webp`, foto = (c, cls = '.al-f') => h('img' + cls, { src: fotoDe(c), alt: '', loading: 'lazy' }), nomeCena = c => CENAS[c]?.nome || c, curtoN = n => n >= 1e4 && n % 1000 === 0 ? n / 1e3 + ' mil' : num(n);
 const cfg = () => paginas().cfg(), salvar = () => paginas().salvarAlertas(), moedas = n => `${num(n)} ${n === 1 ? 'moeda' : 'moedas'}`, TODAS = Object.entries(CENAS);
@@ -87,7 +87,7 @@ function combinados(itens, depois) {
 }
 /* a figura do presente com o movimento e os efeitos dela: vale onde ela aparece nos overlays */
 export function animarFigura(p, depois) {
-  const PG = paginas(), { mimos } = PG, x = () => mimos[p.imagem] || { a: '', fx: [], c: '', v: 1 }, caixa = h('div.fi-p'), dentro = caixa.attachShadow?.({ mode: 'open' }) || caixa, olho = vigiar(dentro, () => mimos); dentro.append(h('style', null, ':host{display:grid;place-items:center;position:relative}img{width:96px;height:96px;object-fit:contain}'), h('img', { src: p.imagem, alt: nomePresente(p.nome) }));
+  const PG = paginas(), { mimos } = PG, x = () => mimos[p.imagem] || { a: '', fx: [], c: '', v: 1 }, caixa = h('div.fi-p'), dentro = caixa.attachShadow?.({ mode: 'open' }) || caixa, olho = vigiar(dentro, () => mimos); dentro.append(h('style', null, ':host{display:grid;place-items:center;position:relative}img{width:96px;height:96px;object-fit:contain}'), figuraDoPresente(p));
   const el = h('div.fi'), mudar = n => { const q = { ...x(), ...n }; tem(q) ? mimos[p.imagem] = q : delete mimos[p.imagem]; PG.guardarMimos(); olho.passar(); volta.disabled = todos.disabled = false; depois?.(); };
   const volta = botao('Deixar parada', 'desfazer', () => { const antes = mimos[p.imagem]; delete mimos[p.imagem]; PG.guardarMimos(); olho.passar(); montar(); depois?.(); avisar('A figura ficou parada.', () => { mimos[p.imagem] = antes; PG.guardarMimos(); olho.passar(); montar(); depois?.(); }); }, '.peq.fraco');
   const todos = botao('Usar em todos os presentes', 'presentes', () => { const e = structuredClone(x()), alvos = PG.listaDePresentes().filter(g => g.imagem && g.imagem !== p.imagem), antes = { ...mimos }, outros = alvos.filter(g => tem(mimos[g.imagem])).length; for (const g of alvos) tem(e) ? mimos[g.imagem] = structuredClone(e) : delete mimos[g.imagem]; PG.guardarMimos(); depois?.(); avisar(`Todos os presentes ficaram ${tem(e) ? 'com este movimento' : 'parados'}${outros ? `, também os ${num(outros)} que tinham o seu` : ''}.`, () => { for (const k in mimos) delete mimos[k]; Object.assign(mimos, antes); PG.guardarMimos(); depois?.(); }); }, '.peq');

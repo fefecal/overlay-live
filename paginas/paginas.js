@@ -18,6 +18,7 @@ import { rolo, contarMesas, colunaMesas, nomeMesa } from './rolo.js';
 import { ANIMACOES, EFEITOS, tem, vigiar } from './mimo-anim.js';
 import { Lives, Marcos } from './fonte.js';
 import { pixDeTeste, criarLivePixTela } from './livepix.js';
+import { figuraDoPresente } from './kit.js';
 import { testesNoObs } from './ligacao.js';
 import { abrirSite, enviar, NoObs, Exemplo, ler, guardar, catalogo, presentes, tocar, nomeVm, Voicemod, Vivo, pararSom, meusSons, carregarMeusSons, enviarSom, mudarSom, apagarSom, Voz } from './fonte.js';
 /* Alertas, Presentes, Sons e o simulador. k traz os ajudantes do painel.js. */
@@ -28,7 +29,7 @@ export function criarPaginas(k) {
   const salvar = () => { guardar('alertas', cfg); Exemplo.configurar(cfg); }, achar = n => lista.find(p => p.nome === n) || { nome: n, moedas: 0 }, seg = n => String(n).replace('.', ',') + ' s';
   const pronto = Promise.all([presentes().then(l => { lista = l; }), catalogo().then(l => { sonsApp = l; }), carregarMeusSons()]);
   const nomeSom = id => String(id).startsWith('vm:') ? nomeVm(id) || 'Som do Voicemod' : id === 'cena' ? 'Som da animação' : id === 'nenhum' ? 'Sem som' : [...meusSons, ...sonsApp].find(s => s.id === id)?.nome || 'Som apagado';
-  const desenho = (p, cls = 'pimg') => p.imagem ? h('img.' + cls, { src: p.imagem, alt: '', loading: 'lazy' }) : h('span.' + cls + '.semimg', null, ic('presentes'));
+  const desenho = (p, cls = 'pimg') => figuraDoPresente(p, '.' + cls);
 
   /* ---------- Palco de prova: o overlay de verdade, com som ---------- */
   let soAqui = false; const calado = f => () => { soAqui = true; try { f(); } finally { soAqui = false; } }, dosAlertas = () => meus().filter(o => ['alerta', 'momento'].includes(o.tipo)).map(o => o.id);

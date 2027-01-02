@@ -2,6 +2,8 @@
    No app, as prévias continuam usando isto; só "Na live" e os overlays do OBS recebem o motor de verdade. */
 import { preparo } from './placa.js';
 import MIMOS from './mimos.js';
+import { conhecer, reservaDe } from './reserva.js';
+import { figuras } from './figura.js';
 import { completar, regra, marcoAtravessado } from './regras.js';
 import { nivel } from './emocao.js';
 import { calcular, feita } from './metas.js';
@@ -18,6 +20,7 @@ const MAIS = { // próprios, só para o exemplo
 const desenho = id => MAIS[id] ? svg(MAIS[id].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')) : window.Arte ? svg(window.Arte.presente(id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('<svg ', '<svg width="240" height="240" ').replace(/>/, '>' + (window.Arte.DEFS.match(/<defs>[\s\S]*<\/defs>/)?.[0] || ''))) : '';
 export { desenho }; // nossos desenhos, para quem preferir ou quando a imagem não vem
 export const CATALOGO = MIMOS.map(({ nome, moedas, img }) => ({ id: nome, nome, moedas, imagem: img })); // no app: GET /api/presentes
+conhecer(CATALOGO); figuras.reserva = reservaDe;
 export const PRESENTES = ['Rose', 'Finger Heart', 'Doughnut', 'Confetti', 'Galaxy', 'Lion'].map(n => CATALOGO.find(x => x.nome === n));
 const FALAS = ['boa, essa foi no limite', 'primeira vez aqui, já segui', 'qual o nome da música?', 'manda salve pra Recife', 'essa skin é nova?', 'vai de novo, agora passa', 'GG demais', 'o som tá ótimo hoje', 'roda a roleta aí', 'cheguei atrasada, perdi o quê?', 'joga com inscrito?', 'essa fase é difícil mesmo'];
 const R = Math.random, um = l => l[R() * l.length | 0], agora = Date.now(); let id = 1;

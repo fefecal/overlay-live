@@ -3,6 +3,7 @@
    O overlay é montado uma vez, fora da vista, fotografado e desmontado; depois só a imagem fica. Enquanto ela não chega, um cartão diz o que é.
    A imagem vale até mudar o visual ou alguma opção, e fica guardada para a próxima vez que o app abrir. */
 import { h, montar, medidaDe, CORTES, padroes, temaPronto, valoresDe } from './peca.js';
+import { figuras } from './figura.js';
 import { adiantar } from './tempo.js';
 import { desenharMetal } from './joias.js';
 const BORDA = 140 /* brilho e fogo passam da caixa */, MAX = 200, prontos = new Map(), vindo = new Map(), fila = [];
@@ -10,7 +11,7 @@ const espera = ms => new Promise(f => setTimeout(f, ms)), folga = () => new Prom
 const paraDados = b => new Promise((ok, nao) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = nao; l.readAsDataURL(b); });
 const arquivos = new Map(), buscar = async u => { if (u.startsWith('data:')) return u; if (!arquivos.has(u)) arquivos.set(u, fetch(u).then(r => r.ok ? r.blob() : Promise.reject()).then(paraDados).catch(() => { arquivos.delete(u); return ''; })); return arquivos.get(u); };
 /* figura de fora (presente do TikTok) não abre por fetch no painel, só como imagem */
-const figura = u => { if (u.startsWith('data:') || new URL(u, location.href).origin === location.origin) return buscar(u); if (!arquivos.has(u)) arquivos.set(u, new Promise(f => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onerror = () => { arquivos.delete(u); f(''); }; i.onload = () => { const t = document.createElement('canvas'), k = Math.min(1, 200 / Math.max(i.naturalWidth, i.naturalHeight)); t.width = Math.max(1, i.naturalWidth * k); t.height = Math.max(1, i.naturalHeight * k); t.getContext('2d').drawImage(i, 0, 0, t.width, t.height); f(t.toDataURL('image/webp', .9)); }; i.src = u; })); return arquivos.get(u); };
+const figura = u => { if (u.startsWith('data:') || new URL(u, location.href).origin === location.origin) return buscar(u); if (!arquivos.has(u)) arquivos.set(u, new Promise(f => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onerror = () => { arquivos.delete(u); f(figuras.reserva(u)); }; i.onload = () => { const t = document.createElement('canvas'), k = Math.min(1, 200 / Math.max(i.naturalWidth, i.naturalHeight)); t.width = Math.max(1, i.naturalWidth * k); t.height = Math.max(1, i.naturalHeight * k); t.getContext('2d').drawImage(i, 0, 0, t.width, t.height); f(t.toDataURL('image/webp', .9)); }; i.src = u; })); return arquivos.get(u); };
 
 /* ---------- a foto ---------- */
 /* dentro de uma imagem SVG nada de fora carrega: as letras vão junto */

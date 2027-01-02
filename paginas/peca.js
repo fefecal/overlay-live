@@ -1,3 +1,4 @@
+import { figuras } from './figura.js';
 import { opcoesBrilho, brilhar } from './brilho.js';
 import { vigiar } from './mimo-anim.js';
 import { FAMILIAS, ANTES } from './familias.js';
@@ -54,7 +55,7 @@ export const aVista = (n, sim) => {
   n._pronta = true; return !!sim;
 };
 export const txt = (raiz, q, s) => { const e = raiz.querySelector(q); s = String(s ?? ''); if (e && e.textContent !== s) e.textContent = s; };
-export const imagem = (src, cls) => { const i = h('img.' + cls, { alt: '', decoding: 'async', draggable: false }); i.onerror = () => i.remove(); i.src = src; return i; };
+export const imagem = (src, cls) => { const i = h('img.' + cls, { alt: '', decoding: 'async', draggable: false }); i.onerror = () => { const r = figuras.reserva(src); if (!r || i._foi) return i.remove(); i._foi = true; i.src = r; }; i.src = src; return i; };
 export function foto(nome, url) { return h('span.foto', null, h('span.inicial', null, [...(nome || '?').replace(/^[@_.\s]+/, '')][0]?.toUpperCase() || '?'), url && imagem(url, 'rosto')); }
 export const trocarFoto = (raiz, q, p) => { const e = raiz.querySelector(q), k = (p?.nome || '') + (p?.foto || ''); if (e._k !== k) { e._k = k; e.replaceChildren(foto(p?.nome, p?.foto)); } };
 const NOMES = {"Rose": "Rosa", "Ice Cream Cone": "Sorvete", "Heart Me": "Coração pra mim", "Finger Heart": "Coração com os dedos", "Rosa": "Rosa cor-de-rosa", "Friendship Necklace": "Colar da amizade", "Doughnut": "Rosquinha", "Cap": "Boné", "Hat and Mustache": "Chapéu e bigode", "Little Crown": "Coroinha", "Paper Crane": "Tsuru", "Confetti": "Confete", "Hand Heart": "Mãos de coração", "Mishka Bear": "Urso Mishka", "Sunglasses": "Óculos de sol", "Boxing Gloves": "Luvas de boxe", "Money Gun": "Pistola de dinheiro", "Gem Gun": "Pistola de joias", "Swan": "Cisne", "Train": "Trem", "Galaxy": "Galáxia", "Fireworks": "Fogos", "Pumpkin Carriage": "Carruagem", "Star of Red Carpet": "Estrela do tapete", "Cooper Flies Home": "Cooper volta para casa", "Whale Diving": "Mergulho da baleia", "Motorcycle": "Moto", "Meteor Shower": "Chuva de meteoros", "Private Jet": "Jato", "Sports Car": "Carro esportivo", "Unicorn Fantasy": "Unicórnio", "Wolf": "Lobo", "Star Throne": "Trono de estrelas", "Interstellar": "Interestelar", "Fly Love": "Voo do amor", "TikTok Shuttle": "Ônibus espacial", "Castle Fantasy": "Castelo", "Phoenix": "Fênix", "Dragon Flame": "Dragão", "Lion": "Leão", "Leon and Lion": "Leon e o leão", "Thunder Falcon": "Falcão do trovão", "Pegasus": "Pégaso", "TikTok Universe": "Universo TikTok"};

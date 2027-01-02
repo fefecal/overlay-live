@@ -58,7 +58,7 @@ export function jogos() {
   };
   /* abrir o jogo com um presente é uma ação: o presente se escolhe aqui e ela aparece também em Ações */
   const comPresente = (id, n) => { const acha = l => l.find(r => r.gatilho?.tipo === 'presente' && r.acoes.length === 1 && r.acoes[0].tipo === 'jogo' && r.acoes[0].qual === id), l = Acoes.ler(), r = acha(l), v = h('span.x-c'), por = () => { const q = acha(Acoes.ler()); v.replaceChildren(...[escolhePresente(q?.gatilho.presente || '', p => { const t = Acoes.ler(), x = acha(t); if (x) { x.gatilho.presente = p; x.gatilho.min_moedas = 0; } else t.push(novaRegra({ nome: 'Abrir ' + n, gatilho: { tipo: 'presente', presente: p, min_moedas: 0 }, acoes: [{ tipo: 'jogo', qual: id }] })); Acoes.gravar(t); por(); }, { vazio: 'Escolher' }), q && soIcone('Não abrir com presente', 'fechar', () => { const t = Acoes.ler(); t.splice(t.indexOf(acha(t)), 1); Acoes.gravar(t); por(); })].filter(Boolean)); }; por(); return linha('presentes', 'Começar com um presente', v, { valor: r && !r.gatilho.presente && r.gatilho.min_moedas ? `Hoje começa com ${num(r.gatilho.min_moedas)} moedas ou mais` : '' }); };
-  por(); if (jogo !== 'chefe') lado.escolhe(jogo); escutando(g, f => D.escutar(['jogo'], f), porQuem);
+  por(); lado.escolhe(jogo); escutando(g, f => D.escutar(['jogo'], f), porQuem);
   return { frase: 'O chat joga, e os presentes mudam o jogo. Um por vez.', corpo: [situacao(deste(Object.keys(JOGOS), 'O jogo aparece na tela.', 'Nenhum jogo está na tela.', 'Ele roda do mesmo jeito, mas a live não vê.')), comLado([g, corpo], lado)] };
 }
 

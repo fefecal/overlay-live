@@ -44,7 +44,7 @@ export function criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versa
 
   /* ---------- as abas: uma barra só, que vai junto de página em página, e a marca desliza ---------- */
   const abas = h('nav.abas-p', { 'aria-label': 'Partes desta página' }), risco = h('i.abas-m', { ariaHidden: 'true' }); let abasDe = '';
-  const porRisco = () => { const a = abas.querySelector('[aria-current]'); if (a) risco.style.cssText = `width:${a.offsetWidth}px;transform:translateX(${a.offsetLeft}px)`; };
+  const porRisco = () => { const a = abas.querySelector('[aria-current]'); if (a) risco.style.cssText = `width:${a.offsetWidth}px;height:${a.offsetHeight}px;transform:translate(${a.offsetLeft}px,${a.offsetTop}px)`; };
   new ResizeObserver(() => { risco.classList.add('ja'); porRisco(); }).observe(abas);
   function porAbas(vaga, r) {
     const P = PAGINAS[r.p]; if (P[2].length < 2) { abasDe = ''; return abas.remove(); } const veio = abasDe === r.p, rola = abas.scrollLeft; vaga.append(abas); abas.scrollLeft = rola;

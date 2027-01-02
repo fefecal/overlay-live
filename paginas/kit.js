@@ -8,6 +8,7 @@ import { ASSUNTO, GRUPOS } from './assuntos.js';
 import { acao, gravar as gravarConfig, lerConfig, Voz } from './fonte.js';
 import { teclaDe as lerTecla, teclaTxt, donoDaTecla } from './mesa.js';
 import { selosDe, selo } from './selo.js';
+import { comReserva, reserva } from './reserva.js';
 export { h, num, nomePresente, teclaTxt };
 /* k traz o que é do painel.js (os overlays da pessoa, as prévias e os avisos) e pg o que é das páginas (presentes e sons) */
 let K, PG; export const ligarKit = (k, pg) => { K = k; PG = pg; }; export const painel = () => K, paginas = () => PG;
@@ -19,7 +20,9 @@ export const avisar = (...x) => K.avisar(...x), semAcento = s => String(s).norma
 export const ir = u => { location.hash = '#/' + u; };
 
 /* ---------- presentes e pessoas ---------- */
-export const mimo = (n, cls = '') => { const e = h('span.x-g' + cls, { title: nomePresente(n) }); PG.pronto.then(() => { const p = PG.achar(n); e.replaceChildren(p.imagem ? h('img', { src: p.imagem, alt: '', loading: 'lazy' }) : ic('presentes')); }); return e; };
+/* a figura original; sem ela, o desenho do app */
+export const figuraDoPresente = (p, cls = '') => comReserva(h('img' + cls, { src: p.imagem || reserva(p.nome, p.moedas), alt: '', loading: 'lazy' }), () => reserva(p.nome, p.moedas));
+export const mimo = (n, cls = '') => { const e = h('span.x-g' + cls, { title: nomePresente(n) }); PG.pronto.then(() => { const p = PG.achar(n); e.replaceChildren(figuraDoPresente(p)); }); return e; };
 /* escolher um presente: abre a lista inteira do app, com busca, preço e favoritos */
 export function escolhePresente(nome, ao, { vazio = 'Escolher', curto = false } = {}) {
   let v = nome; const b = h('button.x-pres' + (curto ? '.curto' : ''), { type: 'button', 'aria-haspopup': 'dialog', onclick: () => PG.escolherPresente(p => { v = p.nome; por(); ao?.(v, p); }, v) });

@@ -1,5 +1,6 @@
 /* Motor das animações de presente. Um canvas por peça, que só desenha enquanto há algo acontecendo.
    Um presente tem três tempos: a tensão (entrada), o clímax e a saída. O nível, de 1 a 5, vem do valor em moedas. */
+import { figuras } from './figura.js';
 export const NIVEIS = [20, 100, 1000, 10000];
 export const nivel = moedas => 1 + NIVEIS.filter(x => (moedas || 0) >= x).length;
 export const TEMPOS = [[.3, 2.6], [.55, 3.4], [.9, 4.6], [1.5, 6.4], [2.3, 9]]; // [até o clímax, total] em segundos
@@ -25,7 +26,7 @@ export function paleta(im, reserva) {
   if (paletas.size > 200) paletas.clear(); paletas.set(k, r); return r || reserva;
 }
 const imagens = new Map();
-export const buscar = src => { if (!src) return Promise.resolve(null); if (!imagens.has(src)) { if (imagens.size > 60) imagens.clear(); imagens.set(src, new Promise(f => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; const t = setTimeout(() => f(null), 1200); i.onload = () => { clearTimeout(t); f(i); }; i.onerror = () => { clearTimeout(t); f(null); }; i.src = src; })); } return imagens.get(src); };
+export const buscar = src => { if (!src) return Promise.resolve(null); if (!imagens.has(src)) { if (imagens.size > 60) imagens.clear(); imagens.set(src, new Promise(f => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; const nosso = () => { const r = figuras.reserva(src); if (!r) return f(null); const n = new Image(); n.onload = () => f(n); n.onerror = () => f(null); n.src = r; }, t = setTimeout(nosso, 1200); i.onload = () => { clearTimeout(t); f(i); }; i.onerror = () => { clearTimeout(t); nosso(); }; i.src = src; })); } return imagens.get(src); };
 /* sem imagem (não veio ou falhou): uma caixa de presente nossa */
 export const caixaPresente = pronto('caixa', 256, 256, g => { const r = (c, x, y, w, a, q) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, a, q); g.fill(); }; r('#d53a5b', 40, 108, 176, 124, 14); r('#b3264a', 128, 108, 88, 124, 14); r('#ef5a78', 26, 76, 204, 46, 12); r('#ffd36b', 112, 76, 32, 156, 0); g.strokeStyle = '#ffd36b'; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.ellipse(94, 52, 32, 20, .5, 0, 7); g.ellipse(162, 52, 32, 20, -.5, 0, 7); g.stroke(); });
 
