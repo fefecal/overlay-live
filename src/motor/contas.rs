@@ -1,6 +1,6 @@
 //! Metas, contadores, rankings por período e clube de fãs.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -417,13 +417,21 @@ impl Motor {
         if e.teste || e.usuario.is_empty() {
             return;
         }
+        let mut novo = false;
         let do_clube = &mut self.do_clube;
         for s in e.selos.iter().filter(|s| s.nivel > 0) {
             let Some(imagem) = &s.imagem else { continue };
             if do_clube.desenhos.len() < MAX_DESENHOS {
-                do_clube.desenhos.entry((s.tipo, s.nivel)).or_insert_with(|| imagem.clone());
+                let vaga = do_clube.desenhos.entry((s.tipo, s.nivel));
+                // A lista do clube mostra a cor do selo: o primeiro de cada nível muda a lista.
+                novo |= s.tipo == TipoDeSelo::Clube && matches!(vaga, Entry::Vacant(_));
+                vaga.or_insert_with(|| imagem.clone());
             }
         }
+        if novo {
+            self.sujar(Parte::Clube);
+        }
+        let do_clube = &mut self.do_clube;
         let dele = e.selos.iter().find(|s| s.tipo == TipoDeSelo::Nivel);
         let nivel = dele.map_or(0, |s| s.nivel);
         if nivel == 0 {
@@ -464,7 +472,7 @@ impl Motor {
         let sala = &self.sessao.sala;
         let na_tela = membros.iter().take(MEMBROS_NA_TELA).map(|m| {
             let hoje = !sala.is_empty() && m.sala == *sala;
-            json!({"nome": m.nome, "foto": m.foto, "nivel": m.nivel, "hoje": hoje})
+            json!({"nome": m.nome, "foto": m.foto, "nivel": m.nivel, "hoje": hoje, "selo": self.desenho_de(TipoDeSelo::Clube, m.nivel)})
         });
         let na_tela: Vec<Value> = na_tela.collect();
         json!({"total": membros.len(), "membros": na_tela, "subiu": self.do_clube.subiu})

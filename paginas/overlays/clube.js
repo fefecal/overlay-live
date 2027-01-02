@@ -2,22 +2,24 @@ import { h, num, txt, trocarFoto } from '../peca.js';
 import { estilos } from '../familias.js';
 import { Tela, R, lim, mola, sai3, vai } from '../emocao.js';
 import { pulo } from '../jogada.js';
-import { insignia, degrau, desenharCoracao, corpo, algarismos, quandoPronto, DEGRAUS } from '../insignia.js';
-import { selos } from '../selo.js';
+import { coracaoDoClube, coracaoGrande, aquecerCoracoes, comSelos } from '../coracao-clube.js';
+import { desenhar3d } from '../selo3d.js';
+import { degrau, desenharCoracao, corpo, algarismos, quandoPronto, DEGRAUS } from '../insignia.js';
+import { coresDoSelo, selos } from '../selo.js';
 import { prepararSubida, subida, ATE } from '../subida.js';
 import * as Som from '../som-cena.js';
 /* Clube de fãs. A subida aparece de dois jeitos: com o selo do TikTok (subida.js), que também serve ao nível de doador, ou com o coração 3D daqui.
    No coração, quem sobe vê o vidro encher a cada batida, rodopiar e parar na cor e no número novos.
-   "Coração do clube" fica na tela, com as fotos dos fãs em órbita. */
+   "Coração do clube" fica na tela, com as fotos dos fãs em órbita, e também tem os dois desenhos. "Membros passando" usa o coração do selo. */
 const M = 150, T = { subiu: [760, 640], faixa: [760, 300], membros: [780, 240], coracao: [640, 640] }, CENA = o => o.formato !== 'membros' && o.formato !== 'coracao';
 const PALCO = { subiu: [380, 236, 150], faixa: [634, 148, 82] }, LUGAR = { subiu: [380, 246, 128], faixa: [634, 148, 80] }, BATE = [.55, .95, 1.3], CHEIO = 1.6, NASCE = 2.3, FIM = [6.6, 8], VOLTAS = 5;
-const provado = m => (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8; /* o nível a que a amostra sobe */
+const POR = 4, provado = m => (m.nivel || 9) % 10 ? (m.nivel || 9) + 1 : 8; /* o nível a que a amostra sobe */
 export default {
   enxuto: true, novo: { caixa_t: false, visual: 'selo', doador: true }, /* quem já usava continua com o coração */
   nome: 'Clube de fãs', grupo: 'Rankings', tamanho: ({ o }) => T[o.formato] || T.subiu, usa: ['clube', 'toca'], resumo: 'O coração enche, rodopia e muda quando um fã sobe de nível, ou fica na tela com as fotos de todos em volta.',
   estilos: estilos(), testes: ['Subiu de nível', 'Entrou no clube', 'Mudou de coração', 'Subiu de nível de doador'],
   opcoes: [
-    { id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['subiu', 'Subiu de nível, no palco'], ['faixa', 'Subiu de nível, em faixa'], ['coracao', 'Coração do clube'], ['membros', 'Membros passando']], padrao: 'subiu', refaz: true }, { id: 'visual', se: CENA, nome: 'Desenho', tipo: 'escolha', itens: [['selo', 'Selo do TikTok'], ['coracao', 'Coração 3D']], padrao: 'coracao', refaz: true },
+    { id: 'formato', nome: 'Formato', tipo: 'escolha', itens: [['subiu', 'Subiu de nível, no palco'], ['faixa', 'Subiu de nível, em faixa'], ['coracao', 'Coração do clube'], ['membros', 'Membros passando']], padrao: 'subiu', refaz: true }, { id: 'visual', se: o => o.formato !== 'membros', nome: 'Desenho', tipo: 'escolha', itens: [['selo', 'Novo, com o selo do TikTok'], ['coracao', 'Coração antigo']], padrao: 'coracao', refaz: true },
     { id: 'frase', nome: 'Subiu: o que dizer', tipo: 'texto', padrao: 'subiu no clube' }, { id: 'entrou', nome: 'Entrou: o que dizer', tipo: 'texto', padrao: 'entrou para o clube' },
     { id: 'nivel', nome: 'Só a partir do nível (0 = todos)', tipo: 'numero', min: 0, padrao: 0 }, { id: 'doador', se: CENA, nome: 'Mostrar também quem sobe de nível de doador', tipo: 'liga', padrao: false }, { id: 'frase_doador', se: o => CENA(o) && o.doador, nome: 'Doador: o que dizer', tipo: 'texto', padrao: 'subiu de nível' }, { id: 'nivel_doador', se: o => CENA(o) && o.doador, nome: 'Doador: só a partir do nível (0 = todos)', tipo: 'numero', min: 0, padrao: 0 },
     { id: 'titulo', nome: 'Título', tipo: 'texto', padrao: 'Clube de fãs' }, { id: 'troca', nome: 'Membros: trocar a cada', tipo: 'faixa', min: 4, max: 30, padrao: 8, unidade: ' s' }, { id: 'som', nome: 'Som', tipo: 'liga', padrao: true },
@@ -30,21 +32,33 @@ export default {
   pintar(n, c) {
     const { o, estado } = c, cl = estado.clube || {}, l = cl.membros || []; if (CENA(o)) return; const total = cl.total ?? l.length, fas = `${num(total)} ${total === 1 ? 'fã' : 'fãs'}`; txt(n, '.tit', o.titulo);
     if (o.formato === 'coracao') {
-      if (!n._festa) txt(n, '.total', fas); const topo = degrau(l[0]?.nivel || 1); if (n._d !== topo) { n._d = topo; n.style.setProperty('--luz', DEGRAUS[topo][1]); } if (!n._iv) { const e = n.querySelector('.miolo canvas'), g = e.getContext('2d'); n._gira = -9; const p = () => { const t = performance.now() / 1000, u = t - n._gira, G = u < 1.1 ? (1 - (1 - u / 1.1) ** 3) * 12.566 : Math.sin(t * .8) * .42; if (!e.isConnected && n._posto) return; n._posto = e.isConnected; g.clearRect(0, 0, 340, 340); corpo(g, 170, 170, 138, n._d, G); }; quandoPronto(p); n._iv = setInterval(() => { p(); clearInterval(n._rapido); if (performance.now() / 1000 - n._gira < 1.2) n._rapido = setInterval(p, 32); }, 50); }
-      const v = l.slice(0, 10), q = Math.max(5, v.length), ch = v.map(x => x.nome + x.nivel).join(); if (n._k !== ch) { n._k = ch; n.querySelector('.volta').replaceChildren(...v.map((x, i) => { const e = h('span.fa', { style: `--onde:${-i / q * 30}s;--anel:${DEGRAUS[degrau(x.nivel)][1]}` }, h('span.cara')); trocarFoto(e, '.cara', x); return e; })); } return;
+      if (!n._festa) txt(n, '.total', fas); const selo = o.visual === 'selo'; if (selo) { const x = comSelos(l)[0] || { nivel: 1 }, q = coracaoGrande(x.nivel, x.selo), pronto = () => { if (!q.v || n._q !== q) return; n._novo = q.v; n.style.setProperty('--luz', q.v.cor); }; if (n._q !== q) { n._q = q; q.v ? pronto() : q.p.then(pronto); } } const topo = degrau(l[0]?.nivel || 1); if (n._d !== topo) { n._d = topo; if (!selo) n.style.setProperty('--luz', DEGRAUS[topo][1]); } if (!n._iv) { const e = n.querySelector('.miolo canvas'), g = e.getContext('2d'); n._gira = -9; const p = () => { const t = performance.now() / 1000, u = t - n._gira, G = u < 1.1 ? (1 - (1 - u / 1.1) ** 3) * 12.566 : Math.sin(t * .8) * .42; if (!e.isConnected && n._posto) return; n._posto = e.isConnected; g.clearRect(0, 0, 340, 340); if (!selo) corpo(g, 170, 170, 138, n._d, G); else if (n._novo) desenhar3d(g, n._novo.peca, 170, 170, 138, G); }; selo ? p() : quandoPronto(p); n._iv = setInterval(() => { p(); clearInterval(n._rapido); if (performance.now() / 1000 - n._gira < 1.2) n._rapido = setInterval(p, 32); }, 50); }
+      const v = l.slice(0, 10), q = Math.max(5, v.length), ch = v.map(x => x.nome + x.nivel).join(); if (n._k !== ch) { n._k = ch; n.querySelector('.volta').replaceChildren(...v.map((x, i) => { const e = h('span.fa', { style: `--onde:${-i / q * 30}s;--anel:${selo ? coresDoSelo('clube', x.nivel)[0] : DEGRAUS[degrau(x.nivel)][1]}` }, h('span.cara')); trocarFoto(e, '.cara', x); return e; })); } return;
     }
-    const por = 4, pg = Math.max(1, Math.ceil(l.length / por)); n._i %= pg; txt(n, '.total', fas); const v = l.slice(n._i * por, n._i * por + por), k = v.map(x => x.nome + x.nivel).join() + n._i; if (n._k === k) return; const novo = n._k !== undefined; n._k = k;
-    n.querySelector('ol').replaceChildren(...v.map((x, i) => { const li = h('li', { style: `--i:${i};--anel:${DEGRAUS[degrau(x.nivel)][1]}` }, h('span.rosto-c', null, h('span.cara'), insignia(x.nivel)), h('span.nome.corta', null, x.nome)); trocarFoto(li, '.cara', x); if (novo) li.animate([{ transform: 'translateY(70px) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(-8px) scale(1.08) rotate(3deg)', opacity: 1, offset: .65 }, { transform: 'none' }], { duration: 560, delay: i * 95, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1)' }); return li; }));
+    const pg = Math.max(1, Math.ceil(l.length / POR)); n._i %= pg; txt(n, '.total', fas); const v = comSelos(l).slice(n._i * POR, n._i * POR + POR), k = v.map(x => x.nome).join() + n._i, ol = n.querySelector('ol');
+    const veste = (li, x, gira) => { const c = coracaoDoClube(x, { roda: true, aoVestir: cor => li.style.setProperty('--anel', cor) }), r = li.querySelector('.rosto-c'); r.querySelector('canvas')?.remove(); r.append(c); li._q = x.nivel + (x.selo || ''); if (gira !== undefined) c.gira(gira); };
+    if (n._k === k) return v.forEach((x, i) => { const li = ol.children[i], subiu = li._n < x.nivel; if (li._q !== x.nivel + (x.selo || '')) veste(li, x, subiu ? 0 : undefined); if (subiu) this.brinda(n, li); li._n = x.nivel; }); const novo = n._k !== undefined; n._k = k;
+    ol.replaceChildren(...v.map((x, i) => { const li = h('li', { style: `--i:${i};--anel:${coresDoSelo('clube', x.nivel)[0]}` }, h('span.rosto-c', null, h('span.cara')), h('span.nome.corta', null, x.nome)); li._n = x.nivel; trocarFoto(li, '.cara', x); veste(li, x, novo ? 180 + i * 95 : undefined); if (novo) li.animate([{ transform: 'translateY(70px) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(-8px) scale(1.08) rotate(3deg)', opacity: 1, offset: .65 }, { transform: 'none' }], { duration: 560, delay: i * 95, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.3,1)' }); return li; }));
   },
   evento(n, c, e) {
     if (e.tipo === 'doador') { const { o } = c; if (!CENA(o) || !e.prova && (!o.doador || e.doador < o.nivel_doador)) return; return this.entrarNaFila(n, c, { ...e, nivel: e.doador }); }
-    if (e.tipo !== 'clube') return; e = { ...e, nivel: e.clube }; if (c.o.formato === 'coracao') return this.bateu(n, c, e); if (c.o.formato === 'membros') { n._k = n._k && n._k + ' '; return this.pintar(n, c); }
+    if (e.tipo !== 'clube') return; e = { ...e, nivel: e.clube }; if (c.o.formato === 'coracao') return this.bateu(n, c, e); if (c.o.formato === 'membros') return this.acharMembro(n, c, e);
     if (c.o.nivel && e.nivel < c.o.nivel) return; this.entrarNaFila(n, c, e);
   },
   entrarNaFila(n, c, e) { n._fila.push(e); if (n._fila.length > 12) n._fila.shift(); if (!n._e) this.proximo(n, c); },
+  /* membros: a lista vai até quem subiu, e o coração da pessoa roda e acende. Num teste o nível não muda, então a festa é chamada aqui */
+  acharMembro(n, c, e) {
+    const i = (c.estado.clube?.membros || []).findIndex(x => x.nome === e.nome); if (i < 0) return this.pintar(n, c); const antes = n._i; n._i = i / POR | 0; n._s = 0; this.pintar(n, c); const li = n.querySelector('ol').children[i % POR]; if (!li) return;
+    clearTimeout(n._x); n._x = setTimeout(() => { if (li.isConnected && this.brinda(n, li)) li.querySelector('canvas').gira(); }, antes === n._i ? 0 : 900);
+  },
+  brinda(n, li) {
+    if (performance.now() - (li._festa ?? -9e9) < 1500) return false; /* o nível novo e o aviso chegam quase juntos */
+    const t = n._t, r = li.querySelector('.rosto-c'), cor = li.style.getPropertyValue('--anel').trim(); li._festa = performance.now(); pulo(r, 1.14, 600); let x = M, y = M; for (let i = r; i && i !== n; i = i.offsetParent) { x += i.offsetLeft; y += i.offsetTop; } x += r.offsetWidth / 2; y += r.offsetHeight / 2;
+    t.anel(x, y, 120, cor, 9, .7); t.estouro(x, y, 16, [cor, '#ffffff'], 420); t.rodar(); return true;
+  },
   /* coração do clube: ele rodopia e, quando para, mostra a foto de quem subiu */
   bateu(n, c, e) {
-    const { o } = c, t = n._t, d = degrau(e.nivel), cor = DEGRAUS[d][1], C = [cor, DEGRAUS[d][3], '#ffffff'], x = M + 320, y = M + 236; this.pintar(n, c); n._gira = performance.now() / 1000; n.querySelector('.salta')?.remove(); const f = h('span.salta', { style: `--anel:${cor}` }, h('span.cara')); trocarFoto(f, '.cara', e); n.append(f);
+    const { o } = c, t = n._t, d = degrau(e.nivel), selo = o.visual === 'selo', [cor, , luz] = selo ? coresDoSelo('clube', e.nivel) : [DEGRAUS[d][1], 0, DEGRAUS[d][3]], C = [cor, luz, '#ffffff'], x = M + 320, y = M + 236; this.pintar(n, c); n._gira = performance.now() / 1000; n.querySelector('.salta')?.remove(); const f = h('span.salta', { style: `--anel:${cor}` }, h('span.cara')); trocarFoto(f, '.cara', e); if (selo) { const k = coracaoDoClube({ nivel: e.nivel, selo: e.selos?.find(s => s.tipo === 'clube')?.imagem }, { roda: true, aoVestir: v => f.style.setProperty('--anel', v) }); f.append(k); k.gira(760); } n.append(f);
     f.animate([{ transform: 'scale(0)', offset: 0 }, { transform: 'scale(0)', offset: .14 }, { transform: 'scale(1.18)', offset: .2 }, { transform: 'none', offset: .25 }, { transform: 'none', offset: .94 }, { transform: 'scale(0)' }], { duration: 5000, easing: 'ease-out', fill: 'both' }).onfinish = () => f.remove(); setTimeout(() => { if (t.fim) return; pulo(n.querySelector('.miolo'), 1.2, 600); t.anel(x, y, 330, cor, 16, .8); t.estouro(x, y, 34, C, 760); t.clarao = .4; t.cx = x; t.cy = y; t.corClarao = cor; t.rodar(); this.som(c, S => S.impacto(3)); }, 720); this.som(c, S => S.subida(.7, 3));
     n._festa = 1; txt(n, '.tit', e.nome); txt(n, '.total', e.entrou ? o.entrou : `${o.frase}, nível ${e.nivel}`); pulo(n.querySelector('.legenda'), 1.1); clearTimeout(n._x); n._x = setTimeout(() => { n._festa = 0; this.pintar(n, c); }, 5200);
   },
@@ -56,7 +70,7 @@ export default {
   /* com o selo do TikTok: a linha de baixo da placa mostra o selo como ele aparece no chat. É dele que o selo grande salta, e é para ele que volta */
   pedido: e => { const tipo = e.tipo === 'doador' ? 'nivel' : 'clube'; return { tipo, antes: e.entrou ? 0 : e.antes || e.nivel - 1, nivel: e.nivel, selo: e.selos?.find(s => s.tipo === tipo)?.imagem, selo_antes: e.selo_antes }; },
   /* antes da foto parada: carrega o desenho da amostra que o testar(0, { vez: 0 }) vai pedir */
-  async aquecer({ o, estado }) { const m = estado.clube?.membros?.[0]; if (CENA(o) && o.visual === 'selo' && m) await prepararSubida(this.pedido({ tipo: 'clube', ...m, nivel: provado(m) })).catch(() => null); },
+  async aquecer({ o, estado }) { if (o.formato === 'membros') return aquecerCoracoes(comSelos(estado.clube?.membros || []).slice(0, POR), true); if (o.formato === 'coracao') { const x = comSelos(estado.clube?.membros || [])[0] || { nivel: 1 }; return o.visual === 'selo' ? coracaoGrande(x.nivel, x.selo).p : null; } const m = estado.clube?.membros?.[0]; if (CENA(o) && o.visual === 'selo' && m) await prepararSubida(this.pedido({ tipo: 'clube', ...m, nivel: provado(m) })).catch(() => null); },
   async comSelo(n, c, e) {
     const { o } = c, doador = e.tipo === 'doador', tipo = doador ? 'nivel' : 'clube', selo = e.selos?.find(s => s.tipo === tipo), antes = e.entrou ? 0 : e.antes || e.nivel - 1, meu = n._e = { espera: 1 }, cena = await prepararSubida(this.pedido(e)).catch(() => null);
     if (n._e !== meu || n._t.fim) return; if (!cena) return this.proximo(n, c); const frase = doador ? o.frase_doador : e.entrou ? o.entrou : o.frase, dela = { tipo, nivel: e.nivel, ...selo }, linha = (nivel, imagem) => n.querySelector('.dito').replaceChildren(...[nivel && selos({ selos: [{ ...dela, nivel, imagem: imagem || dela.imagem, ...(doador && { texto: String(nivel) }) }] }), h('span.corta', null, frase)].filter(Boolean));

@@ -9,11 +9,13 @@ const ESPERA = .42; /* a placa chega primeiro: o selo salta de uma etiqueta que 
 export const ATE = { clube: NASCE.clube + ESPERA, nivel: NASCE.nivel + ESPERA }; /* quanto falta até ele nascer, para o som subir junto */
 /* sem selo do TikTok: [cor, segunda cor] de cada faixa. cores: as mesmas famílias da etiqueta do chat, mais vivas */
 const JOIAS = [['#4f8dff', '#63d6ff'], ['#5a78ff', '#a57bff'], ['#6a55ff', '#e35bff'], ['#9a3dff', '#ff5bd0'], ['#ff3fa8', '#ffb04a']], CORACOES = ['#ff6a3c', '#ff8a14', '#ff3f74', '#f03fb6', '#8a55ff'];
-const vestir = async (tipo, nivel, endereco) => {
+/* as cores de um selo: as do desenho que o TikTok mandou ou, sem ele, as da faixa. peca e numero são as do selo3d.js */
+export const coresDe = async (tipo, nivel, endereco) => {
   const f = faixa(nivel), im = nivel && endereco ? await buscar(endereco) : null, lidas = im && paleta(im, null), vazio = !nivel; let [cor, cor2] = vazio ? ['#a9b6cf', '#dfe8f7'] : lidas || (tipo === 'clube' ? [CORACOES[f], coresDoSelo(tipo, nivel)[0]] : JOIAS[f]); if (lidas && cor2 === '#ffd98a' && tipo !== 'clube') cor2 = mistura(cor, '#ffffff', .4);
-  const ouro = nivel >= 30, som = mistura(cor, '#12002e', vazio ? .6 : .74), luz = mistura(cor, '#ffffff', .72), peca = await peca3d(tipo, Math.min(3, f), { cor, cor2, som, luz, fio: ouro ? '#ffdf8c' : '#ffffff' }); if (!peca) return null;
-  return { peca, nivel, noite: mistura(cor, '#10001f', .84), cor, cor2, som, luz, ouro, numero: nivel ? await numero3d(nivel, tipo === 'nivel' && ouro ? { som, topo: '#fffbe0', meio: '#ffd24d', lado: '#9a4a00' } : { som, topo: '#ffffff', meio: mistura(cor, '#ffffff', .86), lado: mistura(cor, som, .25) }) : null };
+  const ouro = nivel >= 30, som = mistura(cor, '#12002e', vazio ? .6 : .74), luz = mistura(cor, '#ffffff', .72);
+  return { nivel, noite: mistura(cor, '#10001f', .84), cor, cor2, som, luz, ouro, peca: { cor, cor2, som, luz, fio: ouro ? '#ffdf8c' : '#ffffff' }, numero: tipo === 'nivel' && ouro ? { som, topo: '#fffbe0', meio: '#ffd24d', lado: '#9a4a00' } : { som, topo: '#ffffff', meio: mistura(cor, '#ffffff', .86), lado: mistura(cor, som, .25) } };
 };
+const vestir = async (tipo, nivel, endereco) => { const c = await coresDe(tipo, nivel, endereco), peca = await peca3d(tipo, Math.min(3, faixa(nivel)), c.peca); return peca && { ...c, peca, numero: nivel ? await numero3d(nivel, c.numero) : null }; };
 /* e: { tipo, antes, nivel, selo, selo_antes }. Sem nível de antes, a pessoa acabou de entrar: o coração de antes é de vidro, sem cor */
 /* a última fica guardada: a foto da lista é tirada num relógio parado, sem tempo de carregar o desenho 3D */
 let ultima; const nova = (e, q) => ({ tipo: e.tipo, ...q, dura: FIM[q.grande ? 1 : 0], t: -ESPERA, bateu: 0, giro: e.tipo === 'clube' ? 0 : .3, voa: [], rastro: [], brilhos: [] });
@@ -98,7 +100,7 @@ function coracao(t, g, dt, e, s, x, y, r, casa, avisa) {
   orbita(false); if (sai) rastro(g, e, dt, ...P, r1, novo.cor, true); desenhar3d(g, novo.peca, ...P, r1, giro, { acende: 1.5 * Math.exp(-u * 5.5) + vivo * .12, rapido: resta > .2 || sai > 0, al: 1 }); noCoracao(g, novo.numero, ...P, r1, giro, 1, 1, 1, 1 + .5 * Math.exp(-u * 4) * Math.cos(u * 10)); orbita(true); pequenos(g, e, dt, novo.peca, true, calma); cintilar(g, e, dt, x, y, r * 1.1, '#ffffff', 2.6 * calma * chega, .9); flare(g, u, x, y, r, novo.luz); return P;
 }
 /* o número nasce da face do coração e gira com ele, pelos dois lados */
-function noCoracao(g, q, x, y, r, giro, al, sx = 1, sy = 1, pulo = 1) { if (q) desenharNumero(g, q, x, y - r * .02, r * Math.min(.72, 1.27 / q.w) * pulo, ((giro + PI / 2) % PI + PI) % PI - PI / 2, { fundo: r * .4, sx, sy, al }); }
+export function noCoracao(g, q, x, y, r, giro, al, sx = 1, sy = 1, pulo = 1) { if (q) desenharNumero(g, q, x, y - r * .02, r * Math.min(.72, 1.27 / q.w) * pulo, ((giro + PI / 2) % PI + PI) % PI - PI / 2, { fundo: r * .4, sx, sy, al }); }
 
 /* ---------- doador: a joia é lapidada ---------- */
 function joia(t, g, dt, e, s, x, y, r, casa, avisa) {
