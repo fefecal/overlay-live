@@ -1,3 +1,4 @@
+import { escolherSom, escolherPresente } from './escolher.js';
 import * as Som from './som-cena.js';
 import { h, num, relogio, carregar, montar, opcoesDe, padroes, recortada, nomePresente } from './peca.js';
 import { FAMILIAS, APARENCIA, vestirPaleta } from './familias.js';
@@ -204,7 +205,7 @@ const alertaDeMentira = () => { const a = amostra('presente'); vez++; return { .
 const copiarTudo = () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]);
 const K7 = { TIPOS, palco, conexao: CX, copiarTudo, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
 const CN = criarCenasTela(K7, PG);
-ligarKit(K7, PG);
+ligarKit(K7, PG); Object.assign(PG, { escolherSom, escolherPresente });
 Object.assign(PG.acoesTela, { nova: AC.novaAcao, abrir: AC.abrirAcao });
 const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: CN.pagina, sons: SO.mesa, 'sons-meus': SO.meus, 'sons-livres': SO.biblioteca, 'sons-alertas': SO.dosAlertas, voz: VZ.voz, 'voz-leitura': VZ.leitura, 'voz-obrigado': VZ.obrigado, 'voz-contas': VZ.contas, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: MU.musica, acoes: AC.acoes, teclas: AC.atalhos, aovivo: AV.pagina, obs: IN.programas, voicemod: VM.voicemod, livepix: LP.livepix, historico: RE.resumo, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
 const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS: MENU, lado: () => ML.pintarMenu(), trocarPrevias: () => { marcarAnda(); vivas.forEach(v => v.vestirModo?.()); }, previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa', { lista: true }),

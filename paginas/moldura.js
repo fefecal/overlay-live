@@ -11,12 +11,12 @@ export function criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versa
   const daPagina = id => enderecoDe(id, PAGINAS[id][2].length > 1 ? ultima[id] ?? PAGINAS[id][2][0][0] : '');
 
   /* ---------- menu: uma lista só, com o nome de tudo à vista ---------- */
-  let marca, seguindo = 0;
+  let marca, seguindo = 0, mede, mexeu = 0; // mede: o menu mudou de tamanho, a marca vai junto
   /* a marca do item escolhido desliza até o novo */
   function deslizar(ja) {
-    const nav = $('#lado nav'), a = nav?.querySelector('a[aria-current]'); if (!nav) return; if (!marca?.isConnected) { marca = h('i.marcador', { ariaHidden: 'true' }); nav.prepend(marca); }
-    const alvo = () => { const r = a.getBoundingClientRect(), n = nav.getBoundingClientRect(); return [r.top - n.top + nav.scrollTop, r.left - n.left, r.width, r.height]; }, por = ([t, l, w, al]) => { marca._p = [t, l, w, al]; marca.style.cssText = `opacity:1;width:${w}px;height:${al}px;transform:translate(${l}px,${t}px)`; };
-    const vez = ++seguindo; if (!a) { marca.style.opacity = 0; marca._p = null; return; } const de = marca._p, t0 = performance.now(); if (ja || !de || calmo()) return por(alvo());
+    const nav = $('#lado nav'), a = nav?.querySelector('a[aria-current]'); if (!nav) return; if (!marca?.isConnected) { marca = h('i.marcador', { ariaHidden: 'true' }); nav.prepend(marca); mede?.disconnect(); mede = new ResizeObserver(() => marca._p && performance.now() - mexeu > 340 && deslizar(true)); mede.observe(nav); }
+    const alvo = () => { const r = a.getBoundingClientRect(), n = nav.getBoundingClientRect(), z = nav.offsetWidth / n.width || 1; return [(r.top - n.top) * z + nav.scrollTop, (r.left - n.left) * z, r.width * z, r.height * z]; }, por = ([t, l, w, al]) => { marca._p = [t, l, w, al]; marca.style.cssText = `opacity:1;width:${w}px;height:${al}px;transform:translate(${l}px,${t}px)`; };
+    const vez = ++seguindo; if (!a) { marca.style.opacity = 0; marca._p = null; return; } const de = marca._p, t0 = performance.now(); if (!ja) mexeu = t0; if (ja || !de || calmo()) return por(alvo());
     const anda = () => { if (vez !== seguindo || !a.isConnected) return; const q = Math.min(1, (performance.now() - t0) / 300), frente = 1 - (1 - Math.min(1, q * 1.5)) ** 3, tras = q < .18 ? 0 : 1 - (1 - (q - .18) / .82) ** 3, p = alvo(), sobe = p[0] < de[0], topo = de[0] + (p[0] - de[0]) * (sobe ? frente : tras), pe = de[0] + de[3] + (p[0] + p[3] - de[0] - de[3]) * (sobe ? tras : frente); por([topo, de[1] + (p[1] - de[1]) * frente, de[2] + (p[2] - de[2]) * frente, pe - topo]); if (q < 1) requestAnimationFrame(anda); }; anda();
   }
   const item = ([id, nome, i, curto]) => h('a', { href: daPagina(id), 'data-p': id, 'aria-label': nome }, ic(i), h('span', null, h('b', null, nome), h('small', null, curto || nome)));
