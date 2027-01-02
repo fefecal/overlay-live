@@ -2,7 +2,7 @@
    Nas listas (Galeria, Temas, Meus overlays) é igual, e ali o overlay vem com "lista": os milissegundos até o quadro que melhor o mostra.
    O overlay é montado uma vez, fora da vista, fotografado e desmontado; depois só a imagem fica. Enquanto ela não chega, um cartão diz o que é.
    A imagem vale até mudar o visual ou alguma opção, e fica guardada para a próxima vez que o app abrir. */
-import { h, montar, medidaDe, CORTES, padroes, valoresDe } from './peca.js';
+import { h, montar, medidaDe, CORTES, padroes, temaPronto, valoresDe } from './peca.js';
 import { adiantar } from './tempo.js';
 import { desenharMetal } from './joias.js';
 const BORDA = 140 /* brilho e fogo passam da caixa */, MAX = 200, prontos = new Map(), vindo = new Map(), fila = [];
@@ -63,7 +63,7 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
   const oficina = h('div', { 'aria-hidden': 'true', inert: true, style: 'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;pointer-events:none' });
   async function fazer(o, chave) {
     const c = await abrirArmario(), onde = c && await endereco(chave), velha = onde && await c.match(onde).catch(() => null); if (velha) return velha.headers.get('x-vazio') ? null : velha.blob();
-    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await mod.aquecer?.({ o: { ...padroes(mod, o.estilo), ...o.opcoes }, estado }); await maoParada(); await folga();
+    await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await mod.aquecer?.({ o: { ...padroes(mod, o.estilo), ...o.opcoes }, estado }); const de = Array.isArray(o.opcoes?.quais) ? estado.meus?.().filter(x => o.opcoes.quais.includes(x.id)) || [] : []; await Promise.all([o, ...de].map(x => MOD[x.tipo] && temaPronto(x.estilo, valoresDe(MOD[x.tipo], x.estilo, x.opcoes)))); await maoParada(); await folga();
     oficina.isConnected || document.body.append(oficina); let peca, b;
     try {
       await adiantar(() => peca ? raizes(peca.el.shadowRoot) : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });

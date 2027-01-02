@@ -68,6 +68,8 @@ const folhas = new Map(), modulos = new Map();
 /* os tipos já lidos, para quem monta outros overlays por dentro não precisar esperar */
 export const pronto = new Map();
 const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; return s; })); return folhas.get(nome); };
+/* para a foto: traz o tema antes de montar. Se ele chega depois do relógio adiantado, a entrada que o tema anima recomeça, e a foto sai com o overlay ainda entrando */
+export const temaPronto = (estilo, o) => { const t = FAMILIAS[estilo], ef = temEfeito(o); return Promise.all([t?.tinta && folha('tema-tinta'), t?.folha && folha(t.folha), ef && folha('efeitos'), (t?.tinta || ef) && import(t?.refeito ? '/tinta-refeitos.js' : '/tinta.js')]).catch(() => {}); };
 /* folha própria de um tema (FAMILIAS[x].folha): só é lida quando alguém usa o tema */
 export const registrarFolha = (nome, css) => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; folhas.set(nome, Promise.resolve(s)); };
 export const registrar = (tipo, mod, css) => pronto.set(tipo, mod) && modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); s.texto = t; return s; }) }))); // para o pacote de um arquivo só
