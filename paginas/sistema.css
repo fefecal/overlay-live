@@ -2724,3 +2724,6 @@ select::picker-icon{transition:rotate .26s var(--mola),margin .2s}
 .ct-l>.x-txt{flex:1 1 130px;min-width:110px;max-width:220px}
 .x-novo small{color:var(--suave);font-size:12px;margin-left:4px}
 .vazio{display:grid;justify-items:center;gap:10px;padding:28px 16px;text-align:center;color:var(--suave)}.vazio[hidden]{display:none}
+@container pg (max-width:760px){.cfg-d>.no-obs,.cfg-d>.cartao{order:2}}
+b>i.lg{all:unset;white-space:pre}
+@media (max-width:760px){.cx-topo b>i.lg{display:none}}
