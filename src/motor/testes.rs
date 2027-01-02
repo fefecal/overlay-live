@@ -3718,3 +3718,43 @@ fn so_o_que_a_pessoa_escolhe_segue_para_a_outra_live() {
     assert_eq!(m.sessao.numeros_da_meta().moedas, 60);
     assert_eq!(m.sessao.numeros_vistos().moedas, 10);
 }
+
+// ---- murais ----
+
+#[test]
+fn mural_guarda_quem_subiu_e_atravessa_a_queda_da_live() {
+    let mut m = motor();
+    let subiu = |tipo, quem: &str, antes, nivel| Evento {
+        tipo,
+        nome: quem.into(),
+        usuario: quem.to_lowercase(),
+        antes,
+        clube: if tipo == Tipo::Clube { nivel } else { 0 },
+        doador: if tipo == Tipo::Doador { nivel } else { 0 },
+        ..Default::default()
+    };
+    m.sessao.subiu(&subiu(Tipo::Clube, "Ana", 4, 5), 1_000);
+    m.sessao.subiu(&subiu(Tipo::Clube, "Bia", 11, 12), 2_000);
+    m.sessao.subiu(&subiu(Tipo::Clube, "Ana", 5, 6), 3_000);
+    m.sessao.subiu(&subiu(Tipo::Doador, "Ana", 19, 20), 4_000);
+    let mural = m.sessao.mural();
+    let clube = mural["clube"].as_array().unwrap();
+    let nomes: Vec<_> = clube.iter().map(|p| &p["nome"]).collect();
+    assert_eq!(nomes, ["Bia", "Ana"], "do maior para o menor, cada um uma vez");
+    assert_eq!((&clube[1]["antes"], &clube[1]["nivel"]), (&json!(4), &json!(6)));
+    assert_eq!(mural["doador"][0]["nivel"], 20);
+    assert!(clube[0].get("usuario").is_none(), "o @ não vai para a tela");
+
+    // Combo que cresce fica numa linha só, e presente pequeno não entra.
+    let grande = |id: &str, moedas| Evento { id: id.into(), moedas, hora: 5_000, ..Default::default() };
+    assert!(!m.sessao.guardar_grande(&grande("x", 50)));
+    assert!(m.sessao.guardar_grande(&grande("x", 150)));
+    assert!(m.sessao.guardar_grande(&grande("x", 200)));
+    assert_eq!(m.sessao.grandes.len(), 1);
+    assert_eq!(m.sessao.grandes[0].moedas, 200);
+
+    let (subiram, grandes) = m.sessao.clone().de_hoje(3_600_000);
+    assert_eq!((subiram.len(), grandes.len()), (3, 1), "a live caiu e voltou");
+    let (subiram, grandes) = m.sessao.de_hoje(13 * 3_600_000);
+    assert_eq!((subiram.len(), grandes.len()), (0, 0), "outro dia");
+}

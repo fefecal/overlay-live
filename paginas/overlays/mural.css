@@ -1,0 +1,6 @@
+.mural{position:relative;padding:5px 6px;display:block}.mural>.tit{display:block;height:30px;margin:0 0 4px;font-size:calc(22px*var(--k));line-height:30px;color:var(--cor);max-width:100%}.mural>.tit[hidden]{display:none}.lugar{display:flex;gap:8px}.f-coluna .lugar{flex-direction:column}
+.mural .linha{flex:none;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:252px;height:60px;padding:0 9px 0 6px}.mural .cara{flex:none;width:44px;height:44px;font-size:22px;border-radius:50%;box-shadow:0 0 0 2.5px var(--anel)}.mural .dados{flex:1;min-width:0;display:grid;gap:0}.mural .nome{font-size:calc(21px*var(--k));line-height:1.15}.que{font-size:calc(15px*var(--k));line-height:1.15;opacity:.85}.que[hidden]{display:none}.nv{flex:none;font-size:24px;line-height:1}
+.semcx :is(.nome,.que,.tit){text-shadow:var(--sombra)}
+/* letra de ponto e caixa de diálogo: a moldura come a altura da linha */
+.e-aventura .linha.linha .nome.nome{font-size:21px!important;line-height:1}.e-aventura .linha.linha .que{font-size:15px!important;line-height:1}.e-aventura .linha.linha .cara.cara{width:38px;height:38px}
+.tx.e-impacto2.pl.mural .linha.linha.caixa{margin:4px 6px 4px 4px;width:242px;height:52px}.tx.e-impacto2.pl.mural .cara.cara{width:40px;height:40px}

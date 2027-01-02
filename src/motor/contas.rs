@@ -407,6 +407,7 @@ impl Motor {
                 ..Default::default()
             };
             aviso.origem.clube_antes = antes;
+            self.por_no_mural(&aviso, agora);
             self.anunciar(aviso, agora);
         }
     }
@@ -467,7 +468,14 @@ impl Motor {
             origem: e.origem.clone(),
             ..Default::default()
         };
+        self.por_no_mural(&aviso, agora);
         self.anunciar(aviso, agora);
+    }
+
+    fn por_no_mural(&mut self, aviso: &Evento, agora: u64) {
+        self.sessao.subiu(aviso, agora);
+        self.salvar_sessao = true;
+        self.sujar(Parte::Mural);
     }
 
     pub(super) fn parte_clube(&self) -> Value {

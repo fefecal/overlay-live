@@ -52,6 +52,7 @@ impl Motor {
             "destaques" => {
                 self.esquecer_ultimo("presente");
                 self.esquecer_ultimo("seguidor");
+                // O que já passou pelo mural a página desconta pela hora.
                 let todas = [Contado::Maior, Contado::Sequencia, Contado::Moedas, Contado::Curtidas];
                 contas.extend(todas);
             }

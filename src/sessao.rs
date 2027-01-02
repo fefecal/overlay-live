@@ -5,9 +5,10 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::config::Assunto;
-use crate::evento::Evento;
+use crate::evento::{Evento, Tipo, TipoDeSelo};
 
 pub const TOP: usize = 23;
 const MAX_MOMENTOS: usize = 30;
@@ -16,6 +17,13 @@ const MAX_AGRADECER: usize = 100;
 const MAX_PARTICIPARAM: usize = 50_000;
 const PRESENTES_NO_RESUMO: usize = 20;
 const MAX_METAS: usize = 50;
+/// Moedas de um presente que pode entrar nos destaques. Cada overlay escolhe o
+/// seu mínimo, que não desce daqui.
+const GRANDE: u64 = 99;
+const MAX_GRANDES: usize = 30;
+const MAX_SUBIRAM: usize = 200;
+/// Quanto tempo um presente ou uma subida ainda é "de hoje".
+const HOJE_MS: u64 = 12 * 3_600_000;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -273,6 +281,29 @@ pub struct Sessao {
     pub recomeco: Recomeco,
     /// Overlays zerados no meio da live, pelo nome do link.
     pub zerados: HashMap<String, Zerado>,
+    /// Quem subiu de nível hoje, no clube de fãs e como doador.
+    pub subiram: Vec<Subida>,
+    /// Os últimos presentes grandes de hoje.
+    pub grandes: Vec<Momento>,
+}
+
+/// Alguém que subiu de nível, para os murais.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Subida {
+    pub usuario: String,
+    pub nome: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foto: Option<String>,
+    /// `Nivel` é o de doador.
+    pub tipo: TipoDeSelo,
+    pub nivel: u32,
+    /// O nível que a pessoa tinha antes da primeira subida de hoje.
+    pub antes: u32,
+    pub entrou: bool,
+    pub hora: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selo: Option<String>,
 }
 
 /// O que cada overlay já tinha contado quando foi zerado: a página desconta.
@@ -397,6 +428,81 @@ impl Sessao {
         let soma = |r: &mut Ranking| r.somar(&e.usuario, &e.nome, e.foto.as_ref(), quanto);
         let mudou = soma(da_live);
         de_novo.as_mut().is_some_and(soma) || mudou
+    }
+
+    /// Põe no mural quem subiu. Quem sobe de novo fica numa linha só.
+    pub fn subiu(&mut self, e: &Evento, agora: u64) {
+        let (tipo, nivel) = match e.tipo {
+            Tipo::Clube => (TipoDeSelo::Clube, e.clube),
+            Tipo::Doador => (TipoDeSelo::Nivel, e.doador),
+            _ => return,
+        };
+        let selo = e.selos.iter().find(|s| s.tipo == tipo);
+        let mut nova = Subida {
+            usuario: e.usuario.clone(),
+            nome: e.nome.clone(),
+            foto: e.foto.clone(),
+            tipo,
+            nivel,
+            antes: e.antes,
+            entrou: e.entrou,
+            hora: agora,
+            selo: selo.and_then(|s| s.imagem.clone()),
+        };
+        let mesma = |s: &Subida| s.tipo == tipo && s.usuario == e.usuario;
+        if let Some(i) = self.subiram.iter().position(mesma) {
+            let velha = self.subiram.remove(i);
+            nova.antes = velha.antes;
+            nova.entrou |= velha.entrou;
+            nova.foto = nova.foto.or(velha.foto);
+        }
+        self.subiram.push(nova);
+        if self.subiram.len() > MAX_SUBIRAM {
+            self.subiram.remove(0);
+        }
+    }
+
+    /// `true` se o presente é grande e entrou, ou cresceu, na lista do mural.
+    pub fn guardar_grande(&mut self, e: &Evento) -> bool {
+        if e.moedas < GRANDE {
+            return false;
+        }
+        self.grandes.retain(|m| m.id != e.id);
+        self.grandes.push(e.into());
+        if self.grandes.len() > MAX_GRANDES {
+            self.grandes.remove(0);
+        }
+        true
+    }
+
+    /// O que do mural ainda é de hoje, para a sala nova. Conta doze horas, e não
+    /// o dia do calendário, porque muita live atravessa a meia-noite.
+    pub fn de_hoje(&mut self, agora: u64) -> (Vec<Subida>, Vec<Momento>) {
+        let hoje = |hora: u64| agora.saturating_sub(hora) < HOJE_MS;
+        let mut subiram = std::mem::take(&mut self.subiram);
+        let mut grandes = std::mem::take(&mut self.grandes);
+        subiram.retain(|s| hoje(s.hora));
+        grandes.retain(|m| hoje(m.hora));
+        (subiram, grandes)
+    }
+
+    /// O mural do jeito que as páginas leem. O @ não vai para a tela de quem assiste.
+    pub fn mural(&self) -> Value {
+        let de = |tipo: TipoDeSelo| -> Vec<Value> {
+            let mut dele: Vec<&Subida> = self.subiram.iter().filter(|s| s.tipo == tipo).collect();
+            dele.sort_by(|a, b| b.nivel.cmp(&a.nivel).then(b.hora.cmp(&a.hora)));
+            let linha = |s: &Subida| {
+                json!({
+                    "nome": s.nome, "foto": s.foto, "nivel": s.nivel, "antes": s.antes,
+                    "entrou": s.entrou, "hora": s.hora, "selo": s.selo,
+                })
+            };
+            dele.into_iter().map(linha).collect()
+        };
+        json!({
+            "clube": de(TipoDeSelo::Clube), "doador": de(TipoDeSelo::Nivel),
+            "grandes": self.grandes,
+        })
     }
 
     /// Guarda o presente se ele é o maior da live, ou desde o recomeço.

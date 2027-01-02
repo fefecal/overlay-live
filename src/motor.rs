@@ -136,9 +136,11 @@ pub enum Parte {
     Salvar,
     /// Overlays zerados no meio da live, com o que já tinham contado.
     Zerados,
+    /// Quem subiu no clube e como doador, e os presentes grandes, para os murais.
+    Mural,
 }
 
-pub const PARTES: [(Parte, &str); 42] = [
+pub const PARTES: [(Parte, &str); 43] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -181,6 +183,7 @@ pub const PARTES: [(Parte, &str); 42] = [
     (Parte::BatalhaGente, "batalha_gente"),
     (Parte::Salvar, "salvar"),
     (Parte::Zerados, "zerados"),
+    (Parte::Mural, "mural"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -497,6 +500,7 @@ impl Motor {
             Parte::BatalhaGente => self.parte_batalha_gente(),
             Parte::Salvar => self.parte_salvar(),
             Parte::Zerados => json!(self.sessao.zerados),
+            Parte::Mural => self.sessao.mural(),
             Parte::Maratona => self.parte_maratona(agora),
             Parte::Enquete => self.parte_enquete(),
             Parte::Leilao => self.parte_leilao(),
@@ -632,7 +636,11 @@ impl Motor {
                 true => Vec::new(),
                 false => std::mem::take(&mut self.sessao.tabela),
             };
+            // A live que cai e volta é outra sala, e quem subiu hoje continua no mural.
+            let (subiram, grandes) = self.sessao.de_hoje(agora);
             self.sessao = Sessao {
+                subiram,
+                grandes,
                 tabela,
                 antes,
                 antes_da_meta,
@@ -918,6 +926,9 @@ impl Motor {
         let este = Pessoa::from(e);
         if !e.teste {
             self.sessao.conferir_maior(e);
+            if self.sessao.guardar_grande(e) {
+                self.sujar(Parte::Mural);
+            }
         }
         // O teste passa pela tela sozinho e não vira "último presente" da live.
         if e.teste {

@@ -15,6 +15,8 @@ let ws, pedido = '', lista = [], alerta = null, toca = 0, comSom = new Set(), li
 const semOQueJaTinha = id => ({
   numeros: { get() { const z = estado.zerados?.[id]?.numeros, n = estado.numeros; if (!z || !n) return n; const r = { ...n }; for (const k in z) if (z[k]) r[k] = Math.max(0, (n[k] || 0) - z[k]); return r; } },
   por_presente: { get() { const z = estado.zerados?.[id]?.presentes, p = estado.por_presente; if (!z || !p) return p; const r = Object.fromEntries(Object.entries(p).map(([k, x]) => [k, z[k] ? { ...x, quantidade: Math.max(0, x.quantidade - z[k]) } : x]).filter(([, x]) => x.quantidade)); return p.prova ? Object.defineProperty(r, 'prova', { value: p.prova }) : r; } },
+  /* o mural e os destaques só mostram o que veio depois */
+  mural: { get() { const z = estado.zerados?.[id]?.hora, m = estado.mural; return z && m ? Object.fromEntries(Object.entries(m).map(([k, l]) => [k, l.filter(p => p.hora > z)])) : m; } },
 }), zeradas = new Map();
 function zerar() {
   for (const o of lista) { const hora = estado.zerados?.[o.id]?.hora; if (!hora || zeradas.get(o.id) === hora) continue; zeradas.set(o.id, hora); if (o.tipo === 'chat') conversa.splice(0, conversa.length, ...conversa.filter(e => (e.hora || 0) > hora)); (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.zerar(); }
@@ -103,16 +105,17 @@ const PROVA = {
   },
   ultimo(v, l) { for (const e of l) if (e.tipo === 'presente') { v.presente = e; if (!v.maior || e.moedas >= v.maior.moedas) v.maior = e; } else if (e.tipo === 'seguir') v.seguidor = e; else if (e.tipo === 'compartilhar') v.compartilhou = e; return v; },
   sequencia(v, l) { return l.filter(e => e.tipo === 'presente').reduce((a, e) => e.quantidade > (a?.quantidade || 0) ? e : a, v); },
+  mural(v, l) { for (const e of l) { const t = e.tipo; if (t === 'presente' && custo(e) >= 99) v.grandes = [...(v.grandes || []).filter(p => p.id !== e.id), { ...e, hora: e.hora || Date.now() }]; if (t !== 'clube' && t !== 'doador') continue; v[t] = [{ nome: e.nome, foto: e.foto, nivel: e[t], antes: e.antes || e[t] - 1, entrou: e.entrou, hora: e.hora || Date.now(), selo: e.selos?.find(s => s.tipo === (t === 'doador' ? 'nivel' : t))?.imagem }, ...(v[t] || []).filter(p => p.nome !== e.nome)]; } return v; },
   clube(v, l) { const e = l.findLast(e => e.tipo === 'clube'); if (e) v.subiu = { nome: e.nome, foto: e.foto, nivel: e.clube, entrou: e.entrou, hora: e.hora }; return v; },
 };
 const quantoVale = (m, e) => m.conta === 'moedas' ? e.tipo === 'presente' ? custo(e) : 0 : m.conta === 'presente' ? e.tipo === 'presente' && e.presente === m.presente ? e.soma : 0
   : { presente: 'presentes', curtidas: 'curtidas', seguir: 'seguidores', compartilhar: 'compartilhamentos', assinar: 'assinantes', comentario: 'comentarios' }[e.tipo] === m.conta ? e.soma || 1 : 0;
 const refazer = () => { for (const n in PROVA) if (n in reais) receber({ t: 'parte', n, v: reais[n] }); };
-function experimentar(e) { if (!['presente', 'seguir', 'compartilhar', 'curtidas', 'assinar', 'meta', 'clube'].includes(e.tipo)) return; provas.push(e); clearTimeout(volta); volta = setTimeout(() => { provas = []; refazer(); }, 12000); refazer(); }
+function experimentar(e) { if (!['presente', 'seguir', 'compartilhar', 'curtidas', 'assinar', 'meta', 'clube', 'doador'].includes(e.tipo)) return; provas.push(e); clearTimeout(volta); volta = setTimeout(() => { provas = []; refazer(); }, 12000); refazer(); }
 
 /* Um botão de teste do painel. Só as peças pedidas reagem, com valores postos por cima dos de verdade, que voltam sozinhos depois.
    v: { ids ou tipos, e um destes: i (qual teste da peça, com amostras e partes de exemplo), m (uma mensagem), quase (leva a meta até um ponto) } */
-const DURA = { musica: 7200, tocador: 7200, enquete: 7200, leilao: 10200, maratona: 9200, batalha: 9200, salvar: 9500, ranking: 15200 }, emProva = new Map();
+const DURA = { musica: 7200, tocador: 7200, enquete: 7200, leilao: 10200, maratona: 9200, batalha: 9200, salvar: 9500, mural: 9500, ranking: 15200 }, emProva = new Map();
 const vazio = x => !x || (typeof x === 'object' && Object.values(x).every(vazio));
 const completa = (real, exemplo) => vazio(real) && Array.isArray(exemplo) ? exemplo : { ...exemplo, ...real, ...Object.fromEntries(Object.entries(exemplo).map(([k, v]) => [k, real?.[k] !== undefined && (typeof v !== 'object' && typeof v !== 'string' || !vazio(real[k])) ? real[k] : typeof v === 'boolean' ? false : v])) };
 async function provar(v) {
