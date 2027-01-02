@@ -23,13 +23,16 @@ let mexeu = 0; for (const q of ['wheel', 'scroll', 'pointerdown', 'keydown']) ad
 const maoParada = async () => { const ate = performance.now() + 6000; while (performance.now() < ate && performance.now() - mexeu < 220) await espera(60); };
 /* na foto o navegador esquece de esconder o verso do que gira em 3D, e a moeda sairia espelhada */
 const matriz = n => { const t = getComputedStyle(n).transform; return new DOMMatrix(t === 'none' ? '' : t); }, deCostas = n => { let m = matriz(n); for (let p = n.parentElement; p && getComputedStyle(p).transformStyle === 'preserve-3d'; p = p.parentElement) m = matriz(p).multiply(m); return m.m33 < 0; };
+/* alguns overlays guardam outros por dentro, cada um na sua raiz */
+const dentro = r => [...r.querySelectorAll('*')].filter(e => e._esperaTema && e.shadowRoot), raizes = r => [r, ...dentro(r).flatMap(e => raizes(e.shadowRoot))];
 async function fotografar(peca, w, a, k) {
   const el = peca.el, raiz = el.shadowRoot, W = w + BORDA * 2, A = a + BORDA * 2, cs = getComputedStyle(el), familias = new Set(), extra = [];
   const caixa = h('div.retratada', { style: `${el.style.cssText};position:absolute;left:${BORDA}px;top:${BORDA}px;font:${cs.font};color:${cs.color};line-height:${cs.lineHeight};letter-spacing:${cs.letterSpacing};text-align:${cs.textAlign}` }), nos = [...raiz.children]; caixa.append(...nos.map(n => n.cloneNode(true)));
   const de = nos.flatMap(n => [n, ...n.querySelectorAll('*')]), para = [...caixa.children].flatMap(n => [n, ...n.querySelectorAll('*')]), fazendo = [];
   de.forEach((n, i) => {
     const c = para[i], e = getComputedStyle(n); if (e.backfaceVisibility === 'hidden' && deCostas(n)) c.style.visibility = 'hidden'; for (const f of e.fontFamily.split(',')) familias.add(f.trim().replace(/["']/g, '').toLowerCase());
-    if (n.tagName === 'CANVAS') { if (n.width && n.height && n.offsetWidth) { c.style.background = `url(${n.toDataURL()}) 0 0/100% 100% no-repeat`; c.width = c.height = 1; c.style.width = n.offsetWidth + 'px'; c.style.height = n.offsetHeight + 'px'; } }
+    if (n._esperaTema && n.shadowRoot) { if (e.visibility !== 'hidden' && n.offsetWidth) fazendo.push(fotografar({ el: n }, n.offsetWidth, n.offsetHeight, k).then(async b => { if (!b) return; if (!c.style.position) c.style.position = 'relative'; c.append(h('img', { src: await paraDados(b), style: `position:absolute;left:${-BORDA}px;top:${-BORDA}px;width:${n.offsetWidth + BORDA * 2}px;height:${n.offsetHeight + BORDA * 2}px;max-width:none` })); })); }
+    else if (n.tagName === 'CANVAS') { if (n.width && n.height && n.offsetWidth) { c.style.background = `url(${n.toDataURL()}) 0 0/100% 100% no-repeat`; c.width = c.height = 1; c.style.width = n.offsetWidth + 'px'; c.style.height = n.offsetHeight + 'px'; } }
     else if (n.tagName === 'IMG') { const u = n.currentSrc || n.src; c.removeAttribute('src'); c.removeAttribute('srcset'); if (u && n.offsetWidth) { c.style.width = n.offsetWidth + 'px'; c.style.height = n.offsetHeight + 'px'; fazendo.push(figura(u).then(d => { d ? c.src = d : c.remove(); })); } }
     else if (n.tagName === 'image') { const u = n.href?.baseVal; if (u && !u.startsWith('data:')) fazendo.push(figura(new URL(u, location.href).href).then(d => { c.removeAttribute('xlink:href'); c.setAttribute('href', d); })); }
     if (n.scrollTop || n.scrollLeft) for (const f of c.children) f.style.translate = `${-n.scrollLeft}px ${-n.scrollTop}px`;
@@ -63,8 +66,8 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
     await imagens(); const mod = MOD[o.tipo], letra = { ...padroes(mod, o.estilo), ...o.opcoes }.letra; await document.fonts.load(`40px "${letra}"`).catch(() => {}); await mod.aquecer?.({ o: { ...padroes(mod, o.estilo), ...o.opcoes }, estado }); await maoParada(); await folga();
     oficina.isConnected || document.body.append(oficina); let peca, b;
     try {
-      await adiantar(() => peca ? [peca.el.shadowRoot] : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
-      await peca.pronta(); await document.fonts.ready; await new Promise(f => requestAnimationFrame(f)); peca.parar(true); /* a letra de metal espera estar à vista para se desenhar, e aqui nada aparece */ for (const e of peca.el.shadowRoot.querySelectorAll('.metal')) desenharMetal(e); const k = escala(o); peca.foto(k); const [w, a] = peca.tamanho(); b = await fotografar(peca, w, a, k);
+      await adiantar(() => peca ? raizes(peca.el.shadowRoot) : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
+      await peca.pronta(); await document.fonts.ready; await new Promise(f => requestAnimationFrame(f)); peca.parar(true); /* a letra de metal espera estar à vista para se desenhar, e aqui nada aparece */ for (const r of raizes(peca.el.shadowRoot)) for (const e of r.querySelectorAll('.metal')) desenharMetal(e); const k = escala(o); peca.foto(k); const [w, a] = peca.tamanho(); b = await fotografar(peca, w, a, k);
     } finally { peca?.tirar(); }
     if (onde) await c.put(onde, new Response(b || '', { headers: b ? { 'content-type': 'image/webp' } : { 'x-vazio': '1' } })).catch(() => {}); return b;
   }

@@ -156,8 +156,9 @@ export function montar(overlay, mod, estado, conversa = []) {
     const tudo = a.escopo === 'meta' || !!a.teste; /* a cena da Meta da live ocupa a tela; o que a pessoa solta por tecla aparece menor, no canto, e o presente continua à vista */ extra.classList.toggle('no-canto', !tudo); no.classList.toggle('por-baixo', tudo && !a.saindo); mod.alerta(extra, c, { ...a, cima: true, ...a.imagem_propria && { imagem: a.imagem_propria } }); clearTimeout(tiraExtra); tiraExtra = setTimeout(semExtra, Math.max(1500, (a.fim || 0) - Date.now() + (a.saindo ? 900 : 4000)));
   }
   const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
+  const pronta = el._esperaTema = async () => { while (vindo.length) await vindo.pop(); for (const e of raiz.querySelectorAll('*')) await e._esperaTema?.(); /* quem guarda outros overlays por dentro espera por eles */ };
   return {
-    el, atualizar, /* começa de novo, como se tivesse acabado de entrar na tela */ zerar() { mod.largar?.(no, c); chave = ''; atualizar(overlay); }, tamanho, /* para a foto: espera o tema chegar e se pintar */ async pronta() { while (vindo.length) await vindo.pop(); }, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: () => recortada(o, cheio()), mod, ocupada: () => !!mod.ocupada?.(no),
+    el, atualizar, /* começa de novo, como se tivesse acabado de entrar na tela */ zerar() { mod.largar?.(no, c); chave = ''; atualizar(overlay); }, tamanho, /* para a foto: espera o tema chegar e se pintar */ pronta, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: () => recortada(o, cheio()), mod, ocupada: () => !!mod.ocupada?.(no),
     dentro: () => mod.dentro?.(no) || [],
     receber(m) {
       mod.receber?.(no, c, m);
