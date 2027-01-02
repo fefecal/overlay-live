@@ -1,9 +1,10 @@
-//! Roletas, batalha, maratona, enquete e leilão.
+//! Roletas, batalha, maratona, enquete, leilão e o Reset ou Salvar.
 
 use std::collections::{HashMap, VecDeque};
 
 use serde_json::{Value, json};
 
+use super::salvar::{Disputa, Fato, Quem, Regras};
 use super::{Motor, Parte, Saida, mesmo_presente};
 use crate::config::{ContaDaBatalha, ContaDoLeilao, Enquete, Leilao, ModoBatalha, Roleta, Time, Voto};
 use crate::evento::{Evento, Resultado, Tipo};
@@ -17,6 +18,11 @@ const MAX_GIROS: usize = 50;
 const MAX_SAIU: usize = 10;
 const ENTRE_RODADAS_MS: u64 = 6_000;
 const EMPATE: i32 = -1;
+/// A rodada sem tempo marcado: só acaba quando a pessoa manda.
+const SEM_FIM: u64 = u64::MAX;
+/// Quanta gente cabe na tabela de vitórias, e quantas vitórias dá para desfazer.
+const MAX_TABELA: usize = 500;
+const MAX_DADAS: usize = 100;
 
 /// Quem pediu o giro ou ganhou a disputa.
 #[derive(Clone, Default)]
@@ -90,9 +96,15 @@ pub(super) struct Batalha {
     /// Todos que apoiaram nesta rodada e na batalha inteira.
     rodada_atual: Ranking,
     geral: Ranking,
+    /// Como `geral` estava quando a rodada começou, para dar para anular.
+    geral_antes: Ranking,
+    /// Número desta batalha, para saber de qual é cada vitória dada.
+    numero: u64,
     rodada: u32,
     /// Hora da próxima rodada, durante a pausa.
     pub(super) proxima: Option<u64>,
+    /// Hora em que a pessoa pausou: o tempo não anda e os presentes não contam.
+    pausou: Option<u64>,
     desempatando: bool,
     /// O tempo em dobro já foi anunciado às páginas.
     dobrou: bool,
@@ -149,6 +161,45 @@ impl Batalha {
     fn vitorias(&self, lado: usize) -> u32 {
         self.vitorias.get(&self.chave(lado)).map_or(0, |v| v.1)
     }
+
+    fn no_ar(&self) -> bool {
+        self.ativa || self.proxima.is_some()
+    }
+
+    /// A hora que vale para o tempo da rodada: pausada, a da pausa.
+    fn relogio(&self, agora: u64) -> u64 {
+        self.pausou.map_or(agora, |p| p.min(agora))
+    }
+
+    /// Volta da pausa com o mesmo tempo que faltava.
+    fn soltar(&mut self, agora: u64) {
+        let Some(hora) = self.pausou.take() else {
+            return;
+        };
+        let parada = agora.saturating_sub(hora);
+        self.inicio += parada;
+        self.fim = self.fim.saturating_add(parada);
+        self.proxima = self.proxima.map(|p| p + parada);
+    }
+}
+
+/// Como uma rodada termina.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fecho {
+    /// O tempo acabou.
+    Tempo,
+    /// A pessoa encerrou, e a próxima vem em seguida.
+    Seguir,
+    /// A pessoa encerrou a batalha inteira.
+    Acabar,
+}
+
+/// Uma vitória que dá para desfazer.
+struct Dada {
+    batalha: u64,
+    chave: String,
+    /// Quem ganhou uma na tabela com ela.
+    na_tabela: Option<String>,
 }
 
 /// Quanta gente cabe na fila da batalha.
@@ -163,6 +214,15 @@ struct Somou {
     foto: Option<String>,
     presente: String,
     imagem: Option<String>,
+}
+
+impl Dinamicas {
+    /// O que não passa de uma live para outra.
+    pub(super) fn outra_live(&mut self) {
+        self.fila_da_batalha.clear();
+        self.dadas.clear();
+        self.salvar.limpar();
+    }
 }
 
 #[derive(Default)]
@@ -197,6 +257,9 @@ pub struct Dinamicas {
     pub(super) batalha: Batalha,
     /// Quem espera a vez de lutar.
     pub(super) fila_da_batalha: VecDeque<Colocado>,
+    batalhas: u64,
+    dadas: Vec<Dada>,
+    pub(super) salvar: Disputa,
     enquete: EnqueteAberta,
     leilao: LeilaoAberto,
     dobro_ate: u64,
@@ -256,7 +319,14 @@ impl Motor {
             "batalha" => return self.comecar_batalha(agora),
             "batalha_fim" => {
                 if self.dinamicas.batalha.ativa {
-                    self.terminar_rodada(true, agora);
+                    self.terminar_rodada(Fecho::Acabar, agora);
+                } else if self.sem_parar() {
+                    // A última rodada já deu a vitória dela: só não vem outra.
+                    let b = &mut self.dinamicas.batalha;
+                    b.pausou = None;
+                    if b.proxima.take().is_some() {
+                        self.sujar(Parte::Batalha);
+                    }
                 } else if self.dinamicas.batalha.proxima.take().is_some() {
                     // Quem ia desafiar não lutou e volta para a frente da fila.
                     let b = &self.dinamicas.batalha;
@@ -267,6 +337,106 @@ impl Motor {
                     self.terminar_batalha(agora);
                 }
             }
+            "batalha_seguir" => {
+                let b = &mut self.dinamicas.batalha;
+                if b.ativa {
+                    self.terminar_rodada(Fecho::Seguir, agora);
+                } else if b.proxima.is_some() {
+                    self.comecar_rodada(agora);
+                } else {
+                    return Err("não há batalha agora".into());
+                }
+            }
+            "batalha_pausar" => {
+                let b = &mut self.dinamicas.batalha;
+                if !b.no_ar() {
+                    return Err("não há batalha agora".into());
+                }
+                match b.pausou {
+                    Some(_) => b.soltar(agora),
+                    None => b.pausou = Some(agora),
+                }
+                self.sujar(Parte::Batalha);
+            }
+            "batalha_anular" => {
+                let b = &mut self.dinamicas.batalha;
+                if !b.ativa {
+                    return Err("não há rodada para anular".into());
+                }
+                b.geral = std::mem::take(&mut b.geral_antes);
+                b.rodada -= 1;
+                self.comecar_rodada(agora);
+            }
+            "batalha_desfazer" => {
+                let dada = self.dinamicas.dadas.pop().ok_or("não há vitória para desfazer")?;
+                let b = &mut self.dinamicas.batalha;
+                if b.numero == dada.batalha
+                    && let Some(v) = b.vitorias.get_mut(&dada.chave)
+                {
+                    v.1 = v.1.saturating_sub(1);
+                }
+                if let Some(usuario) = dada.na_tabela {
+                    let tabela = &mut self.sessao.tabela;
+                    if let Some(c) = tabela.iter_mut().find(|c| c.usuario == usuario) {
+                        c.valor = c.valor.saturating_sub(1);
+                    }
+                    if let Some(v) = self.sessao.vitorias.get_mut(&usuario) {
+                        *v = v.saturating_sub(1);
+                    }
+                }
+                self.tabela_mudou();
+            }
+            "batalha_vitoria" => {
+                let usuario = texto("usuario").trim();
+                let vitorias = dados["vitorias"].as_u64().ok_or("faltou dizer quantas vitórias")?;
+                let tabela = &mut self.sessao.tabela;
+                match tabela.iter().position(|c| c.usuario == usuario) {
+                    Some(i) => tabela[i].valor = vitorias,
+                    None if usuario.trim_start_matches('@').is_empty() => {
+                        return Err("faltou dizer quem é".into());
+                    }
+                    None if tabela.len() >= MAX_TABELA => {
+                        return Err(format!("a tabela já tem {MAX_TABELA} pessoas"));
+                    }
+                    None => tabela.push(Colocado {
+                        usuario: usuario.to_owned(),
+                        nome: match texto("nome").trim() {
+                            "" => usuario.trim_start_matches('@').to_owned(),
+                            nome => nome.to_owned(),
+                        },
+                        foto: dados["foto"].as_str().filter(|f| !f.is_empty()).map(Into::into),
+                        valor: vitorias,
+                    }),
+                }
+                self.tabela_mudou();
+            }
+            "batalha_vitoria_tirar" => {
+                self.sessao.tabela.retain(|c| c.usuario != texto("usuario"));
+                self.tabela_mudou();
+            }
+            // Troca a tabela inteira: é como o painel desfaz um "zerar".
+            "batalha_vitorias" => {
+                let mut nova: Vec<Colocado> =
+                    serde_json::from_value(dados["lista"].clone()).map_err(|e| e.to_string())?;
+                nova.retain(|c| !c.usuario.is_empty());
+                nova.truncate(MAX_TABELA);
+                self.sessao.tabela = nova;
+                self.tabela_mudou();
+            }
+            "batalha_zerar" => {
+                self.sessao.tabela.clear();
+                self.sessao.vitorias.clear();
+                self.dinamicas.dadas.clear();
+                let b = &mut self.dinamicas.batalha;
+                b.vitorias.clear();
+                if b.no_ar() {
+                    b.rodada = 0;
+                    b.geral = Ranking::default();
+                    self.comecar_rodada(agora);
+                }
+                self.tabela_mudou();
+            }
+            nome if nome.starts_with("salvar_") => return self.mexer_no_salvar(&nome[7..], dados, agora),
             "batalha_somar" => {
                 let lado = dados["lado"].as_u64().unwrap_or(0) as usize;
                 let b = &mut self.dinamicas.batalha;
@@ -291,7 +461,10 @@ impl Motor {
                 if !b.ativa {
                     return Err("não há batalha agora".into());
                 }
-                b.fim = esticar(b.fim, segundos(dados), agora);
+                if b.fim == SEM_FIM {
+                    return Err("esta rodada não tem tempo marcado".into());
+                }
+                b.fim = esticar(b.fim, segundos(dados), b.relogio(agora));
                 self.dinamicas.batalha.dobrou = self.em_dobro(agora);
                 self.sujar(Parte::Batalha);
             }
@@ -392,6 +565,7 @@ impl Motor {
     /// Cada pedaço de um combo, assim que chega.
     pub(super) fn dinamicas_presente(&mut self, e: &Evento, moedas: u64, agora: u64) {
         self.batalha_presente(e, moedas, agora);
+        self.salvar_presente(e, agora);
         self.enquete_presente(e);
         self.lance(e, moedas, agora);
         self.tempo_das_moedas(e, moedas, agora);
@@ -418,6 +592,7 @@ impl Motor {
             Parte::Roleta,
             Parte::Roletas,
             Parte::Batalha,
+            Parte::Salvar,
             Parte::Maratona,
         ] {
             self.sujar(parte);
@@ -432,10 +607,13 @@ impl Motor {
         });
         let b = &d.batalha;
         let dobro = u64::from(self.config.batalha.dobro) * 1_000;
+        let anda = b.pausou.is_none();
+        let corre = anda && b.ativa && b.fim != SEM_FIM;
         let outros = [
-            b.ativa.then_some(b.fim),
-            (b.ativa && dobro > 0 && !b.dobrou).then(|| b.fim.saturating_sub(dobro)),
-            b.proxima,
+            corre.then_some(b.fim),
+            (corre && dobro > 0 && !b.dobrou).then(|| b.fim.saturating_sub(dobro)),
+            b.proxima.filter(|_| anda),
+            d.salvar.proximo(),
             self.sessao.maratona_fim,
             (d.dobro_ate > 0).then_some(d.dobro_ate),
             d.enquete.ativa.then_some(d.enquete.fim),
@@ -446,9 +624,12 @@ impl Motor {
 
     pub(super) fn dinamicas_na_hora(&mut self, agora: u64) {
         self.girar_as_que_podem(agora);
+        self.salvar_na_hora(agora);
         let b = &self.dinamicas.batalha;
-        if b.ativa && agora >= b.fim {
-            self.terminar_rodada(false, agora);
+        if b.pausou.is_some() {
+            // Parada, a batalha espera a pessoa voltar.
+        } else if b.ativa && agora >= b.fim {
+            self.terminar_rodada(Fecho::Tempo, agora);
         } else if b.proxima.is_some_and(|hora| agora >= hora) {
             self.comecar_rodada(agora);
         } else if b.ativa && !b.dobrou && self.em_dobro(agora) {
@@ -676,7 +857,9 @@ impl Motor {
                 times.collect()
             }
         };
+        self.dinamicas.batalhas += 1;
         self.dinamicas.batalha = Batalha {
+            numero: self.dinamicas.batalhas,
             lados,
             ..Default::default()
         };
@@ -685,16 +868,22 @@ impl Motor {
     }
 
     fn comecar_rodada(&mut self, agora: u64) {
-        let segundos = self.config.batalha.segundos.clamp(10, 86_400);
+        // Zero é sem tempo marcado.
+        let prazo = match self.config.batalha.segundos {
+            0 => None,
+            s => Some(u64::from(s.clamp(10, 86_400)) * 1_000),
+        };
         let b = &mut self.dinamicas.batalha;
         b.proxima = None;
+        b.pausou = None;
+        b.geral_antes = b.geral.clone();
         for lado in &mut b.lados {
             lado.valor = 0;
         }
         b.ativa = true;
         b.rodada += 1;
         b.inicio = agora;
-        b.fim = agora + u64::from(segundos) * 1_000;
+        b.fim = prazo.map_or(SEM_FIM, |p| agora + p);
         b.rodada_atual = Ranking::default();
         b.desempatando = false;
         b.dobrou = false;
@@ -704,13 +893,82 @@ impl Motor {
 
     fn em_dobro(&self, agora: u64) -> bool {
         let (b, dobro) = (&self.dinamicas.batalha, self.config.batalha.dobro);
-        b.ativa && dobro > 0 && agora + u64::from(dobro) * 1_000 >= b.fim
+        b.ativa && dobro > 0 && b.relogio(agora) + u64::from(dobro) * 1_000 >= b.fim
+    }
+
+    /// Uma rodada atrás da outra, até a pessoa encerrar. Na fila de desafiantes
+    /// quem decide isso é a fila.
+    fn sem_parar(&self) -> bool {
+        let config = &self.config.batalha;
+        config.rodadas == 0 && config.modo != ModoBatalha::Fila
+    }
+
+    fn valendo(&self) -> bool {
+        let b = &self.dinamicas.batalha;
+        b.ativa && b.pausou.is_none()
+    }
+
+    fn tabela_mudou(&mut self) {
+        self.salvar_sessao = true;
+        self.sujar(Parte::Batalha);
+    }
+
+    /// Quem a pessoa pôs na tabela pelo @ vira a pessoa de verdade quando aparece.
+    fn casar_arroba(&mut self, e: &Evento) {
+        let dela = e.origem.arroba.trim().trim_start_matches('@').to_lowercase();
+        let tabela = &mut self.sessao.tabela;
+        let igual = |c: &Colocado| c.usuario.strip_prefix('@').is_some_and(|a| a.to_lowercase() == dela);
+        let Some(i) = tabela.iter().position(igual).filter(|_| !dela.is_empty()) else {
+            return;
+        };
+        let posta = tabela.remove(i);
+        match tabela.iter_mut().find(|c| c.usuario == e.usuario) {
+            Some(c) => c.valor += posta.valor,
+            None => tabela.insert(
+                i,
+                Colocado {
+                    usuario: e.usuario.clone(),
+                    nome: e.nome.clone(),
+                    foto: e.foto.clone(),
+                    valor: posta.valor,
+                },
+            ),
+        }
+        self.tabela_mudou();
+    }
+
+    /// Uma vitória para a pessoa, na live e na tabela. Time e teste ficam de fora.
+    fn dar_vitoria(&mut self, c: &Colocado) -> Option<String> {
+        if c.usuario.is_empty() || de_teste(&c.usuario) {
+            return None;
+        }
+        *self.sessao.vitorias.entry(c.usuario.clone()).or_default() += 1;
+        let tabela = &mut self.sessao.tabela;
+        match tabela.iter_mut().find(|t| t.usuario == c.usuario) {
+            Some(t) => {
+                t.valor += 1;
+                t.nome.clone_from(&c.nome);
+                if c.foto.is_some() {
+                    t.foto.clone_from(&c.foto);
+                }
+            }
+            None => {
+                if tabela.len() >= MAX_TABELA {
+                    let menor = (0..tabela.len()).min_by_key(|&i| tabela[i].valor);
+                    menor.map(|i| tabela.remove(i));
+                }
+                tabela.push(Colocado { valor: 1, ..c.clone() });
+            }
+        }
+        self.salvar_sessao = true;
+        Some(c.usuario.clone())
     }
 
     fn batalha_presente(&mut self, e: &Evento, moedas: u64, agora: u64) {
-        if !self.dinamicas.batalha.ativa || self.config.batalha.conta != ContaDaBatalha::Presentes {
+        if !self.valendo() || self.config.batalha.conta != ContaDaBatalha::Presentes {
             return;
         }
+        self.casar_arroba(e);
         let pontos = moedas * if self.em_dobro(agora) { 2 } else { 1 };
         let config = &self.config.batalha;
         let b = &mut self.dinamicas.batalha;
@@ -734,10 +992,11 @@ impl Motor {
 
     /// Na batalha por curtidas cada curtida vale um ponto.
     pub(super) fn batalha_curtidas(&mut self, e: &Evento, agora: u64) {
-        let config = &self.config.batalha;
-        if !self.dinamicas.batalha.ativa || config.conta != ContaDaBatalha::Curtidas {
+        if !self.valendo() || self.config.batalha.conta != ContaDaBatalha::Curtidas {
             return;
         }
+        self.casar_arroba(e);
+        let config = &self.config.batalha;
         let pontos = u64::from(e.soma) * if self.em_dobro(agora) { 2 } else { 1 };
         let b = &mut self.dinamicas.batalha;
         if config.modo == ModoBatalha::Times {
@@ -796,14 +1055,15 @@ impl Motor {
         true
     }
 
-    fn terminar_rodada(&mut self, acabar: bool, agora: u64) {
+    fn terminar_rodada(&mut self, como: Fecho, agora: u64) {
+        let sem_parar = self.sem_parar();
         let config = &self.config.batalha;
         let (rodadas, desempate) = (config.rodadas.max(1), config.desempate);
         let b = &mut self.dinamicas.batalha;
-        self.sujas |= 1 << Parte::Batalha as u8;
+        self.sujas |= 1 << Parte::Batalha as u8 | 1 << Parte::BatalhaGente as u8;
         let vencedor = maior(b.lados.iter().map(|l| l.valor));
         let tem_pontos = b.lados.iter().any(|l| l.valor > 0);
-        if vencedor == EMPATE && tem_pontos && desempate > 0 && !b.desempatando && !acabar {
+        if vencedor == EMPATE && tem_pontos && desempate > 0 && !b.desempatando && como == Fecho::Tempo {
             b.desempatando = true;
             b.fim = agora + u64::from(desempate) * 1_000;
             return;
@@ -819,19 +1079,44 @@ impl Motor {
         // Encerrada antes da hora, a tela conta o tempo de sumir a partir daqui.
         b.fim = b.fim.min(agora);
         b.desempatando = false;
+        b.pausou = None;
+        let numero = b.numero;
+        let mut dada = None;
         let mut tem_maioria = false;
         if let Ok(lado) = usize::try_from(vencedor) {
             let ganhou = b.lados[lado].clone();
             let chave = b.chave(lado);
+            dada = Some((chave.clone(), ganhou.clone()));
             let v = b.vitorias.entry(chave).or_insert((ganhou, 0));
             v.1 += 1;
             tem_maioria = v.1 > rodadas / 2;
         }
+        let ganhou = dada.as_ref().map(|(_, quem)| quem.clone());
+        if let Some((chave, quem)) = dada {
+            // Sem parar, cada rodada já vale uma vitória. Nas outras, só a batalha.
+            let na_tabela = if sem_parar { self.dar_vitoria(&quem) } else { None };
+            let dadas = &mut self.dinamicas.dadas;
+            if dadas.len() >= MAX_DADAS {
+                dadas.remove(0);
+            }
+            dadas.push(Dada { batalha: numero, chave, na_tabela });
+        }
+        if sem_parar {
+            if como != Fecho::Acabar {
+                self.dinamicas.batalha.proxima = Some(agora + ENTRE_RODADAS_MS);
+            }
+            // Rodada em que ninguém mandou nada passa calada.
+            if tem_pontos {
+                self.avisar_vencedor(ganhou.as_ref(), vencedor, agora);
+            }
+            return;
+        }
+        let b = &mut self.dinamicas.batalha;
         let acabou = match fila {
             true => self.dinamicas.fila_da_batalha.is_empty(),
             false => tem_maioria || b.rodada >= rodadas,
         };
-        if acabar || acabou {
+        if como == Fecho::Acabar || acabou {
             self.terminar_batalha(agora);
         } else {
             b.proxima = Some(agora + ENTRE_RODADAS_MS);
@@ -876,15 +1161,28 @@ impl Motor {
         }
         b.campeao = Some(indice);
         b.vencedor.get_or_insert(EMPATE);
+        let numero = b.numero;
         self.sujar(Parte::Batalha);
-        let (quem, texto) = match &campeao {
-            Some(c) => {
-                if !c.usuario.is_empty() && !de_teste(&c.usuario) {
-                    *self.sessao.vitorias.entry(c.usuario.clone()).or_default() += 1;
-                    self.salvar_sessao = true;
-                }
-                (Autor::from(c), format!("{} venceu", c.nome))
+        if let Some(c) = &campeao
+            && let Some(usuario) = self.dar_vitoria(c)
+        {
+            // A vitória da batalha sai junto com a da rodada que a decidiu.
+            let dadas = &mut self.dinamicas.dadas;
+            match dadas.last_mut() {
+                Some(d) if d.batalha == numero && d.chave == usuario => d.na_tabela = Some(usuario),
+                _ => dadas.push(Dada {
+                    batalha: numero,
+                    chave: String::new(),
+                    na_tabela: Some(usuario),
+                }),
             }
+        }
+        self.avisar_vencedor(campeao.as_ref(), indice, agora);
+    }
+
+    fn avisar_vencedor(&mut self, quem: Option<&Colocado>, indice: i32, agora: u64) {
+        let (quem, texto) = match quem {
+            Some(c) => (Autor::from(c), format!("{} venceu", c.nome)),
             None => {
                 let batalha = Autor {
                     nome: "Batalha".into(),
@@ -899,12 +1197,22 @@ impl Motor {
     pub(super) fn parte_batalha(&self, agora: u64) -> Value {
         let (config, b) = (&self.config.batalha, &self.dinamicas.batalha);
         let times = config.modo == ModoBatalha::Times;
+        let sem_parar = self.sem_parar();
+        let na_tabela = |usuario: &str| {
+            let mut tabela = self.sessao.tabela.iter();
+            tabela.find(|c| c.usuario == usuario).map_or(0, |c| c.valor)
+        };
         let lado = |i: usize| {
             let p = b.lados.get(i);
             let mut v = json!({
                 "id": b.chave(i), "nome": p.map_or("", |p| &p.nome), "foto": p.and_then(|p| p.foto.as_ref()),
                 "pontos": p.map_or(0, |p| p.valor), "vitorias_agora": b.vitorias(i),
                 "vitorias": p.and_then(|p| self.sessao.vitorias.get(&p.usuario)),
+                // Time não entra na tabela: valem as rodadas desta batalha.
+                "total": match times {
+                    true => u64::from(b.vitorias(i)),
+                    false => p.map_or(0, |p| na_tabela(&p.usuario)),
+                },
             });
             if let Some(t) = config.times.get(i).filter(|_| times) {
                 v["nome"] = json!(t.nome);
@@ -931,17 +1239,175 @@ impl Motor {
             json!({"id": c.usuario, "nome": c.nome, "foto": c.foto, "pontos": c.valor})
         });
         let destaque = b.geral.top.first();
+        let mut maiores: Vec<&Colocado> = self.sessao.tabela.iter().collect();
+        maiores.sort_by_key(|c| std::cmp::Reverse(c.valor));
+        let maiores = maiores.into_iter().take(3).filter(|_| sem_parar);
+        let maiores = maiores.map(|c| json!({"nome": c.nome, "foto": c.foto, "vitorias": c.valor}));
         json!({
             "modo": config.modo, "conta": config.conta, "segundos": config.segundos, "ativa": b.ativa,
-            "inicio": b.inicio, "fim": b.fim, "vencedor": b.vencedor, "campeao": b.campeao,
-            "rodada": b.rodada, "rodadas": if da_fila { 1 } else { config.rodadas.max(1) },
+            "inicio": b.inicio, "fim": if b.fim == SEM_FIM { 0 } else { b.fim },
+            "vencedor": b.vencedor, "campeao": b.campeao, "rodada": b.rodada,
+            "rodadas": if da_fila { 1 } else { config.rodadas.max(1) },
+            "sem_parar": sem_parar, "sem_tempo": b.ativa && b.fim == SEM_FIM, "pausada": b.pausou,
+            "da_para_desfazer": !self.dinamicas.dadas.is_empty(),
             "entra": da_fila.then_some(&config.entra), "proxima": b.proxima,
             "em_dobro": self.em_dobro(agora), "desempatando": b.desempatando,
             "times": (0..quantos).map(lado).collect::<Vec<_>>(),
             "fila": fila.collect::<Vec<_>>(),
+            "maiores": maiores.collect::<Vec<_>>(),
             "destaque": destaque.map(|d| json!({
                 "nome": d.nome, "foto": d.foto, "pontos": d.valor,
             })),
+        })
+    }
+
+    /// Todos da rodada e a tabela de vitórias. Só o painel pede.
+    pub(super) fn parte_batalha_gente(&self) -> Value {
+        let b = &self.dinamicas.batalha;
+        let mut tabela: Vec<&Colocado> = self.sessao.tabela.iter().collect();
+        tabela.sort_by_key(|c| std::cmp::Reverse(c.valor));
+        let na_tabela = |usuario: &str| {
+            let mut tabela = self.sessao.tabela.iter();
+            tabela.find(|c| c.usuario == usuario).map_or(0, |c| c.valor)
+        };
+        let da_rodada = b.rodada_atual.top.iter().map(|c| {
+            json!({
+                "id": c.usuario, "nome": c.nome, "foto": c.foto, "pontos": c.valor,
+                "vitorias": na_tabela(&c.usuario),
+                "na_tela": b.lados.iter().any(|l| l.usuario == c.usuario),
+            })
+        });
+        let tabela = tabela.iter().map(|c| {
+            json!({"id": c.usuario, "nome": c.nome, "foto": c.foto, "vitorias": c.valor})
+        });
+        json!({"rodada": da_rodada.collect::<Vec<_>>(), "vitorias": tabela.collect::<Vec<_>>()})
+    }
+
+    // ---- reset ou salvar ----
+
+    fn regras_do_salvar(&self) -> Regras {
+        let c = &self.config.salvar;
+        Regras {
+            segundos: c.segundos,
+            guarda: c.guarda,
+            max_guardados: c.max_guardados,
+            recomeca: c.recomeca,
+        }
+    }
+
+    /// Sem o overlay em lugar nenhum, os presentes dele não fazem nada.
+    fn tem_salvar(&self) -> bool {
+        self.config.salvar.ligado && self.config.overlays.iter().any(|o| o.tipo == "salvar")
+    }
+
+    fn salvar_presente(&mut self, e: &Evento, agora: u64) {
+        if !self.tem_salvar() {
+            return;
+        }
+        let deste = |p: &String| !p.trim().is_empty() && mesmo_presente(p, e);
+        let c = &self.config.salvar;
+        let quem = Quem {
+            usuario: e.usuario.clone(),
+            nome: e.nome.clone(),
+            foto: e.foto.clone(),
+        };
+        if deste(&c.reset) {
+            self.disputar(true, quem, e.soma, agora);
+        } else if deste(&c.salva) {
+            self.disputar(false, quem, e.soma, agora);
+        }
+    }
+
+    fn disputar(&mut self, pedir: bool, quem: Quem, quantos: u32, agora: u64) {
+        let regras = self.regras_do_salvar();
+        let d = &mut self.dinamicas.salvar;
+        let fato = match pedir {
+            true => d.pedir(quem, quantos, regras, agora),
+            false => d.salvar(quem, quantos, regras, agora),
+        };
+        self.salvar_mudou();
+        if let Some(fato) = fato {
+            self.avisar_do_salvar(fato, agora);
+        }
+    }
+
+    /// Ao abrir o app no meio de uma live, o que estava guardado continua valendo.
+    pub fn lembrar_guardados(&mut self) {
+        self.dinamicas.salvar.guardados = self.sessao.guardados;
+    }
+
+    fn salvar_mudou(&mut self) {
+        let guardados = self.dinamicas.salvar.guardados;
+        if self.sessao.guardados != guardados {
+            self.sessao.guardados = guardados;
+            self.salvar_sessao = true;
+        }
+        self.sujar(Parte::Salvar);
+    }
+
+    fn avisar_do_salvar(&mut self, fato: Fato, agora: u64) {
+        let d = &self.dinamicas.salvar;
+        let (quem, texto, indice) = match fato {
+            Fato::Zerou => (&d.pediu, "Ninguém salvou", 0),
+            Fato::Salvou => (&d.salvou, "Salvou", 1),
+            Fato::Pediu => (&d.pediu, "Mandou zerar", 2),
+            Fato::Defendeu => (&d.pediu, "O que estava guardado segurou", 3),
+        };
+        let quem = Autor {
+            usuario: quem.usuario.clone(),
+            nome: quem.nome.clone(),
+            foto: quem.foto.clone(),
+            teste: de_teste(&quem.usuario),
+        };
+        self.resultado(Tipo::Salvar, &quem, texto.into(), "", indice, agora);
+    }
+
+    fn salvar_na_hora(&mut self, agora: u64) {
+        let (mudou, fato) = self.dinamicas.salvar.na_hora(agora);
+        if mudou {
+            self.salvar_mudou();
+        }
+        if let Some(fato) = fato {
+            self.avisar_do_salvar(fato, agora);
+        }
+    }
+
+    /// Os botões do painel e as teclas.
+    fn mexer_no_salvar(&mut self, oque: &str, dados: &Value, agora: u64) -> Result<(), String> {
+        const PARADO: &str = "não há contagem agora";
+        match oque {
+            "reset" | "salva" => {
+                let quantos = dados["quantos"].as_u64().unwrap_or(1).clamp(1, 1_000) as u32;
+                let quem = Quem {
+                    nome: self.config.usuario.clone(),
+                    ..Default::default()
+                };
+                self.disputar(oque == "reset", quem, quantos, agora);
+                return Ok(());
+            }
+            "pausar" => {
+                self.dinamicas.salvar.pausar(agora).ok_or(PARADO)?;
+            }
+            "tempo" => {
+                if !self.dinamicas.salvar.esticar(segundos(dados), agora) {
+                    return Err(PARADO.into());
+                }
+            }
+            "limpar" => self.dinamicas.salvar.limpar(),
+            _ => return Err(format!("ação desconhecida: salvar_{oque}")),
+        }
+        self.salvar_mudou();
+        Ok(())
+    }
+
+    pub(super) fn parte_salvar(&self) -> Value {
+        let (d, c) = (&self.dinamicas.salvar, &self.config.salvar);
+        let quem = |q: &Quem| (!q.nome.is_empty()).then(|| json!({"nome": q.nome, "foto": q.foto}));
+        json!({
+            "fase": d.fase.nome(), "faltam": d.faltam, "pedidos": d.pedidos, "salvos": d.salvos,
+            "guardados": d.guardados, "inicio": d.inicio, "fim": d.fim, "pausada": d.pausou,
+            "pediu": quem(&d.pediu), "salvou": quem(&d.salvou), "segundos": c.segundos,
+            "reset": c.reset, "salva": c.salva, "guarda": c.guarda, "ligado": c.ligado,
         })
     }
 

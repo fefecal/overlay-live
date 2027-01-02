@@ -94,13 +94,17 @@ impl Disco {
         let mut motor = Motor::novo(self.config());
         motor.sessao = ler(&self.pasta.join("sessao.json")).unwrap_or_default();
         if crate::nucleo::agora() > motor.sessao.ultima_vez + SESSAO_VALE_MS {
-            let antiga = std::mem::take(&mut motor.sessao);
+            let mut antiga = std::mem::take(&mut motor.sessao);
+            if !motor.config.batalha.zera {
+                motor.sessao.tabela = std::mem::take(&mut antiga.tabela);
+            }
             if !motor.config.local.zerar_a_cada_live {
                 motor.sessao.antes = antiga.para_a_proxima();
                 motor.sessao.alvo = antiga.alvo;
                 motor.sessao.batida = antiga.batida;
             }
         }
+        motor.lembrar_guardados();
         motor.periodos = ler(&self.pasta.join("periodos.json")).unwrap_or_default();
         motor.conta = ler(&self.pasta.join("conta.json")).unwrap_or_default();
         motor.clube = ler(&self.pasta.join("clube.json")).unwrap_or_default();

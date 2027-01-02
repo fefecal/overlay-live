@@ -206,6 +206,11 @@ pub struct Sessao {
     pub maratona_quem: Ranking,
     /// Batalhas ganhas por pessoa.
     pub vitorias: HashMap<String, u32>,
+    /// A tabela de vitórias, que segue de uma live para outra. Quem a pessoa pôs
+    /// na mão fica com o @ no lugar do usuário até aparecer.
+    pub tabela: Vec<Colocado>,
+    /// Quantos já foram salvos antes da hora no Reset ou Salvar.
+    pub guardados: u32,
     pub momentos: Vec<Momento>,
     pub agradecer: Vec<Momento>,
     /// Pares de hora e público, para o gráfico de depois.

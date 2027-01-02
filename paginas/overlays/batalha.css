@@ -21,3 +21,6 @@
 /* tema claro: nome, pontos e ajuda ficam fora da caixa, em cima do jogo; ali a letra é clara com contorno escuro fino */
 .batalha:is(.e-cordel,.e-holo):not(.f-fita) :is(.nome,.pts,.ajuda){color:#fff6e6;-webkit-text-stroke:min(.13em,5px) #1d130e;paint-order:stroke fill;text-shadow:0 1px 3px #000a}
 .semcx:is(.e-cordel,.e-holo) .dobro b{color:color-mix(in srgb,var(--cor) 35%,#fff)}
+/* vitórias na batalha sem parar e quanto falta para passar */
+.sem-parar.ja-volta .vs{font-size:calc(30px*var(--k,1));line-height:1;text-align:center}.vit{display:inline-flex;align-items:center;gap:6px;font-size:calc(32px*var(--k,1));line-height:1}.vit svg{width:1.05em;height:1.05em;color:var(--cor);filter:drop-shadow(0 2px 2px #0009)}.falta{font-size:calc(24px*var(--k,1));line-height:1.1;margin-top:4px;white-space:nowrap}.falta:empty{display:none}.pips:has(.vit){opacity:1}
+:is(.q-3,.q-4).f-cabo :is(.vit,.falta){font-size:calc(19px*var(--k,1))}.f-fita .vit{font-size:calc(22px*var(--k,1));gap:3px}.f-fita .falta{display:none}.f-torres .falta{text-align:center}

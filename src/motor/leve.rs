@@ -351,9 +351,21 @@ impl Motor {
         lista.push(solta("enquete", "Enquete", no_ar, escolhas, "Crie uma enquete primeiro"));
 
         let b = self.parte_batalha(agora);
-        let no_ar = relogio(b["ativa"] == true, &b["fim"]);
+        let parada = !b["pausada"].is_null();
+        let no_ar = match (b["ativa"] == true, b["proxima"].is_null()) {
+            (true, _) if parada => Some("Pausada".to_owned()),
+            (ativa, sem_proxima) if ativa || sem_proxima || b["sem_parar"] != true => {
+                relogio(ativa, &b["fim"])
+            }
+            _ => Some("Já volta".to_owned()),
+        };
+        let seguir = b["sem_parar"] == true;
         let escolhas = match no_ar {
-            Some(_) => vec![so("Encerrar", "batalha_fim")],
+            Some(_) => {
+                let pausar = so(if parada { "Continuar" } else { "Pausar" }, "batalha_pausar");
+                let seguir = seguir.then(|| so("Encerrar e seguir", "batalha_seguir"));
+                seguir.into_iter().chain([so("Encerrar", "batalha_fim"), pausar]).collect()
+            }
             None => vec![so("Começar", "batalha")],
         };
         lista.push(solta("batalha", "Batalha", no_ar, escolhas, ""));

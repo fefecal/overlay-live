@@ -100,7 +100,7 @@
         const b = E.batalha, [x, y] = [b.times[0] || {}, b.times[1] || {}], v = b.vencedor;
         [x, y].forEach((q, i) => { const l = n.children[i], pr = !q.foto && q.presente; if (pr) { const c = l.querySelector('.cara'); if (c._k !== pr) { c._k = pr; c.replaceChildren(presente(pr, n.closest('.ov').dataset.tema, q.imagem)); } } else trocarFoto(l, '.cara', q); txt(l, '.nome', q.nome || 'Esperando'); rolar(l.querySelector('.pts'), num(q.pontos)); txt(l, '.vit', q.vitorias ? `${q.vitorias} ${q.vitorias > 1 ? 'vitórias' : 'vitória'}` : ''); });
         n.classList.toggle('acabou', !b.ativa && v != null); n.dataset.frente = v != null && !b.ativa ? v : (x.pontos || 0) === (y.pontos || 0) ? '' : (x.pontos || 0) > (y.pontos || 0) ? 0 : 1;
-        txt(n, '.val', b.ativa ? relogio((b.fim - Date.now()) / 1000) : v != null ? (v < 0 ? 'Empate' : 'Fim') : relogio(config.batalha?.segundos)); txt(n, '.ven', !b.ativa && v >= 0 && v != null ? `${b.times[v].nome} venceu` : ''); encher(n, x.pontos + y.pontos ? x.pontos / (x.pontos + y.pontos) : .5); contar();
+        txt(n, '.val', b.ativa ? b.sem_tempo ? 'VS' : relogio((b.fim - (b.pausada || Date.now())) / 1000) : v != null ? (v < 0 ? 'Empate' : 'Fim') : relogio(config.batalha?.segundos)); txt(n, '.ven', !b.ativa && v >= 0 && v != null ? `${b.times[v].nome} venceu` : ''); encher(n, x.pontos + y.pontos ? x.pontos / (x.pontos + y.pontos) : .5); contar();
       } },
     maratona: { nome: 'Maratona', grupo: 'jogo', cria: () => h('div.maratona', null, h('div.cx.visor', null, h('span.leg', null, 'A live acaba em'), h('time.val')), h('div.placa')),
       pinta(n) {

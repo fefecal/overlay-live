@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::{Motor, Parte, Saida, combina};
 use crate::alertas::{Alerta, nivel};
 use crate::config::{
-    Acao, Como, Fazer, FimDeJogo, Gatilho, Modo, NoCombo, Overlay, Passo, Primeira, Regra,
+    Acao, Como, Fazer, FimDeJogo, Gatilho, Modo, NoCombo, NoSalvar, Overlay, Passo, Primeira, Regra,
 };
 use crate::config::{CenaDoApp, Metodo};
 use crate::correio::{Carta, De};
@@ -1133,6 +1133,17 @@ pub fn exemplo(regra: &Regra, agora: u64) -> Evento {
             let ganhou = *fim == FimDeJogo::Venceu;
             e.texto = if ganhou { "Abacate" } else { "10 flexões" }.into();
             e.resultado = Some(resultado(qual, if ganhou { 0 } else { -1 }));
+        }
+        Gatilho::Salvar { quando } => {
+            e.tipo = Tipo::Salvar;
+            e.texto = match quando {
+                NoSalvar::Zerou => "Ninguém salvou",
+                NoSalvar::Salvou => "Salvou",
+                NoSalvar::Pediu => "Mandou zerar",
+                NoSalvar::Segurou => "O que estava guardado segurou",
+            }
+            .into();
+            e.resultado = Some(resultado("", *quando as i32));
         }
         Gatilho::Maratona => {
             e.tipo = Tipo::Maratona;

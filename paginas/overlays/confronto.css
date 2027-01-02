@@ -45,3 +45,5 @@
 .lfila{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:14px;z-index:4;white-space:pre!important}.lmais{position:absolute;top:128px;z-index:6;color:#fff}
 .lfim{position:absolute;left:450px;top:236px;transform:translate(-50%,0);z-index:7;display:grid;justify-items:center;gap:9px;text-align:center}.lfim b{font-size:46px;color:color-mix(in srgb,var(--lc) 45%,#fff)}.lfim small{font-size:22px;color:#ffd23f}.luta .mimo-voa{image-rendering:pixelated}
 .luta .lfila.perto{color:#ffd23f;font-size:19px;bottom:6px}
+/* vitórias na batalha sem parar */
+.vit{display:inline-flex;align-items:center;gap:5px;font-size:calc(24px*var(--k));line-height:1;white-space:nowrap}.vit svg{width:1.05em;height:1.05em;color:var(--cor)}.pts:has(.vit){gap:10px;padding:0 16px}.pts:has(.vit) b{font-size:calc(40px*var(--k))}

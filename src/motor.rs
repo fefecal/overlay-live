@@ -131,9 +131,12 @@ pub enum Parte {
     Amazon,
     Conta,
     Livepix,
+    /// Todos da rodada e a tabela de vitórias: só o painel usa.
+    BatalhaGente,
+    Salvar,
 }
 
-pub const PARTES: [(Parte, &str); 39] = [
+pub const PARTES: [(Parte, &str); 41] = [
     (Parte::Conexao, "conexao"),
     (Parte::Numeros, "numeros"),
     (Parte::Meta, "meta"),
@@ -173,6 +176,8 @@ pub const PARTES: [(Parte, &str); 39] = [
     (Parte::Amazon, "amazon"),
     (Parte::Conta, "conta"),
     (Parte::Livepix, "livepix"),
+    (Parte::BatalhaGente, "batalha_gente"),
+    (Parte::Salvar, "salvar"),
 ];
 
 /// Assuntos que não são partes do estado. Os bits de baixo são das partes.
@@ -348,6 +353,10 @@ impl Motor {
 
     fn sujar(&mut self, parte: Parte) {
         self.sujas |= 1 << parte as u8;
+        // A lista da rodada muda junto com o placar.
+        if matches!(parte, Parte::Batalha) {
+            self.sujas |= 1 << Parte::BatalhaGente as u8;
+        }
     }
 
     pub fn tem_mudanca(&self) -> bool {
@@ -482,6 +491,8 @@ impl Motor {
             Parte::Roleta => self.parte_roleta_antiga(),
             Parte::Roletas => self.parte_roletas(),
             Parte::Batalha => self.parte_batalha(agora),
+            Parte::BatalhaGente => self.parte_batalha_gente(),
+            Parte::Salvar => self.parte_salvar(),
             Parte::Maratona => self.parte_maratona(agora),
             Parte::Enquete => self.parte_enquete(),
             Parte::Leilao => self.parte_leilao(),
@@ -605,7 +616,13 @@ impl Motor {
                 self.ultimo_compartilhou = None;
             }
             let (antes, alvo, batida) = seguir.unwrap_or_default();
+            // As vitórias seguem de uma live para outra, a menos que a pessoa peça.
+            let tabela = match self.config.batalha.zera {
+                true => Vec::new(),
+                false => std::mem::take(&mut self.sessao.tabela),
+            };
             self.sessao = Sessao {
+                tabela,
                 antes,
                 alvo,
                 batida,
@@ -620,7 +637,7 @@ impl Motor {
             self.esperas.clear();
             self.do_clube.sem.clear();
             self.do_clube.doadores.clear();
-            self.dinamicas.fila_da_batalha.clear();
+            self.dinamicas.outra_live();
             self.comunidade_de_outra_live();
         }
         self.sessao.ultima_vez = agora;
@@ -2319,6 +2336,8 @@ impl Motor {
             "zerar_sessao" => {
                 self.guardar_live();
                 self.sessao = Sessao {
+                    tabela: std::mem::take(&mut self.sessao.tabela),
+                    guardados: self.sessao.guardados,
                     sala: self.sessao.sala.clone(),
                     cena: self.sessao.cena.clone(),
                     inicio: agora,
@@ -2594,6 +2613,10 @@ fn combina(gatilho: &Gatilho, e: &Evento) -> bool {
         Gatilho::Nivel { nivel } => e.tipo == Tipo::Nivel && (*nivel == 0 || *nivel == e.nivel),
         Gatilho::Leilao => foi(e, Tipo::Leilao, ""),
         Gatilho::Maratona => foi(e, Tipo::Maratona, ""),
+        Gatilho::Salvar { quando } => {
+            let foi_este = e.resultado.as_ref().is_some_and(|r| r.indice == *quando as i32);
+            foi(e, Tipo::Salvar, "") && foi_este
+        }
         Gatilho::Jogo { qual, resultado } => {
             let ganhou = e.resultado.as_ref().is_some_and(|r| r.indice >= 0);
             foi(e, Tipo::Jogo, qual) && ganhou == (*resultado == FimDeJogo::Venceu)
@@ -2628,5 +2651,6 @@ mod minecraft;
 pub mod na_conexao;
 mod no_voicemod;
 mod pedidos;
+mod salvar;
 #[cfg(test)]
 mod testes;

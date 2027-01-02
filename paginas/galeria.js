@@ -104,7 +104,7 @@ function experimentar(e) { if (!['presente', 'seguir', 'compartilhar', 'curtidas
 
 /* Um botão de teste do painel. Só as peças pedidas reagem, com valores postos por cima dos de verdade, que voltam sozinhos depois.
    v: { ids ou tipos, e um destes: i (qual teste da peça, com amostras e partes de exemplo), m (uma mensagem), quase (leva a meta até um ponto) } */
-const DURA = { musica: 7200, tocador: 7200, enquete: 7200, leilao: 10200, maratona: 9200, batalha: 9200, ranking: 15200 }, emProva = new Map();
+const DURA = { musica: 7200, tocador: 7200, enquete: 7200, leilao: 10200, maratona: 9200, batalha: 9200, salvar: 9500, ranking: 15200 }, emProva = new Map();
 const vazio = x => !x || (typeof x === 'object' && Object.values(x).every(vazio));
 const completa = (real, exemplo) => vazio(real) && Array.isArray(exemplo) ? exemplo : { ...exemplo, ...real, ...Object.fromEntries(Object.entries(exemplo).map(([k, v]) => [k, real?.[k] !== undefined && (typeof v !== 'object' && typeof v !== 'string' || !vazio(real[k])) ? real[k] : typeof v === 'boolean' ? false : v])) };
 async function provar(v) {

@@ -30,6 +30,7 @@ pub struct Config {
     #[serde(skip_serializing)]
     pub roleta: Option<Value>,
     pub batalha: Batalha,
+    pub salvar: Salvar,
     pub maratona: Maratona,
     pub pontos: Pontos,
     /// Galeria: valem em qualquer perfil, para o link de cada um nunca sumir.
@@ -78,6 +79,7 @@ impl Default for Config {
             roletas: vec![Roleta::primeira()],
             roleta: None,
             batalha: Batalha::default(),
+            salvar: Salvar::default(),
             maratona: Maratona::default(),
             pontos: Pontos::default(),
             overlays: Vec::new(),
@@ -272,6 +274,7 @@ impl Config {
                 Ok(())
             }
             "batalha" => ler(&mut self.batalha, valor),
+            "salvar" => ler(&mut self.salvar, valor),
             "maratona" => ler(&mut self.maratona, valor),
             "pontos" => ler(&mut self.pontos, valor),
             "overlays" => {
@@ -361,7 +364,7 @@ impl Config {
     pub fn retrato(&self) -> Value {
         json!({
             "cena": self.cena, "regras": self.regras, "voz": self.voz, "meta": self.meta,
-            "roletas": self.roletas, "enquetes": self.enquetes, "leilao": self.leilao, "comandos": self.comandos, "musica": self.musica, "batalha": self.batalha, "maratona": self.maratona,
+            "roletas": self.roletas, "enquetes": self.enquetes, "leilao": self.leilao, "comandos": self.comandos, "musica": self.musica, "batalha": self.batalha, "salvar": self.salvar, "maratona": self.maratona,
             "pontos": self.pontos, "alertas": self.alertas, "metas": self.metas,
             "contadores": self.contadores,
         })
@@ -673,6 +676,11 @@ pub enum Gatilho {
     Leilao,
     /// O tempo da maratona acabou.
     Maratona,
+    /// O Reset ou Salvar começou ou teve um desfecho.
+    Salvar {
+        #[serde(default)]
+        quando: NoSalvar,
+    },
     /// Um jogo da tela terminou.
     Jogo {
         /// Vazio vale para todos.
@@ -1756,6 +1764,7 @@ impl Roleta {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Batalha {
+    /// Zero é sem tempo marcado: a rodada só acaba quando a pessoa manda.
     pub segundos: u32,
     pub modo: ModoBatalha,
     /// O que vale ponto.
@@ -1763,11 +1772,59 @@ pub struct Batalha {
     pub times: Vec<Time>,
     /// O que comentar para entrar na fila de quem luta.
     pub entra: String,
+    /// Zero é sem parar: uma atrás da outra, e cada uma vale uma vitória.
     pub rodadas: u32,
     /// Segundos a mais quando a rodada empata; zero aceita o empate.
     pub desempate: u32,
     /// Últimos segundos em que tudo vale o dobro.
     pub dobro: u32,
+    /// A tabela de vitórias volta a zero em cada live nova.
+    pub zera: bool,
+}
+
+/// Um presente manda zerar e começa uma contagem; o outro salva.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Salvar {
+    pub ligado: bool,
+    /// Os dois presentes, pelo nome que o TikTok manda.
+    pub reset: String,
+    pub salva: String,
+    pub segundos: u32,
+    /// Salvar sem contagem guarda para a próxima.
+    pub guarda: bool,
+    /// Quantos dá para guardar; zero não limita.
+    pub max_guardados: u32,
+    /// Cada pedido novo recomeça o tempo.
+    pub recomeca: bool,
+}
+
+impl Default for Salvar {
+    fn default() -> Self {
+        Self {
+            ligado: true,
+            reset: "Rose".into(),
+            salva: "Finger Heart".into(),
+            segundos: 60,
+            guarda: true,
+            max_guardados: 0,
+            recomeca: false,
+        }
+    }
+}
+
+/// Os números são a posição do resultado que o motor anuncia.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoSalvar {
+    /// O tempo acabou sem ninguém salvar.
+    #[default]
+    Zerou = 0,
+    Salvou = 1,
+    /// Alguém mandou zerar e a contagem começou.
+    Pediu = 2,
+    /// O que estava guardado segurou o pedido.
+    Segurou = 3,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1847,6 +1904,7 @@ impl Default for Batalha {
             rodadas: 1,
             desempate: 0,
             dobro: 0,
+            zera: false,
         }
     }
 }
@@ -2853,6 +2911,16 @@ pub struct Mapa {
     pub parar_sons: String,
     pub sem_presentes: String,
     pub sem_som_presentes: String,
+    pub batalha_seguir: String,
+    pub batalha_fim: String,
+    pub batalha_pausar: String,
+    pub batalha_anular: String,
+    pub batalha_desfazer: String,
+    pub batalha_zerar: String,
+    pub salvar_reset: String,
+    pub salvar_salva: String,
+    pub salvar_pausar: String,
+    pub salvar_limpar: String,
 }
 
 impl Default for Mapa {
@@ -2868,6 +2936,16 @@ impl Default for Mapa {
             parar_sons: String::new(),
             sem_presentes: String::new(),
             sem_som_presentes: String::new(),
+            batalha_seguir: String::new(),
+            batalha_fim: String::new(),
+            batalha_pausar: String::new(),
+            batalha_anular: String::new(),
+            batalha_desfazer: String::new(),
+            batalha_zerar: String::new(),
+            salvar_reset: String::new(),
+            salvar_salva: String::new(),
+            salvar_pausar: String::new(),
+            salvar_limpar: String::new(),
         }
     }
 }

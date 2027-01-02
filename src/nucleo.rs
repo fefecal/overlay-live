@@ -1366,6 +1366,16 @@ fn atalhos(config: &Config) -> Vec<Atalho> {
         (&mapa.sem_som_presentes, "sem_som_presentes", Value::Null),
         (&mapa.placar_mais, "placar", json!({"quanto": 1})),
         (&mapa.placar_menos, "placar", json!({"quanto": -1})),
+        (&mapa.batalha_seguir, "batalha_seguir", Value::Null),
+        (&mapa.batalha_fim, "batalha_fim", Value::Null),
+        (&mapa.batalha_pausar, "batalha_pausar", Value::Null),
+        (&mapa.batalha_anular, "batalha_anular", Value::Null),
+        (&mapa.batalha_desfazer, "batalha_desfazer", Value::Null),
+        (&mapa.batalha_zerar, "batalha_zerar", Value::Null),
+        (&mapa.salvar_reset, "salvar_reset", Value::Null),
+        (&mapa.salvar_salva, "salvar_salva", Value::Null),
+        (&mapa.salvar_pausar, "salvar_pausar", Value::Null),
+        (&mapa.salvar_limpar, "salvar_limpar", Value::Null),
     ];
     let do_app = do_app.into_iter();
     let mesa = config.biblioteca.mesa.iter();

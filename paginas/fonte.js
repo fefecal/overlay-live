@@ -305,7 +305,7 @@ function provarJogo(como, quantos = 1) {
 const deMentira = criarDinamicas({ ler: (_, padrao) => padrao, guardar() {}, Exemplo: Demo }).Dinamicas, ajustadas = {};
 criarComunidade({ ler: (_, padrao) => padrao, guardar() {}, Exemplo: Demo, Dinamicas: deMentira, fazerAcao() {} });
 function dinamicasNasPrevias() {
-  for (const s of ['roletas', 'batalha', 'maratona', 'enquetes', 'leilao', 'pontos', 'comandos', 'musica']) { const v = JSON.stringify(config[s]); if (ajustadas[s] !== v && v !== '[]') deMentira.gravar(s, JSON.parse(v)); ajustadas[s] = v; }
+  for (const s of ['roletas', 'batalha', 'maratona', 'enquetes', 'leilao', 'salvar', 'pontos', 'comandos', 'musica']) { const v = JSON.stringify(config[s]); if (ajustadas[s] !== v && v !== '[]') deMentira.gravar(s, JSON.parse(v)); ajustadas[s] = v; }
 }
 function roletasNasPrevias() { const l = Demo.estado.roletas; for (const [id, r] of Object.entries(Live.estado.roletas || {})) l[id] = structuredClone(r); Demo.avisarParte('roletas'); }
 Live.ouvir(m => { if (m.t === 'config') dinamicasNasPrevias(); if (m.t === 'parte' && m.n === 'roletas') roletasNasPrevias(); });
@@ -328,7 +328,7 @@ export const Vivo = {
 
 /* ---------- Galeria ---------- */
 export const link = id => `${location.origin}/${id ? 'o/' + id : 'tela'}`;
-export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'melhorpresente', 'melhorsequencia', 'presentescombinados', 'metapresente', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'tops', 'curtidores', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'confronto', 'enquete', 'leilao', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
+export const TIPOS = ((l, ordem) => { const p = t => (ordem.indexOf(t) + 99) % 99; return l.filter(t => t !== 'comum').sort((a, b) => p(a) - p(b)); })(await pedir('modulos', undefined, 'GET'), ['momento', 'alerta', 'destaques', 'melhorpresente', 'melhorsequencia', 'presentescombinados', 'metapresente', 'sequencia', 'duelo', 'presentes', 'missao', 'meta', 'metaviva', 'ranking', 'tops', 'curtidores', 'ultimo', 'chat', 'fala', 'contagem', 'clube', 'maratona', 'roleta', 'batalha', 'confronto', 'enquete', 'leilao', 'salvar', 'chefe', 'corrida', 'arena', 'palavra', 'quiz', 'nivel', 'resposta', 'chuva', 'musica', 'tocador', 'loja', 'canhao', 'buraco', 'numeros', 'placar', 'pote', 'efeito', 'texto', 'redes', 'titulo', 'imagem', 'video', 'forma', 'moldura', 'cronometro']);
 export const INICIAIS = [
   { id: 'meta-1', tipo: 'meta', nome: 'Meta de moedas', estilo: 'estadio', na_tela: true, v: [160, 250], h: [60, 50], tam: 1, opcoes: {} },
   { id: 'momento-1', tipo: 'momento', nome: 'Palco de alertas', estilo: 'estadio', na_tela: true, v: [0, 330], h: [420, 0], tam: 1, opcoes: {} },

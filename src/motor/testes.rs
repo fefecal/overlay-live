@@ -3449,3 +3449,202 @@ fn play_da_maratona_traz_o_overlay_escondido_de_volta() {
     assert_eq!(m.parte_maratona(50_000)["fora"], false);
     assert_eq!(m.resta_da_maratona(50_000), 40_000);
 }
+
+// ---- batalha sem parar, tabela de vitórias e Reset ou Salvar ----
+
+fn mandou(quem: &str, id: &str, moedas: u64) -> Evento {
+    Evento {
+        usuario: quem.into(),
+        nome: quem.into(),
+        ..presente(id, "Hat", 1, moedas, true)
+    }
+}
+
+/// Nome e vitórias da tabela, da maior para a menor.
+fn tabela(m: &Motor) -> Vec<(String, u64)> {
+    let v = m.parte_batalha_gente();
+    let uma = |c: &Value| (c["nome"].as_str().unwrap().to_owned(), c["vitorias"].as_u64().unwrap());
+    v["vitorias"].as_array().unwrap().iter().map(uma).collect()
+}
+
+#[test]
+fn batalha_sem_parar_emenda_as_rodadas_e_cada_uma_vale_uma_vitoria() {
+    let mut m = motor();
+    m.config.batalha.rodadas = 0;
+    m.config.batalha.segundos = 60;
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    m.evento(mandou("a", "1", 50), 1_000);
+    m.evento(mandou("b", "2", 20), 1_000);
+    m.tique(60_000);
+    let v = m.parte_batalha(60_000);
+    assert_eq!((v["ativa"].clone(), v["proxima"].clone()), (json!(false), json!(66_000)));
+    assert_eq!((v["vencedor"].clone(), v["campeao"].clone()), (json!(0), Value::Null));
+    assert_eq!((v["sem_parar"].clone(), v["times"][0]["total"].clone()), (json!(true), json!(1)));
+    assert_eq!(m.historico.back().unwrap().texto, "a venceu");
+    // Seis rodadas depois ela continua, sem campeão nem fim.
+    let mut agora = 66_000;
+    for i in 0..6 {
+        m.tique(agora);
+        m.evento(mandou("b", &format!("r{i}"), 5), agora + 1);
+        agora += 60_000;
+        m.tique(agora);
+        agora = m.dinamicas.batalha.proxima.unwrap();
+    }
+    assert_eq!(tabela(&m), [("b".to_owned(), 6), ("a".to_owned(), 1)]);
+    // Rodada vazia não avisa ninguém nem dá vitória.
+    m.tique(agora);
+    let avisos = m.historico.len();
+    m.tique(agora + 60_000);
+    assert_eq!((m.historico.len(), tabela(&m)[0].1), (avisos, 6));
+    // Encerrar na pausa entre duas só cancela a próxima.
+    m.acao("batalha_fim", &Value::Null, agora + 60_001).unwrap();
+    assert!(m.dinamicas.batalha.proxima.is_none());
+    assert_eq!(tabela(&m)[0].1, 6);
+    assert!(m.acao("batalha_seguir", &Value::Null, agora + 60_002).is_err());
+}
+
+#[test]
+fn batalha_sem_tempo_pausa_anula_e_segue_na_mao() {
+    let mut m = motor();
+    m.config.batalha.rodadas = 0;
+    m.config.batalha.segundos = 0;
+    m.config.batalha.dobro = 30;
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    let v = m.parte_batalha(0);
+    assert_eq!(
+        (v["sem_tempo"].clone(), v["fim"].clone(), v["em_dobro"].clone()),
+        (json!(true), json!(0), json!(false))
+    );
+    assert_eq!(m.proximo_das_dinamicas(), None);
+    m.tique(90_000_000);
+    assert!(m.acao("batalha_tempo", &json!({"segundos": 30}), 90_000_000).is_err());
+    m.evento(mandou("a", "1", 10), 90_000_001);
+    // Parada, o que chega não conta.
+    m.acao("batalha_pausar", &Value::Null, 90_000_002).unwrap();
+    m.evento(mandou("b", "2", 99), 90_000_003);
+    m.acao("batalha_pausar", &Value::Null, 90_000_004).unwrap();
+    m.evento(mandou("b", "3", 7), 90_000_005);
+    let v = m.parte_batalha(90_000_005);
+    assert_eq!((v["times"][0]["pontos"].clone(), v["times"][1]["pontos"].clone()), (json!(10), json!(7)));
+    assert_eq!(m.parte_batalha_gente()["rodada"][1]["nome"], "b");
+    // Anulada, recomeça com o mesmo número e sem o que foi mandado.
+    m.acao("batalha_anular", &Value::Null, 90_000_006).unwrap();
+    let v = m.parte_batalha(90_000_006);
+    assert_eq!((v["rodada"].clone(), v["destaque"].clone()), (json!(1), Value::Null));
+    assert_eq!(tabela(&m), []);
+    m.evento(mandou("b", "4", 3), 90_000_007);
+    m.acao("batalha_seguir", &Value::Null, 90_000_008).unwrap();
+    assert_eq!(m.dinamicas.batalha.fim, 90_000_008);
+    assert_eq!(m.dinamicas.batalha.proxima, Some(90_006_008));
+    assert_eq!(tabela(&m), [("b".to_owned(), 1)]);
+    // Chamar de novo na espera começa já.
+    m.acao("batalha_seguir", &Value::Null, 90_000_009).unwrap();
+    assert_eq!(m.parte_batalha(90_000_009)["rodada"], 2);
+}
+
+#[test]
+fn batalha_pausada_guarda_o_tempo_que_faltava() {
+    let mut m = motor();
+    m.config.batalha.segundos = 60;
+    m.config.batalha.dobro = 10;
+    assert!(m.acao("batalha_pausar", &Value::Null, 0).is_err());
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    m.acao("batalha_pausar", &Value::Null, 40_000).unwrap();
+    m.tique(500_000);
+    let v = m.parte_batalha(500_000);
+    assert_eq!(
+        (v["ativa"].clone(), v["pausada"].clone(), v["em_dobro"].clone()),
+        (json!(true), json!(40_000), json!(false))
+    );
+    m.acao("batalha_pausar", &Value::Null, 500_000).unwrap();
+    assert_eq!(m.dinamicas.batalha.fim, 520_000);
+    m.tique(520_000);
+    assert_eq!(m.parte_batalha(520_000)["ativa"], false);
+}
+
+#[test]
+fn vitoria_se_desfaz_se_corrige_e_segue_para_a_proxima_live() {
+    let mut m = motor();
+    m.config.batalha.rodadas = 3;
+    m.config.batalha.segundos = 0;
+    m.sala("um", 0);
+    m.acao("batalha", &Value::Null, 0).unwrap();
+    for i in 0..2 {
+        m.evento(mandou("a", &i.to_string(), 5), 1);
+        m.acao("batalha_seguir", &Value::Null, 2).unwrap();
+        m.tique(10_000);
+    }
+    // Melhor de três: duas rodadas, uma batalha, uma vitória na tabela.
+    assert_eq!(m.parte_batalha(10_000)["campeao"], 0);
+    assert_eq!((tabela(&m), m.sessao.vitorias.get("a")), (vec![("a".to_owned(), 1)], Some(&1)));
+    m.acao("batalha_desfazer", &Value::Null, 10_001).unwrap();
+    assert_eq!((tabela(&m)[0].1, m.sessao.vitorias.get("a")), (0, Some(&0)));
+    assert_eq!(m.parte_batalha(10_001)["times"][0]["vitorias_agora"], 1);
+    m.acao("batalha_desfazer", &Value::Null, 10_002).unwrap();
+    assert!(m.acao("batalha_desfazer", &Value::Null, 10_003).is_err());
+    // Posta pelo @, a pessoa vira ela mesma quando manda um presente.
+    m.acao("batalha_vitoria", &json!({"usuario": "@Bia.Live", "vitorias": 4}), 0).unwrap();
+    assert_eq!(tabela(&m)[0], ("Bia.Live".to_owned(), 4));
+    assert!(m.acao("batalha_vitoria", &json!({"usuario": "@", "vitorias": 1}), 0).is_err());
+    m.acao("batalha", &Value::Null, 20_000).unwrap();
+    let mut bia = mandou("77", "b", 5);
+    bia.origem.arroba = "bia.live".into();
+    m.evento(bia, 20_001);
+    assert_eq!(m.parte_batalha(20_001)["times"][0]["total"], 4);
+    m.sala("dois", 30_000);
+    assert_eq!(tabela(&m)[0], ("77".to_owned(), 4));
+    m.acao("batalha_vitoria_tirar", &json!({"usuario": "77"}), 0).unwrap();
+    assert_eq!(tabela(&m).len(), 1);
+    let antes = json!({"lista": [{"usuario": "x", "nome": "X", "valor": 2}, {"nome": "sem id"}]});
+    m.acao("batalha_zerar", &Value::Null, 30_001).unwrap();
+    assert_eq!(tabela(&m), []);
+    m.acao("batalha_vitorias", &antes, 30_002).unwrap();
+    assert_eq!(tabela(&m), [("X".to_owned(), 2)]);
+    m.config.batalha.zera = true;
+    m.sala("tres", 40_000);
+    assert_eq!(tabela(&m), []);
+}
+
+#[test]
+fn reset_ou_salvar_so_conta_com_o_overlay_e_avisa_o_desfecho() {
+    let mut m = motor();
+    let quem = |nome: &str, id: &str, qual: &str, quantos| Evento {
+        usuario: nome.into(),
+        nome: nome.into(),
+        ..presente(id, qual, quantos, 1, true)
+    };
+    m.evento(quem("a", "0", "Rose", 1), 0);
+    assert_eq!(m.parte_salvar()["fase"], "parado");
+    let overlay = json!([{"id": "s", "tipo": "salvar"}]);
+    m.trocar_config("overlays", overlay, 0).unwrap();
+    m.evento(quem("a", "1", "Rose", 2), 1_000);
+    let v = m.parte_salvar();
+    assert_eq!(
+        (v["fase"].clone(), v["faltam"].clone(), v["fim"].clone()),
+        (json!("contando"), json!(2), json!(61_000))
+    );
+    assert_eq!(v["pediu"]["nome"], "a");
+    m.evento(quem("b", "2", "Finger Heart", 3), 2_000);
+    let v = m.parte_salvar();
+    assert_eq!((v["fase"].clone(), v["guardados"].clone()), (json!("salvo"), json!(1)));
+    let saiu = m.historico.back().unwrap();
+    assert_eq!((saiu.tipo, saiu.nome.as_str()), (Tipo::Salvar, "b"));
+    assert_eq!(saiu.resultado.as_ref().unwrap().indice, 1);
+    assert_eq!(m.sessao.guardados, 1);
+    // O guardado segura um, e o outro corre até zerar.
+    m.evento(quem("c", "3", "Rose", 2), 10_000);
+    assert_eq!(m.parte_salvar()["faltam"], 1);
+    m.acao("salvar_pausar", &Value::Null, 20_000).unwrap();
+    m.tique(200_000);
+    m.acao("salvar_pausar", &Value::Null, 200_000).unwrap();
+    m.tique(250_000);
+    assert_eq!(m.parte_salvar()["fase"], "zerou");
+    assert_eq!(m.historico.back().unwrap().resultado.as_ref().unwrap().indice, 0);
+    assert!(m.acao("salvar_tempo", &json!({"segundos": 5}), 250_001).is_err());
+    m.tique(256_000);
+    assert_eq!(m.parte_salvar()["fase"], "parado");
+    // As teclas fazem o mesmo que os presentes.
+    m.acao("salvar_reset", &Value::Null, 300_000).unwrap();
+    m.acao("salvar_salva", &Value::Null, 300_001).unwrap();
+    assert_eq!(m.parte_salvar()["fase"], "salvo");
+}

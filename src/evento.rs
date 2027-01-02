@@ -27,6 +27,8 @@ pub enum Tipo {
     Enquete,
     Leilao,
     Maratona,
+    /// Começou, acabou ou foi segurada uma contagem do Reset ou Salvar.
+    Salvar,
     /// Um jogo da tela terminou.
     Jogo,
     /// Alguém subiu de nível nos pontos.

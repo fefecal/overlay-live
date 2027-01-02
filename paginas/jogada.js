@@ -1,5 +1,5 @@
 /* O que as dinâmicas têm em comum: a tela de brilhos em volta da peça, o presente que voa até o lugar e a hora de cada coisa. */
-import { h, imagem } from './peca.js';
+import { h, imagem, num } from './peca.js';
 import { Tela } from './emocao.js';
 import * as Som from './som-cena.js';
 export const M = 130; // folga em volta, para a festa não ser cortada
@@ -18,3 +18,10 @@ export const soar = (c, f, k = 150) => { if (!c.toca || c.o.som === false) retur
 export function festejar(n, x, y, cores, forca = 1) { const t = n._t; if (!t || t.fim) return; t.papeis(x, y, 60 + 70 * forca, cores, 900 + 350 * forca, 1.5); t.anel(x, y, 260 + 190 * forca, cores[0], 24, .9); t.anel(x, y, 200 + 120 * forca, '#ffffff', 9, .7, .1); t.clarao = .5 + .3 * forca; t.cx = x; t.cy = y; t.corClarao = cores[0]; t.treme = 6 + 8 * forca; t.rodar(); }
 /* relógios que correm no último trecho: devolve true quando mudou o segundo */
 export const novoSegundo = (n, s) => { const k = Math.ceil(s); if (n._s === k) return false; n._s = k; return true; };
+/* quanto falta na batalha, em segundos. Pausada, o tempo fica parado; na rodada sem tempo não acaba nunca; fora dela é null */
+export const restaBatalha = b => { const t = b.pausada || Date.now(); return b.ativa ? b.sem_tempo ? Infinity : Math.max(0, (b.fim - t) / 1000) : b.proxima ? Math.max(0, (b.proxima - t) / 1000) : null; };
+/* o que vai embaixo do relógio. Na batalha sem parar a rodada sempre tem número */
+export const rodadaBatalha = b => b.pausada ? 'Pausada' : b.desempatando ? 'Desempate' : b.rodadas > 1 || b.sem_parar ? 'Rodada ' + b.rodada : '';
+const TACA = '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h4v3a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16v2h3.5v3h-9v-3H11v-2a6 6 0 0 1-3.4-3A5 5 0 0 1 3 8V5h4Zm0 4H5v1a3 3 0 0 0 2 2.8Zm10 0v3.8A3 3 0 0 0 19 8V7Z" fill="currentColor"/></svg>';
+/* quantas vitórias a pessoa já tem na batalha sem parar */
+export const vitorias = q => { const e = h('span.vit'); e.innerHTML = TACA; e.append(num(q)); return e; };

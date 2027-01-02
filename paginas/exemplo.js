@@ -30,6 +30,7 @@ export const estado = {
   batalha: { modo: 'apoiadores', ativa: true, inicio: agora, fim: agora + 180e3, rodada: 2, rodadas: 3, vencedor: null, campeao: null, times: [{ ...PESSOAS[0], pontos: 1240, vitorias_agora: 1 }, { ...PESSOAS[1], pontos: 980, vitorias_agora: 0 }], destaque: { ...PESSOAS[4], pontos: 610 } },
   enquete: { id: 'q1', ativa: true, total: 86, vencedora: null, voto: 'chat', pergunta: 'Qual fase agora?', fim: agora + 90e3, opcoes: [{ texto: 'Castelo', votos: 41 }, { texto: 'Floresta', votos: 28 }, { texto: 'Chefe final', votos: 17 }] },
   leilao: { ativo: true, item: 'Jogar uma partida comigo', inicio: agora, fim: agora + 95e3, minimo: 50, esticou: 0, vencedor: null, lances: [[4, 520], [7, 480], [1, 310], [5, 120]].map(([i, valor]) => ({ ...PESSOAS[i], valor })) },
+  salvar: { fase: 'contando', faltam: 1, pedidos: 1, salvos: 0, guardados: 2, inicio: agora - 18e3, fim: agora + 42e3, pausada: null, pediu: PESSOAS[3], salvou: null, segundos: 60, reset: 'Rose', salva: 'Finger Heart', guarda: true, ligado: true },
   por_presente: {}, fila: {}, demo: true, conta: { seguidores: 8420, tocados: {} }, /* totais da conta, de mentira */ catalogo: CATALOGO, sequencia: { ...PESSOAS[7], id: 0, presente: 'Rose', imagem: CATALOGO[0].imagem, quantidade: 48, moedas: 48 }, toca: 0,
 };
 /* Etapa 4: metas da página Metas, contadores da pessoa, rankings por período e clube de fãs */
