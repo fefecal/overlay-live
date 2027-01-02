@@ -82,3 +82,12 @@
 .tx.e-impacto2.f-termometro .trilho{transform:none}.tx.f-termometro .tit{font-size:.92em}
 /* as letras dos prêmios no acabamento de cada tema */
 .tx .nm>b,.tx .nm>small,.tx .nm.linha{--mat:prata}.tx .nm.sim>b,.tx .nm.linha.sim{--mat:ouro}.tx .nm>small{opacity:1}
+/* ---- moldura em volta da barra (moldura-meta.js) ---- */
+.mold{position:absolute;left:var(--mx,0);top:var(--my,0);width:var(--ml,0);height:0;z-index:2;pointer-events:none}.mold.tras{z-index:-1}.meta:has(.mold.tras){isolation:isolate}
+.mold.minha img{position:absolute;left:50%;top:0;width:var(--iw);height:var(--ih);max-width:none;translate:-50% -50%;object-fit:fill;filter:drop-shadow(0 4px 8px #0006)}
+.mold .ponta{position:absolute;top:0;width:var(--pt);height:var(--pt);margin:0;filter:drop-shadow(0 4px 5px #0007)}.mold .ponta svg{display:block;width:100%;height:100%;overflow:visible}
+.mold .esq{left:0;transform:translate(-86%,-50%)}.mold .dir{right:0;transform:translate(86%,-50%) scaleX(-1)}
+.mold .aro{position:absolute;left:-7px;right:-7px;top:calc(var(--ma)/-2 - 7px);height:calc(var(--ma) + 14px);box-sizing:border-box;border:5px solid var(--cor);border-radius:12px;box-shadow:0 0 0 2.5px #1a1420,inset 0 0 0 2.5px #1a1420,0 4px 8px #0006}
+.com-mold:not(.f-faixa) .cab{translate:0 calc(var(--sobe,0px)*-1)}
+/* o recorte da caixa do tema cortaria as pontas */
+.meta.com-mold{clip-path:none!important}
