@@ -4,16 +4,22 @@
 export const EFEITOS = [['', 'Do tema'], ['sem', 'Sem efeito'], ['suave', 'Sombra suave'], ['dura', 'Sombra dura'], ['relevo', '3D'], ['contorno', 'Contorno'], ['duplo', 'Contorno duplo'], ['brilho', 'Brilho'], ['metal', 'Metal'], ['degrade', 'Degradê']];
 export const METAIS = [['casa', 'Cor de cada texto'], ['ouro', 'Ouro'], ['prata', 'Prata'], ['bronze', 'Bronze'], ['rose', 'Ouro rosa'], ['gelo', 'Gelo'], ['fogo', 'Fogo'], ['aco', 'Aço escuro']];
 const LADOS = [['b', 'Para baixo'], ['bd', 'Para baixo e direita'], ['d', 'Para a direita'], ['cd', 'Para cima e direita'], ['c', 'Para cima'], ['ce', 'Para cima e esquerda'], ['e', 'Para a esquerda'], ['be', 'Para baixo e esquerda']];
-const g = 'Letra', tem = (...l) => o => l.includes(o.ef);
-export const IDS_EFEITO = ['ef', 'ef_forca', 'ef_dir', 'ef_cor', 'ef_metal', 'ef_onde'];
+const g = 'Letra', COM_PESO = ['Figtree', 'Onest'], tem = (...l) => o => l.includes(o.ef) || l.includes(o.ef_tit);
+export const IDS_EFEITO = ['ef', 'ef_forca', 'ef_dir', 'ef_cor', 'ef_metal', 'ef_onde', 'ef_tit'], IDS_LETRA = ['letra_peso', 'letra_mai'];
 export const opcoesEfeito = () => [
   { id: 'ef', nome: 'Efeito da letra', tipo: 'escolha', itens: EFEITOS, padrao: '', refaz: true, g },
-  { id: 'ef_forca', nome: 'Força do efeito', tipo: 'faixa', min: 20, max: 200, padrao: 100, unidade: '%', g, se: o => o.ef && o.ef !== 'sem' },
+  { id: 'ef_forca', nome: 'Força do efeito', tipo: 'faixa', min: 20, max: 200, padrao: 100, unidade: '%', g, se: o => (o.ef && o.ef !== 'sem') || (o.ef_tit && o.ef_tit !== 'sem') },
   { id: 'ef_dir', nome: 'Para que lado', tipo: 'escolha', itens: LADOS, padrao: 'bd', g, se: tem('suave', 'dura', 'relevo', 'degrade') },
   { id: 'ef_cor', nome: 'Cor do efeito', tipo: 'cor', auto: true, padrao: '', g, se: tem('suave', 'dura', 'relevo', 'contorno', 'duplo', 'brilho', 'degrade') },
   { id: 'ef_metal', nome: 'Qual metal', tipo: 'escolha', itens: METAIS, padrao: 'casa', g, se: tem('metal') },
   { id: 'ef_onde', nome: 'Onde vale o efeito', tipo: 'escolha', itens: [['principal', 'Títulos, nomes e números'], ['tudo', 'Em todos os textos']], padrao: 'principal', refaz: true, g, se: o => !!o.ef },
+  { id: 'ef_tit', nome: 'Efeito do título', tipo: 'escolha', itens: [['', 'Igual às outras letras'], ...EFEITOS.slice(1)], padrao: '', refaz: true, g },
+  /* só as letras que têm mais de uma grossura no arquivo */ { id: 'letra_peso', nome: 'Grossura da letra', tipo: 'escolha', itens: [['', 'Do tema'], ['300', 'Fina'], ['500', 'Média'], ['700', 'Grossa'], ['900', 'Extra grossa']], padrao: '', refaz: true, g, se: o => COM_PESO.includes(o.letra) },
+  { id: 'letra_mai', nome: 'Maiúsculas', tipo: 'escolha', itens: [['', 'Do tema'], ['sim', 'Tudo em maiúsculas'], ['nao', 'Como foi escrito']], padrao: '', refaz: true, g },
 ];
+/* há efeito em alguma letra? E o efeito que vale neste texto: o título pode ter o dele */
+export const temEfeito = o => !!(o?.ef || o?.ef_tit);
+export const efeitoDe = (o, e) => o?.ef_tit && e?.closest?.('.tit') ? { ...o, ef: o.ef_tit } : o;
 /* qualquer cor do CSS vira [r, g, b] */
 let prova; const lidas = new Map();
 export const rgb = c => { let v = lidas.get(c); if (!v) { prova ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); prova.clearRect(0, 0, 1, 1); prova.fillStyle = '#fff'; prova.fillStyle = c; prova.fillRect(0, 0, 1, 1); v = [...prova.getImageData(0, 0, 1, 1).data].slice(0, 3); if (lidas.size > 400) lidas.clear(); lidas.set(c, v); } return v; };

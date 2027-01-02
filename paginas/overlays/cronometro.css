@@ -1,2 +1,4 @@
 .crono{display:grid;place-content:center;justify-items:center;width:420px;height:130px}.tit{font-size:25px;max-width:380px}.val{font-size:60px;line-height:1.05;color:var(--cor)}
 .e-estadio{padding-bottom:6px}.e-estadio .val{font-size:76px;line-height:.95}.e-estadio .tit{font-size:28px}.e-vidro .tit{font-weight:500}.e-neon .val{text-shadow:0 0 9px color-mix(in srgb,var(--cor) 60%,#0000)}.e-impacto.crono{width:404px;height:116px}.e-impacto .val{font-size:44px;color:var(--cor2)}.e-impacto .tit{font-size:17px}.e-pixel .val{font-size:84px;line-height:.8}.e-pixel .tit{font-size:36px;line-height:1}.e-limpo .val{font-size:70px}
+.com-barra .trilho{width:300px;height:12px;margin-top:6px}.com-barra .val{line-height:.95}
+.com-barra.com-barra.com-barra.com-barra.com-barra :is(.tit,.val,.trilho){justify-self:center!important}

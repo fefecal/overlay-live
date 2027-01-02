@@ -4,5 +4,7 @@
 .lt::after{-webkit-text-fill-color:#fff}
 .ef :is(.tit,.cha,.perg,.per,.item,.onde,.vs,.rod,.cab>.nome,.recorde,.nome,.qual,.art,.deu,.op>.t,.op>.tx,.vale,.dig,.dois,.val,.pts,.conta,.vezes,.quantos,.tempo,.falta,.moedas,.mais,.pal,.v,.op>em,.nome-m,.val-m,.alvo,.x,.liso,.fala>b,.combo,.combo b,.pal b,.gigante,.titulo,.letras,.grande,.conteudo,.acao){--ef:1}
 .ef-tudo *{--ef:1}
+/* só o título tem efeito */
+.ef-t .tit,.ef-t .tit *{--ef:1}.ef-t .tit:has(.lt){overflow:visible!important;text-overflow:clip!important}
 .ef :is(.inicial,.q,.grau,.fo,.lug,.le,.nv,.pos,.carimbo,.selo,.degrau,.disco,.lu,.lugar,.tts,.pontinhos,.cara,.raia .lug,.medalha),.ef :is(.inicial,.q,.grau,.fo,.lug,.le,.nv,.pos,.carimbo,.selo,.degrau,.disco,.lu,.lugar,.tts,.pontinhos,.cara,.medalha) *{--ef:0}
 .ef :is(.corta,.nome,.tit,.val):has(.lt){overflow:visible!important;text-overflow:clip!important}
