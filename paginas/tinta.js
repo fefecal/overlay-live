@@ -191,6 +191,8 @@ export function vestir(raiz, no, tema, o) {
   function texto(e, chegou) {
     if (!serve(e)) return; const uma = /nowrap|pre/.test(getComputedStyle(e).whiteSpace), so = e.childNodes.length === 1; let mudou = false;
     for (const n of [...e.childNodes]) { if (n.nodeType !== 3 || !n.data.trim()) continue; mudou = true; const t = n.data.replace(/\s+/g, ' ');
+      /* duas linhas de propósito (o valor no meio do anel): cada linha é uma peça, e a quebra fica */
+      if (uma && /\n/.test(n.data.trim()) && /pre/.test(getComputedStyle(e).whiteSpace)) { const f = document.createDocumentFragment(), L = n.data.trim().split(/\s*\n\s*/).map(novo); L.forEach((s, i) => { s._so = true; if (i) f.append('\n'); f.append(s); }); n.replaceWith(f); L.forEach(s => { desenhar(s); if (chegou) aquecer(s); }); continue; }
       if (uma) { let s = so && e._lt; if (s && !s.isConnected) { s._t = t; s.firstChild.data = t; if (s.dataset.t) s.dataset.t = t; } else s = novo(t); if (so) e._lt = s; s._so = so || !!e.querySelector(':scope>.tts'); n.replaceWith(s); desenhar(s); if (chegou) aquecer(s); }
       else { const f = document.createDocumentFragment(); t.split(/( )/).forEach(p => { if (p === ' ') f.append(' '); else if (p) f.append(novo(p)); }); const L = [...f.querySelectorAll('.lt')]; if (/flex|grid/.test(getComputedStyle(e).display)) { const j = document.createElement('span'); j.append(f); n.replaceWith(j); } else n.replaceWith(f); L.forEach(s => { desenhar(s); if (chegou) aquecer(s); }); } }
     return mudou;
