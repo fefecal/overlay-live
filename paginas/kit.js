@@ -201,7 +201,7 @@ export const valores = o => valoresDe(mod(o.tipo), o.estilo, o.opcoes || {});
 export const adicionar = (o, naTela = true) => { const n = K.adicionar(o, naTela); mudou(); return n; };
 export const apagar = (o, depois) => K.apagarOverlay(o, () => { mudou(); depois?.(); });
 export const duplicar = o => { const n = K.adicionar(o, o.na_tela); n.nome = K.nomeLivre(o.nome); salvar(); avisar(`${n.nome} foi criado.`, () => { K.trocarMeus(K.meus().filter(x => x !== n)); mudou(); }); return n; };
-export const copiarLink = o => K.copiarDe(o), tamanhoTxt = o => K.medida(o).join(' × '), assuntoDe = t => ASSUNTO[t];
+export const copiarLink = o => K.copiarDe(o), copiar = (url, t) => K.copiar(url, t), medida = o => K.medida(o), deitada = () => !!K.ajustes.deitada, tamanhoTxt = o => K.medida(o).join(' × '), assuntoDe = t => ASSUNTO[t];
 /* o que todo overlay tem no botão direito */
 export const menuDoOverlay = (o, so = [], depois) => opcoes({ so: [...so, [o.na_tela ? 'Esconder da tela' : 'Mostrar na tela', o.na_tela ? 'semolho' : 'olho', () => { o.na_tela = !o.na_tela; salvar(); depois?.(); }]], duplicar: () => { duplicar(o); depois?.(); }, link: () => copiarLink(o), apagar: () => apagar(o, depois) });
 

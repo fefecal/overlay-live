@@ -14,6 +14,9 @@ import * as AV from './aovivo-nova.js';
 import * as CH from './chat-nova.js';
 import * as DN from './dinamicas-nova.js';
 import * as JG from './jogos-nova.js';
+import * as AC from './acoes-nova.js';
+import * as LP from './livepix-nova.js';
+import * as IN from './programas-nova.js';
 import * as MU from './musica-nova.js';
 import * as VM from './voicemod-nova.js';
 import * as VZ from './voz-nova.js';
@@ -25,7 +28,7 @@ import { adiantar } from './tempo.js';
 import { criarRetratos } from './retrato.js';
 import { lugarDe } from './cena.js';
 import { buscar } from './emocao.js';
-import { criarConfiguracoes } from './configuracoes.js';
+import { criarConfiguracoes } from './configuracoes-nova.js';
 import { CENAS } from './overlays/momento.js';
 import { TIPOS, INICIAIS, Exemplo, Live, NoObs, ler, guardar, link, tocar, pararSom, aoMudar, aoFalhar } from './fonte.js';
 import { versao } from './ligacao.js';
@@ -35,8 +38,8 @@ import { criarPaginas } from './paginas.js';
 import './overlays/fala.js';
 import { bytesDoSom, Acoes, Metas, Contadores } from './fonte.js';
 import { criarCenasTela } from './cenas-tela.js';
-import { criarConexoesTela, pedidosDeConexao } from './integracoes.js';
-import { criarResumo } from './resumo.js';
+import { pedidosDeConexao } from './integracoes.js';
+import * as RE from './resumo-nova.js';
 import { criarConexao } from './conexao.js';
 
 const $ = (q, r = document) => r.querySelector(q);
@@ -54,7 +57,7 @@ const linkDe = o => h('div.link-obs', null, h('div.linha', null, h('b', null, 'L
 let meus = ler('meus', null) || structuredClone(INICIAIS); const MOD = {};
 let refaz; aoMudar(v => { const antes = new Map(meus.map(o => [o.id, o])); meus = v.filter(o => MOD[o.tipo]).map(o => antes.has(o.id) ? Object.assign(antes.get(o.id), o) : o); contagem(); mudou(); }); aoFalhar(t => avisar(t));
 const salvar = () => { guardar('meus', meus); contagem(); clearTimeout(refaz); if (vivo) refaz = setTimeout(() => vivo?.refazer(), 400); };
-const ajustes = ler('ajustes', { tema: 'claro', cor: 'azul', fundo: 'jogo', deitada: false, volume: 60, voz_teste: true, favoritos: [], volumes: {}, previas: 'fotos', ultra: false, abre: 'inicio', grupos: {}, escondidos: [] }), guardarAjustes = () => guardar('ajustes', ajustes); for (const [c, v] of [['previas', 'fotos'], ['abre', 'inicio'], ['grupos', {}], ['escondidos', []], ['clima', 'nevoa']]) ajustes[c] ??= v; if (!ajustes.menu5) { ajustes.menu5 = 1; ajustes.escondidos = esconderDeAntes(ajustes.escondidos); guardar('ajustes', ajustes); } /* o menu novo junta páginas: some só o que já estava todo escondido */ if (!ajustes.leve53) { ajustes.leve53 = 1; if (ajustes.previas === 'sempre') ajustes.previas = 'mouse'; guardar('ajustes', ajustes); } /* na 4.53 o app ficou mais leve: quem tinha tudo animando volta para o mouse, uma vez */ if (!ajustes.fotos) { ajustes.fotos = 1; if (ajustes.previas === 'mouse') ajustes.previas = 'fotos'; guardar('ajustes', ajustes); } /* e as listas passam a ser fotos, também uma vez */ // quem já usava o app não tem as chaves novas
+const ajustes = ler('ajustes', { tema: 'claro', cor: 'azul', fundo: 'jogo', deitada: false, volume: 60, voz_teste: true, favoritos: [], volumes: {}, previas: 'fotos', ultra: false, abre: 'inicio', grupos: {}, escondidos: [] }), guardarAjustes = () => guardar('ajustes', ajustes); for (const [c, v] of [['previas', 'fotos'], ['abre', 'inicio'], ['grupos', {}], ['escondidos', []], ['clima', 'nevoa'], ['tamanho', '1']]) ajustes[c] ??= v; if (!ajustes.menu5) { ajustes.menu5 = 1; ajustes.escondidos = esconderDeAntes(ajustes.escondidos); guardar('ajustes', ajustes); } /* o menu novo junta páginas: some só o que já estava todo escondido */ if (!ajustes.leve53) { ajustes.leve53 = 1; if (ajustes.previas === 'sempre') ajustes.previas = 'mouse'; guardar('ajustes', ajustes); } /* na 4.53 o app ficou mais leve: quem tinha tudo animando volta para o mouse, uma vez */ if (!ajustes.fotos) { ajustes.fotos = 1; if (ajustes.previas === 'mouse') ajustes.previas = 'fotos'; guardar('ajustes', ajustes); } /* e as listas passam a ser fotos, também uma vez */ // quem já usava o app não tem as chaves novas
 const encaixa = t => !['momento', 'alerta', 'moldura', 'efeito'].includes(t); // estes ficam no meio, no tamanho cheio
 const novoId = tipo => { let i = 1; while (meus.some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; };
 function adicionar(o, naTela = true) { // a galeria sempre cria um novo; nada do que já existe muda
@@ -162,7 +165,7 @@ const faixaDe = (o, cls, op) => { const v = previa(o, op); v.el.className += ' c
 const contagem = () => {};
 /* a live começou: mostra o Ao vivo, uma vez por live */
 let noAr = false; Live.ouvir(() => { const e = Live.estado.conexao?.estado; if (e === 'ao_vivo') { if (!noAr && ajustes.irAoVivo !== false && !location.hash.startsWith('#/aovivo') && !document.querySelector('dialog[open]')) location.hash = '#/aovivo'; noAr = true; } else if (e === 'desligado' || e === 'fora_do_ar') noAr = false; });
-function vestir() { const d = document.documentElement.dataset; d.tema = ajustes.tema; d.cor = ajustes.cor; d.clima = ajustes.clima; guardarAjustes(); }
+function vestir() { const d = document.documentElement.dataset; d.tema = ajustes.tema; d.cor = ajustes.cor; d.clima = ajustes.clima; document.documentElement.style.setProperty('--z', ajustes.tamanho || 1); guardarAjustes(); }
 const ML = criarMoldura({ ic, botao, avisar, ajustes, guardarAjustes, versao, conexao: CX, testar: () => abrirSimulador(), copiarTudo: () => copiarTudo(), tipos: () => TIPOS.filter(t => MOD[t]).map(t => [t, MOD[t].nome]) });
 const cabeca = (t, s, ...lado) => h('div.cabeca', null, h('div', null, h('h1', null, t), s && h('p', null, s)), lado.length ? h('div.acoes', null, lado.flat()) : '');
 
@@ -200,9 +203,10 @@ Acoes.aoMexer?.(({ overlay, fazer, volta }) => { const o = meus.find(x => x.id =
 const alertaDeMentira = () => { const a = amostra('presente'); vez++; return { ...a, estilo: a.estilo, texto: `mandou ${nomePresente(a.presente)}`, fim: Date.now() + 5200 }; };
 const copiarTudo = () => copiar(link(), ajustes.deitada ? [1920, 1080] : [1080, 1920]);
 const K7 = { TIPOS, palco, conexao: CX, copiarTudo, apagarOverlay, amostra, contaPix, testarMeta, retratar, ICONE, copiarDe, linkDe, nomeLivre, nomeEstilo, vestirTudo, FAMILIAS, adiantar, quieto, raizDe, comImagens, semAcento, ic, botao, soIcone, avisar, cabeca, faixaDe, ajustes, guardarAjustes, fundos, previa, MOD, tamanhoDe, campo, padroes, opcoesDe, copiar, medida, adicionar, alertaDeMentira, meus: () => meus, trocarMeus: l => { meus = l; salvar(); }, salvarMeus: salvar, viva: v => vivas.add(v), idNovo: (tipo, novos) => { let i = 1; while ([...meus, ...novos].some(o => o.id === `${tipo}-${i}`)) i++; return `${tipo}-${i}`; } };
-const CN = criarCenasTela(K7, PG), INT = criarConexoesTela(K7, PG), RES = criarResumo(K7, PG);
+const CN = criarCenasTela(K7, PG);
 ligarKit(K7, PG);
-const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: () => CN.tela(), sons: SO.mesa, 'sons-meus': SO.meus, 'sons-livres': SO.biblioteca, 'sons-alertas': SO.dosAlertas, voz: VZ.voz, 'voz-leitura': VZ.leitura, 'voz-obrigado': VZ.obrigado, 'voz-contas': VZ.contas, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: MU.musica, acoes: PG.acoes, teclas: PG.atalhos, aovivo: AV.pagina, cenas: CN.pagina, obs: INT.pagina, voicemod: VM.voicemod, livepix: PG.livepix, historico: RES.pagina, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
+Object.assign(PG.acoesTela, { nova: AC.novaAcao, abrir: AC.abrirAcao });
+const PAGINAS = { 'alertas-cada': AL.cada, 'alertas-valor': AL.valor, 'alertas-gente': AL.gente, 'alertas-fila': AL.fila, galeria: MT.galeria, temas: MT.temas, meus: MT.lista, tela: CN.pagina, sons: SO.mesa, 'sons-meus': SO.meus, 'sons-livres': SO.biblioteca, 'sons-alertas': SO.dosAlertas, voz: VZ.voz, 'voz-leitura': VZ.leitura, 'voz-obrigado': VZ.obrigado, 'voz-contas': VZ.contas, metas: MTS.pagina, rankings: PU.ranking, clube: PU.clube, maratona: DN.maratona, roleta: DN.roleta, batalha: DN.batalhas, enquete: DN.enquetes, especiais: DN.leilao, salvar: DN.salvar, pontos: PU.pontos, comandos: CH.comandos, 'chat-na-tela': CH.naTela, musica: MU.musica, acoes: AC.acoes, teclas: AC.atalhos, aovivo: AV.pagina, obs: IN.programas, voicemod: VM.voicemod, livepix: LP.livepix, historico: RE.resumo, config: () => CFG(), jogos: JG.jogos, minecraft: JG.minecraft };
 const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjustes, vestir, fundos, AREAS: MENU, lado: () => ML.pintarMenu(), trocarPrevias: () => { marcarAnda(); vivas.forEach(v => v.vestirModo?.()); }, previa: () => faixaDe({ id: 'cf', tipo: 'momento', estilo: 'estadio', opcoes: {} }, 'cf-previa', { lista: true }),
   /* baixo desempenho das cenas em 3D: vale para todos os palcos de alerta */
   peso: { cenas: Object.entries(CENAS).filter(([, c]) => c.prepara).map(([id, c]) => [id, c.nome]),
@@ -210,7 +214,7 @@ const CFG = criarConfiguracoes({ ic, botao, cabeca, avisar, ajustes, guardarAjus
     gravar(v) { const l = meus.filter(o => o.tipo === 'momento'); for (const o of l) { o.opcoes ||= {}; if (v) o.opcoes.peso = 'baixo'; else delete o.opcoes.peso; } salvar(); avisar(!l.length ? 'Você ainda não tem o Palco de alertas. Pegue na Galeria.' : v ? 'Baixo desempenho ligado nas cenas em 3D.' : 'Cenas em 3D na qualidade normal.'); },
     /* fora da lista de prévias: estas só tocam quando a pessoa pede, e desenham do tamanho do OBS */
     previa(q) { const el = h('div.cena.cf-lado.c-' + ajustes.fundo), sup = h('div.suporte'), peca = montar({ id: 'cf-' + q, tipo: 'momento', estilo: 'estadio', opcoes: { ...meus.find(o => o.tipo === 'momento')?.opcoes, peso: q, cheia: true, quais: 'tudo', cena: 'auto' } }, MOD.momento, Exemplo.estado, Exemplo.conversa); sup.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:0 0'; sup.append(peca.el); el.append(h('div.cf-dentro', null, sup));
-      const cabe = new ResizeObserver(() => { sup.style.transform = `scale(${el.clientWidth / 1080})`; }); cabe.observe(el); addEventListener('hashchange', () => { cabe.disconnect(); peca.tirar(); }, { once: true }); return { el, peca }; },
+      let foi = false; const fora = () => { if (foi) return; foi = true; cabe.disconnect(); peca.tirar(); }; const cabe = new ResizeObserver(() => { sup.style.transform = `scale(${el.clientWidth / 1080})`; }); cabe.observe(el); addEventListener('hashchange', () => { fora(); }, { once: true }); return { el, peca, tirar: fora }; },
     tocar(par, quais, cena) { const p = Exemplo.PRESENTES.find(x => x.nome === 'Lion') || Exemplo.PRESENTES[0]; for (const i of quais) par[i].peca.receber({ t: 'alerta', v: { ...Exemplo.PESSOAS[0], id: 'cf' + Date.now(), tipo: 'presente', presente: p.nome, imagem: p.imagem, quantidade: 1, moedas: p.moedas, nivel: 5, estilo: cena, som: 'nenhum', volume: 0, texto: 'mandou ' + nomePresente(p.nome), opcoes: {}, teste: true, fim: Date.now() + 8000 } }); } } });
 /* figura de presente que o TikTok não entregou: entra o desenho do app no lugar dela, em qualquer página */
 document.addEventListener('error', e => { const i = e.target; if (i?.tagName !== 'IMG' || i._foi) return; const r = reservaDe(i.getAttribute('src')); if (r) { i._foi = true; i.src = r; } }, true);
@@ -224,7 +228,7 @@ const soltarOrfas = () => { const l = [...orfas].filter(i => !i.isConnected); or
 let fundo = '', nova = false;
 function montarPagina(u, r) {
   rolagem[fundo] = ML.rola()?.scrollTop || 0; [...vivas].forEach(v => v !== vivo && v.largar()); vivas = new Set(vivo ? [vivo] : []); fundo = u;
-  const p = PAGINAS[r.abre](r); nova = !Array.isArray(p); ML.montar(r, p); setTimeout(soltarOrfas, 400); ML.rola().scrollTop = rolagem[fundo] || 0;
+  const p = PAGINAS[r.abre](r); nova = !Array.isArray(p); if (ajustes.onde !== u) { ajustes.onde = u; guardarAjustes(); } ML.montar(r, p); setTimeout(soltarOrfas, 400); ML.rola().scrollTop = rolagem[fundo] || 0;
 }
 function ir() {
   const [, area = '', x] = location.hash.split('/'); pararSom(); document.querySelectorAll('dialog.janela[open]').forEach(d => d.close()); document.body.classList.remove('lado-aberto');
@@ -235,5 +239,5 @@ function ir() {
   const r = lerEndereco(location.hash) || lerEndereco('#/aovivo'), u = location.hash.replace(/^#[/]?/, '') || enderecoDe(r.p, r.aba).slice(2), veio = fecharConfigurar(); if (veio && nova && u === fundo) return mudou(); montarPagina(u, r);
 }
 (async () => {
-  Exemplo.estado.painel = true; Exemplo.estado.meus = () => meus; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); vestir(); ML.lado(); ML.topo(); marcarAnda(); addEventListener('hashchange', ir); ir(); document.body.append(pedidosDeConexao(K7)); Exemplo.ligar();
+  Exemplo.estado.painel = true; Exemplo.estado.meus = () => meus; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); vestir(); ML.lado(); ML.topo(); marcarAnda(); if (!location.hash && ajustes.abre === 'parei' && lerEndereco('#/' + ajustes.onde)) history.replaceState(null, '', '#/' + ajustes.onde); addEventListener('hashchange', ir); ir(); document.body.append(pedidosDeConexao(K7)); Exemplo.ligar();
 })();
