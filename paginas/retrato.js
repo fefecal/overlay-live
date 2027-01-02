@@ -2,7 +2,7 @@
    Nas listas (Galeria, Temas, Meus overlays) é igual, e ali o overlay vem com "lista": os milissegundos até o quadro que melhor o mostra.
    O overlay é montado uma vez, fora da vista, fotografado e desmontado; depois só a imagem fica. Enquanto ela não chega, um cartão diz o que é.
    A imagem vale até mudar o visual ou alguma opção, e fica guardada para a próxima vez que o app abrir. */
-import { h, montar, padroes } from './peca.js';
+import { h, montar, medidaDe, padroes, valoresDe } from './peca.js';
 import { adiantar } from './tempo.js';
 import { desenharMetal } from './joias.js';
 const BORDA = 140 /* brilho e fogo passam da caixa */, MAX = 200, prontos = new Map(), vindo = new Map(), fila = [];
@@ -64,7 +64,7 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
     oficina.isConnected || document.body.append(oficina); let peca, b;
     try {
       await adiantar(() => peca ? [peca.el.shadowRoot] : [], o.lista || 2700, () => { peca = montar({ ...o, opcoes: { ...o.opcoes } }, mod, estado, conversa); oficina.append(peca.el); amostra(peca, o); });
-      peca.parar(true); /* a letra de metal espera estar à vista para se desenhar, e aqui nada aparece */ for (const e of peca.el.shadowRoot.querySelectorAll('.metal')) desenharMetal(e); const k = escala(o); peca.foto(k); const [w, a] = peca.tamanho(); b = await fotografar(peca, w, a, k);
+      await peca.pronta(); await document.fonts.ready; await new Promise(f => requestAnimationFrame(f)); peca.parar(true); /* a letra de metal espera estar à vista para se desenhar, e aqui nada aparece */ for (const e of peca.el.shadowRoot.querySelectorAll('.metal')) desenharMetal(e); const k = escala(o); peca.foto(k); const [w, a] = peca.tamanho(); b = await fotografar(peca, w, a, k);
     } finally { peca?.tirar(); }
     if (onde) await c.put(onde, new Response(b || '', { headers: b ? { 'content-type': 'image/webp' } : { 'x-vazio': '1' } })).catch(() => {}); return b;
   }
@@ -76,7 +76,7 @@ export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, image
     const por = u => { im.hidden = !u; cartao.hidden = !!u; if (u) im.src = u; };
     const eu = { el, retrato: true, tamanho: () => medida, receber() {}, testar() {}, parar() {}, foto() {}, tirar() { morto = true; clearTimeout(t); el.remove(); },
       atualizar(novo) {
-        const antes = chave; o = novo; medida = tamanhoDe(o); const [w, a] = medida, m = Math.min(w, a * 2.4); Object.assign(el.style, { width: w + 'px', height: a + 'px' }); el.style.setProperty('--m', m + 'px'); Object.assign(im.style, { left: -BORDA + 'px', top: -BORDA + 'px', width: w + BORDA * 2 + 'px', height: a + BORDA * 2 + 'px' });
+        const antes = chave; o = novo; medida = medidaDe(o.tipo, valoresDe(MOD[o.tipo], o.estilo, o.opcoes), tamanhoDe(o)); const [w, a] = medida, m = Math.min(w, a * 2.4); Object.assign(el.style, { width: w + 'px', height: a + 'px' }); el.style.setProperty('--m', m + 'px'); Object.assign(im.style, { left: -BORDA + 'px', top: -BORDA + 'px', width: w + BORDA * 2 + 'px', height: a + BORDA * 2 + 'px' });
         const cor = { ...padroes(MOD[o.tipo], o.estilo), ...o.opcoes }; el.style.setProperty('--cor', cor.cor || '#8a93a5'); cartao.replaceChildren(desenho(o), h('b', null, o.nome || MOD[o.tipo].nome));
         chave = chaveDe(o); if (chave === antes) return; clearTimeout(t); if (prontos.has(chave)) return por(prontos.get(chave)); const minha = chave;
         t = setTimeout(() => pedir(o, minha, () => !morto && chave === minha).then(u => { if (!morto && chave === minha && u !== undefined) por(u); }), antes ? 260 : 0); /* mexendo numa opção: espera a mão parar */
