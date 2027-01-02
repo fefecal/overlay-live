@@ -1,0 +1,1 @@
+.revezar{position:relative;width:100%;height:100%}.revezar .lug{position:absolute;left:0;top:0;transform-origin:0 0;visibility:hidden;opacity:0}.revezar .lug:is(.on,.indo){visibility:visible;opacity:1}

@@ -56,7 +56,7 @@ const endereco = async chave => '/retrato/' + [...new Uint8Array(await crypto.su
 
 /* ---------- a fila: um por vez, com respiro ---------- */
 export function criarRetratos({ MOD, tamanhoDe, desenho, estado, conversa, imagens, amostra }) {
-  const escala = o => Math.min(1, Math.max(.2, Math.ceil((o.tam || 1) * .5 * (globalThis.devicePixelRatio || 1) * 10) / 10)), chaveDe = o => JSON.stringify([o.tipo, o.estilo, o.opcoes, escala(o), ...o.lista ? ['lista'] : []]);
+  const escala = o => Math.min(1, Math.max(.2, Math.ceil((o.tam || 1) * .5 * (globalThis.devicePixelRatio || 1) * 10) / 10)), chaveDe = o => JSON.stringify([o.tipo, o.estilo, o.opcoes, escala(o), ...o.lista ? ['lista'] : [], ...Array.isArray(o.opcoes?.quais) ? estado.meus?.().filter(x => o.opcoes.quais.includes(x.id)).map(x => [x.estilo, x.opcoes]) || [] : []]);
   const oficina = h('div', { 'aria-hidden': 'true', inert: true, style: 'position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;pointer-events:none' });
   async function fazer(o, chave) {
     const c = await abrirArmario(), onde = c && await endereco(chave), velha = onde && await c.match(onde).catch(() => null); if (velha) return velha.headers.get('x-vazio') ? null : velha.blob();

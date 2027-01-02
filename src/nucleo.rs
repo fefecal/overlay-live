@@ -1092,7 +1092,7 @@ impl Nucleo {
             let Some(alvo) = p.alvo.as_deref().filter(|_| serve) else {
                 continue;
             };
-            for o in overlays_do_link(&self.motor, alvo) {
+            for o in com_os_de_dentro(&self.motor, alvo) {
                 if self.motor.escondido(&o.id) {
                     continue;
                 }
@@ -1313,7 +1313,7 @@ impl Nucleo {
         let abertos: Vec<_> = overlays().filter_map(|p| p.alvo.as_deref()).collect();
         let no_ar = abertos
             .iter()
-            .flat_map(|a| overlays_do_link(&self.motor, a));
+            .flat_map(|a| com_os_de_dentro(&self.motor, a));
         let no_ar: std::collections::BTreeSet<_> = no_ar
             .filter(|o| !self.motor.escondido(&o.id))
             .map(|o| o.id.as_str())
@@ -1445,6 +1445,15 @@ fn overlays_do_link<'a>(motor: &'a Motor, alvo: &str) -> Vec<&'a Overlay> {
         .collect()
 }
 
+/// Os do link e os que eles levam dentro: todos fazem som e estão no ar.
+fn com_os_de_dentro<'a>(motor: &'a Motor, alvo: &str) -> Vec<&'a Overlay> {
+    let todos = &motor.config.overlays;
+    let lista = overlays_do_link(motor, alvo).into_iter();
+    lista
+        .flat_map(|o| std::iter::once(o).chain(o.dentro(todos)))
+        .collect()
+}
+
 /// As camadas à mostra, e as que uma ação mostrou ou escondeu.
 fn camadas_do_link<'a>(motor: &'a Motor, alvo: &str) -> Vec<(&'a Camada, &'a Overlay)> {
     let camadas = motor
@@ -1463,10 +1472,12 @@ fn camadas_do_link<'a>(motor: &'a Motor, alvo: &str) -> Vec<(&'a Camada, &'a Ove
 /// O que a página do link desenha. Numa cena, o lugar é o da camada.
 fn lista_do_link(motor: &Motor, alvo: &str) -> Value {
     if !alvo.starts_with("cena/") {
-        return json!({"t": "overlays", "v": overlays_do_link(motor, alvo)});
+        let lista = overlays_do_link(motor, alvo).into_iter();
+        let v: Vec<Value> = lista.map(|o| o.para_a_pagina(&motor.config.overlays)).collect();
+        return json!({"t": "overlays", "v": v});
     }
     let um = |(c, o): (&Camada, &Overlay)| {
-        let mut o = json!(o);
+        let mut o = o.para_a_pagina(&motor.config.overlays);
         for (campo, valor) in [
             ("v", json!(c.v)),
             ("h", json!(c.h)),

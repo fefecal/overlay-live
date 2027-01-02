@@ -380,5 +380,5 @@ function ir() {
   setTimeout(soltarOrfas, 400); pagina.className = 'p-' + area; pagina.replaceChildren(...itens); pagina.scrollTop = rolagem[atual] || 0; lado.pintar(); refazerAtividade();
 }
 (async () => {
-  Exemplo.estado.painel = true; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); lado(); topo(); vestir(); marcarAnda(); if (!location.hash && ajustes.abre !== 'inicio') history.replaceState(null, '', '#/' + ajustes.abre); addEventListener('hashchange', ir); ir(); document.body.append(pedidosDeConexao(K7)); Exemplo.ligar();
+  Exemplo.estado.painel = true; Exemplo.estado.meus = () => meus; if (!ler('meus', null)) salvar(); Exemplo.preparar(); await Promise.all(TIPOS.map(async t => { MOD[t] = await carregar(t); })); meus = meus.filter(o => MOD[o.tipo]); CN.semear(); lado(); topo(); vestir(); marcarAnda(); if (!location.hash && ajustes.abre !== 'inicio') history.replaceState(null, '', '#/' + ajustes.abre); addEventListener('hashchange', ir); ir(); document.body.append(pedidosDeConexao(K7)); Exemplo.ligar();
 })();

@@ -3879,3 +3879,38 @@ fn presente_cadastrado_na_mao_nao_repete() {
     assert_eq!(c.presentes_meus[0].nome, "Dragão");
     assert!(c.trocar("presentes_meus", json!([{"nome": " "}])).is_err());
 }
+
+#[test]
+fn o_que_reveza_leva_os_outros_dentro() {
+    let mut m = motor();
+    let overlays = json!([
+        {"id": "meta-1", "tipo": "meta", "na_tela": false},
+        {"id": "ranking-1", "tipo": "ranking", "na_tela": false},
+        {"id": "revezar-2", "tipo": "revezar", "na_tela": false},
+        {"id": "revezar-1", "tipo": "revezar",
+         "opcoes": {"quais": ["ranking-1", "sumiu", "revezar-2", "meta-1", "ranking-1"]}},
+    ]);
+    m.trocar_config("overlays", overlays, 0).unwrap();
+    let todos = m.config.overlays.clone();
+    let nomes: Vec<&str> = todos[3].dentro(&todos).iter().map(|o| o.id.as_str()).collect();
+    assert_eq!(nomes, ["ranking-1", "meta-1"]);
+    let pagina = todos[3].para_a_pagina(&todos);
+    assert_eq!(pagina["dentro"][0]["id"], "ranking-1");
+    // Quem não reveza vai como sempre foi.
+    assert_eq!(todos[0].para_a_pagina(&todos), json!(todos[0]));
+
+    // Uma ação esconde só o de dentro, e ele não aparece solto no link único.
+    let esconder = |fazer: &str| json!({"tipo": "overlay", "overlay": "meta-1", "fazer": fazer});
+    let regra = |fazer: &str| {
+        json!([{"id": "r", "nova": true, "ligada": true, "gatilho": {"tipo": "seguir"},
+                "acoes": [esconder(fazer)]}])
+    };
+    m.trocar_config("regras", regra("esconde"), 0).unwrap();
+    m.evento(de(Tipo::Seguir, "ana", ""), 1_000);
+    assert!(m.escondido("meta-1"));
+    assert!(!m.no_link_unico(&m.config.overlays[0].clone()));
+    m.trocar_config("regras", regra("mostra"), 0).unwrap();
+    m.evento(de(Tipo::Seguir, "bia", ""), 2_000);
+    assert!(!m.escondido("meta-1"));
+    assert!(!m.no_link_unico(&m.config.overlays[0].clone()));
+}

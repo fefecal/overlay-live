@@ -1,7 +1,7 @@
 /* Página dos links do OBS. /tela junta os overlays ligados; /cena/{id} segue as camadas de uma cena; /o/{id} mostra um só, no tamanho da fonte.
    Carrega apenas os módulos que vai desenhar e pede ao motor apenas os assuntos que eles usam. */
 import { preparo } from './placa.js';
-import { carregar, montar } from './peca.js';
+import { carregar, carregarComDentro, pronto, montar } from './peca.js';
 import { criarCena, medidas, lugarDe } from './cena.js';
 import { folga } from './folga.js';
 import { calcular } from './metas.js';
@@ -18,8 +18,10 @@ const semOQueJaTinha = id => ({
   /* o mural e os destaques só mostram o que veio depois */
   mural: { get() { const z = estado.zerados?.[id]?.hora, m = estado.mural; return z && m ? Object.fromEntries(Object.entries(m).map(([k, l]) => [k, l.filter(p => p.hora > z)])) : m; } },
 }), zeradas = new Map();
+/* um overlay que reveza leva outros dentro; zerar, testar e o som valem para eles também */
+const comDentro = l => l.flatMap(o => [o, ...(o.dentro || [])]), pecasDaqui = () => (cena ? [...quadro?.pecas || []].map(([id, p]) => [id, p.peca]) : [...pecas]).flatMap(([id, p]) => [...p.dentro(), [id, p]]);
 function zerar() {
-  for (const o of lista) { const hora = estado.zerados?.[o.id]?.hora; if (!hora || zeradas.get(o.id) === hora) continue; zeradas.set(o.id, hora); if (o.tipo === 'chat') conversa.splice(0, conversa.length, ...conversa.filter(e => (e.hora || 0) > hora)); (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.zerar(); }
+  for (const o of comDentro(lista)) { const hora = estado.zerados?.[o.id]?.hora; if (!hora || zeradas.get(o.id) === hora) continue; zeradas.set(o.id, hora); if (o.tipo === 'chat') conversa.splice(0, conversa.length, ...conversa.filter(e => (e.hora || 0) > hora)); pecasDaqui().forEach(([id, p]) => id === o.id && p.zerar()); }
 }
 const calados = new Map(); /* testes que já tocam no painel passam mudos aqui */ const estados = new Map(), estadoDe = id => { if (!estados.has(id)) estados.set(id, Object.create(estado, { ...semOQueJaTinha(id), toca: { get: () => limpa || !comSom.has(id) || calados.has(id) ? 0 : toca } })); return estados.get(id); };
 
@@ -36,8 +38,8 @@ function esconder() {
   for (const o of lista) { const el = (cena ? quadro?.pecas.get(o.id)?.peca : pecas.get(o.id))?.el; if (!el) continue; const some = estado.ocultos?.[o.id] ?? (junto && !o.na_tela); el.style.transition = 'opacity .35s, visibility .35s'; el.style.opacity = some ? 0 : cena ? 1 : (o.opaco ?? 100) / 100; el.style.visibility = some ? 'hidden' : 'visible'; }
 }
 async function mostrar(nova, qual) {
-  const modulos = await Promise.all(nova.map(o => carregar(o.tipo).catch(() => null))); lista = nova;
-  if (!estado.catalogo && nova.some(o => ['duelo', 'missao', 'metapresente', 'presentescombinados', 'salvar'].includes(o.tipo) || o.opcoes?.fonte === 'presente')) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []); // imagem dos presentes que ainda não chegaram
+  const modulos = await Promise.all(nova.map(o => carregarComDentro(o).catch(() => null))); lista = nova; estado.de = estadoDe;
+  if (!estado.catalogo && comDentro(nova).some(o => ['duelo', 'missao', 'metapresente', 'presentescombinados', 'salvar'].includes(o.tipo) || o.opcoes?.fonte === 'presente')) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []); // imagem dos presentes que ainda não chegaram
   if (cena) await montarCena(nova.filter((_, i) => modulos[i]), qual); else {
   for (const [id, p] of pecas) if (!nova.some(o => o.id === id)) { p.tirar(); pecas.delete(id); }
   nova.forEach((o, i) => {
@@ -45,8 +47,8 @@ async function mostrar(nova, qual) {
     const p = pecas.get(o.id); if (p) p.atualizar(o); else { const nova = montar(o, modulos[i], estadoDe(o.id), conversa); pecas.set(o.id, nova); palco.append(nova.el); if (alerta) nova.receber({ t: 'alerta', v: alerta }); }
   }); }
   ajustar(); esconder();
-  const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', 'zerados', ...modulos.flatMap(m => m?.usa || [])]);
-  if (modulos.some(m => m?.evento) || Object.keys(PROVA).some(n => quer.has(n))) quer.add('evento'); // a prova é para os testes chegarem
+  const quer = new Set(['fila', 'audio', 'ocultos', 'mimos', 'zerados', ...modulos.flatMap(m => m?.usa || [])]), doDentro = nova.flatMap(o => o.dentro || []).map(o => pronto.get(o.tipo)); doDentro.forEach(m => m?.usa.forEach(n => quer.add(n)));
+  if ([...modulos, ...doDentro].some(m => m?.evento) || Object.keys(PROVA).some(n => quer.has(n))) quer.add('evento'); // a prova é para os testes chegarem
   if (cena) pedido.split(',').filter(Boolean).forEach(n => quer.add(n)); // trocar de cena de um lado para o outro não reabre a conversa a cada vez
   return [...quer].sort().join();
 }
@@ -80,7 +82,7 @@ function receber(m) {
   if (m.t === 'parte' && PROVA[m.n]) { reais[m.n] = m.v; if (provas.length) m = { ...m, v: PROVA[m.n](structuredClone(m.v) || {}, provas) }; }
   if (m.t === 'parte') { estado[m.n] = m.v; if (m.n === 'ocultos') esconder(); if (m.n === 'zerados') { zerar(); return; } if (m.n === 'fila') { limpa = !!m.v.limpa; document.body.classList.toggle('limpa', limpa); } }
   if (m.t === 'alerta') alerta = m.v;
-  if (m.t === 'historico') { conversa.length = 0; const de = Math.max(0, ...lista.filter(o => o.tipo === 'chat').map(o => estado.zerados?.[o.id]?.hora || 0)); m.v.filter(e => e.tipo === 'comentario' && (e.hora || 0) >= de).forEach(guardar); }
+  if (m.t === 'historico') { conversa.length = 0; const de = Math.max(0, ...comDentro(lista).filter(o => o.tipo === 'chat').map(o => estado.zerados?.[o.id]?.hora || 0)); m.v.filter(e => e.tipo === 'comentario' && (e.hora || 0) >= de).forEach(guardar); }
   if (m.t === 'evento' && m.v.tipo === 'comentario') guardar(m.v);
   if (m.t === 'resposta') guardar({ ...m.v, tipo: 'comentario' });
   todas(m);
@@ -121,10 +123,10 @@ const completa = (real, exemplo) => vazio(real) && Array.isArray(exemplo) ? exem
 async function provar(v) {
   if (v.prepara) return void preparo.cena(v.prepara); // o teste desta cena 3D vem logo depois
   if (v.i !== undefined && !estado.catalogo) estado.catalogo = await fetch('/api/presentes').then(r => r.json()).catch(() => []);
-  const l = cena ? [...quadro?.pecas || []].map(([id, p]) => [id, p.peca]) : [...pecas];
+  const l = pecasDaqui();
   for (const [id, p] of l) if (v.ids ? v.ids.includes(id) : (v.tipos || []).includes(tipoDe(id)) || (v.quase?.id && p.mod.usa.includes('metas'))) provarPeca(id, p, v);
 }
-const tipoDe = id => lista.find(o => o.id === id)?.tipo;
+const tipoDe = id => comDentro(lista).find(o => o.id === id)?.tipo;
 function provarPeca(id, p, v) {
   const meu = estadoDe(id), x = emProva.get(id) || { nomes: new Set(), eventos: [] }; emProva.set(id, x);
   const por = (n, valor) => { x.nomes.add(n); Object.defineProperty(meu, n, { value: valor, configurable: true }); p.receber({ t: 'parte', n, v: valor }); };

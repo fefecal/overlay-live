@@ -2881,6 +2881,45 @@ impl Default for Overlay {
     }
 }
 
+/// Overlays que um só leva dentro, um por vez no mesmo lugar.
+const MAX_DENTRO: usize = 8;
+
+impl Overlay {
+    /// Mostra outros overlays, um por vez.
+    pub fn reveza(&self) -> bool {
+        self.tipo == "revezar"
+    }
+
+    /// Leva este outro dentro.
+    pub fn leva(&self, id: &str) -> bool {
+        let quais = self.opcoes["quais"].as_array();
+        self.reveza() && quais.is_some_and(|l| l.iter().any(|x| x.as_str() == Some(id)))
+    }
+
+    /// Os que este leva dentro, na ordem escolhida. Um que já foi apagado some, e
+    /// um que reveza não entra em outro.
+    pub fn dentro<'a>(&self, todos: &'a [Overlay]) -> Vec<&'a Overlay> {
+        let quais = self.opcoes["quais"].as_array().filter(|_| self.reveza());
+        let mut dentro: Vec<&Overlay> = Vec::new();
+        for id in quais.into_iter().flatten().filter_map(Value::as_str) {
+            let achado = todos.iter().find(|o| o.id == id && !o.reveza());
+            let novo = achado.filter(|o| !dentro.iter().any(|d| d.id == o.id));
+            dentro.extend(novo);
+        }
+        dentro.truncate(MAX_DENTRO);
+        dentro
+    }
+
+    /// O overlay do jeito que a página dele lê: com os que ele leva dentro.
+    pub fn para_a_pagina(&self, todos: &[Overlay]) -> Value {
+        let mut v = json!(self);
+        if self.reveza() {
+            v["dentro"] = json!(self.dentro(todos));
+        }
+        v
+    }
+}
+
 fn conferir_overlays(overlays: &[Overlay]) -> Result<(), String> {
     if overlays.len() > MAX_OVERLAYS {
         return Err(format!("o limite é de {MAX_OVERLAYS} overlays"));

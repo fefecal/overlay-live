@@ -652,12 +652,21 @@ impl Motor {
 
     /// Aparece no link único: o que a pessoa escolheu ou o que uma ação mudou.
     pub fn no_link_unico(&self, o: &Overlay) -> bool {
-        o.na_tela || self.acoes.ocultos.contains_key(&o.id)
+        o.na_tela || (self.mexido(&o.id) && !self.revezando(&o.id))
     }
 
     /// Uma ação mostrou ou escondeu.
     pub fn mexido(&self, id: &str) -> bool {
         self.acoes.ocultos.contains_key(id)
+    }
+
+    /// Está dentro de um que reveza, e esse está à vista em algum link.
+    fn revezando(&self, id: &str) -> bool {
+        let quem = self.config.overlays.iter().filter(|r| r.leva(id));
+        quem.filter(|r| !self.escondido(&r.id)).any(|r| {
+            let aberto = self.acoes.abertos.contains(&r.id);
+            r.na_tela || aberto || self.nas_cenas_abertas(&r.id)
+        })
     }
 
     pub fn escondido(&self, id: &str) -> bool {
@@ -690,7 +699,7 @@ impl Motor {
             Some(oculto) => !oculto,
             None => {
                 let aberto = self.acoes.abertos.iter().any(|a| a == id);
-                o.na_tela || aberto || self.nas_cenas_abertas(id)
+                o.na_tela || aberto || self.nas_cenas_abertas(id) || self.revezando(id)
             }
         };
         let mostrar = match fazer {

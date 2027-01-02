@@ -65,14 +65,19 @@ export const nomePresente = p => NOMES[p] || p || '';
 export const acharPresente = (catalogo, nome) => catalogo?.find(x => x.nome === nome) || catalogo?.find(x => nomePresente(x.nome) === nomePresente(nome));
 
 const folhas = new Map(), modulos = new Map();
+/* os tipos já lidos, para quem monta outros overlays por dentro não precisar esperar */
+export const pronto = new Map();
 const folha = nome => { if (!folhas.has(nome)) folhas.set(nome, fetch(`/overlays/${nome}.css`).then(r => r.ok ? r.text() : '').then(css => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; return s; })); return folhas.get(nome); };
 /* folha própria de um tema (FAMILIAS[x].folha): só é lida quando alguém usa o tema */
 export const registrarFolha = (nome, css) => { const s = new CSSStyleSheet(); s.replaceSync(css); s.texto = css; folhas.set(nome, Promise.resolve(s)); };
-export const registrar = (tipo, mod, css) => modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); s.texto = t; return s; }) }))); // para o pacote de um arquivo só
+export const registrar = (tipo, mod, css) => pronto.set(tipo, mod) && modulos.set(tipo, Promise.resolve(Object.assign(mod, { folhas: css.map(t => { const s = new CSSStyleSheet(); s.replaceSync(t); s.texto = t; return s; }) }))); // para o pacote de um arquivo só
 export function carregar(tipo) { // uma vez por tipo, mesmo com dez peças iguais
-  if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha('comum')]).then(async ([m, comum]) => { m.default.folhas = [comum, await folha(m.default.folha || tipo)]; return m.default; }));
+  if (!modulos.has(tipo)) modulos.set(tipo, Promise.all([import(`/overlays/${tipo}.js`), folha('comum')]).then(async ([m, comum]) => { m.default.folhas = [comum, await folha(m.default.folha || tipo)]; pronto.set(tipo, m.default); return m.default; }));
   return modulos.get(tipo);
 }
+
+/* o tipo de um overlay e os de quem ele leva dentro */
+export const carregarComDentro = async o => (await Promise.all([carregar(o.tipo), ...(o.dentro || []).map(x => carregar(x.tipo).catch(() => null))]))[0];
 
 const COMUNS = [
   { id: 'cor', nome: 'Cor de destaque', tipo: 'cor', padrao: '#ffb224', css: '--cor' }, { id: 'cor2', nome: 'Segunda cor', tipo: 'cor', padrao: '#ffffff', css: '--cor2' }, { id: 'texto', nome: 'Cor do texto', tipo: 'cor', padrao: '#ffffff', css: '--texto' }, { id: 'fundo', nome: 'Cor do fundo', tipo: 'cor', padrao: '#101216', css: '--fundo' },
@@ -127,7 +132,7 @@ function cabeTitulos(no) {
 export function montar(overlay, mod, estado, conversa = []) {
   const el = document.createElement('div'), raiz = el.attachShadow({ mode: 'open' }); const base = estado.painel ? [...mod.folhas, PARADA] : mod.folhas; let deTema = ''; raiz.adoptedStyleSheets = base;
   /* o visual à parte (o Metálico dos presentes e rankings) não acompanha o desenho do tema que ficou guardado embaixo dele */ const tema = () => aParte(mod, c.estilo, o) || mod.neutro?.(o) ? null : FAMILIAS[c.estilo];
-  let no, o, chave; const c = { get o() { return o; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
+  let no, o, chave; const c = { get o() { return o; }, get dentro() { return overlay.dentro; }, estado, conversa, el, estilo: '', get toca() { return estado.toca || 0; }, fonteDoSom: estado.fonteDoSom }, segundo = () => mod.segundo(no, c);
   const cheio = () => typeof mod.tamanho === 'function' ? mod.tamanho(c) : mod.tamanho, tamanho = () => medidaDe(overlay.tipo, o, cheio());
   /* o compacto mora numa caixa do tamanho de sempre, encolhida; a peça dentro dela não percebe. Sem compacto não existe caixa nenhuma */
   let porte; const casa = () => { const k = menor(overlay.tipo, o), q = cortesDe(o); if (k === 1 && !q) { if (porte) { raiz.replaceChildren(...porte.childNodes); porte = null; } return raiz; } if (!porte) { porte = h('div.porte'); porte.append(...[...raiz.childNodes]); raiz.append(porte); } const [w, a] = cheio(); const [W, A] = q ? inteira(overlay.tipo, o, [w, a]) : [0, 0], css = `position:relative;width:${w}px;height:${a}px;transform:${q ? `translate(${-Math.round(q[3] * W)}px,${-Math.round(q[0] * A)}px) ` : ''}scale(${k});transform-origin:${NO_MEIO.has(overlay.tipo) ? '50% 50%' : '0 0'}`; if (porte._css !== css) porte.style.cssText = porte._css = css; return porte; };
@@ -153,7 +158,9 @@ export function montar(overlay, mod, estado, conversa = []) {
   const mimos = vigiar(raiz, () => estado.mimos); c.repintar = pintar; atualizar(overlay); mimos.passar(); if (mod.segundo) { contando.add(segundo); batida || bater(); }
   return {
     el, atualizar, /* começa de novo, como se tivesse acabado de entrar na tela */ zerar() { mod.largar?.(no, c); chave = ''; atualizar(overlay); }, tamanho, /* para a foto: espera o tema chegar e se pintar */ async pronta() { while (vindo.length) await vindo.pop(); }, /* o de sempre, sem o compacto: a fonte do OBS de um overlay só é criada nele */ quadro: () => recortada(o, cheio()), mod, ocupada: () => !!mod.ocupada?.(no),
+    dentro: () => mod.dentro?.(no) || [],
     receber(m) {
+      mod.receber?.(no, c, m);
       if (m.t === 'parte' && m.n === 'mimos') mimos.passar(); if (m.t === 'parte' ? mod.usa.includes(m.n) : m.t === 'historico' || m.t === 'resposta' ? mod.usa.includes('chat') : false) pintar();
       if (m.t === 'alerta') { const a = m.v, meu = a && (!a.overlay || a.overlay === overlay.id); mod.alerta?.(no, c, !meu ? null : a.imagem_propria ? { ...a, imagem: a.imagem_propria } : a); }
       if (m.t === 'por_cima') porCima(m.v);
